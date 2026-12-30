@@ -61,6 +61,7 @@ pub enum RiskDecision {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RejectReason {
+    InvalidInput,
     KillSwitchActive,
     StaleMarketData,
     ExposureOverflow,
@@ -81,8 +82,15 @@ pub fn pre_trade_check(
         return RiskDecision::Reject(RejectReason::StaleMarketData);
     }
 
+    if snap.open_buy_qty < 0 || snap.open_sell_qty < 0
+        || limits.max_abs_position < 0 || order_signed_qty == 0
+    {
+        return RiskDecision::Reject(RejectReason::InvalidInput);
+    }
     let add_buy = order_signed_qty.max(0);
-    let add_sell = (-order_signed_qty).max(0);
+    let Some(add_sell) = order_signed_qty.min(0).checked_neg() else {
+        return RiskDecision::Reject(RejectReason::ExposureOverflow);
+    };
 
     let worst_long = match snap.net_position
         .checked_add(snap.open_buy_qty)
@@ -144,7 +152,7 @@ pub fn pre_trade_check(
 - **最坏多头敞口**假设所有在途买单（含 `Uncertain`）和本次新买单**全部成交**，而所有在途卖单**一手都没成交**；
 - **最坏空头敞口**假设所有在途卖单（含 `Uncertain`）和本次新卖单**全部成交**，而所有在途买单**一手都没成交**。
 
-只要把这两条最坏边界同时锁死在 `[-max_abs_position, +max_abs_position]` 之内，无论交易所按什么顺序成交，账户都不可能突破持仓红线。
+前提是快照完整、额度预占与发单串行，且没有其他写入者。负的挂单量不是负持仓，必须拒绝。`i64::MIN` 的相反数超出 i64，不能先取负再判断。此例超限整单拒绝；配套引擎还可返回 Resize，调用方必须按缩量结果重新核对。
 
 ---
 
