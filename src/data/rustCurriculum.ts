@@ -279,4 +279,18 @@ export const RUST_CURRICULUM: RustChapterMeta[] = [
     quantLessonSlug: '08b-survivorship-bias-data-traps',
     quantLessonTitle: '08B：历史数据里的「隐形毒药」：幸存者偏差、退市股与复权陷阱',
   },
+  {
+    chapterNumber: 16,
+    chapterCode: 'R16',
+    slug: 'r16-rolling-indicators',
+    part: 5,
+    partName: '从历史数据到研究报告',
+    title: '滚动窗口：SMA、EMA 和标准差',
+    subtitle: '先用切片验证手算，再考虑增量优化',
+    readMinutes: 12,
+    rustConcepts: ['切片窗口', 'Option', '滚动统计'],
+    engineeringGoal: '明确预热期与窗口边界',
+    quantLessonSlug: '08-event-driven-backtest-models',
+    quantLessonTitle: '08：为什么“历史回测年化 200%”，一买真钱就亏？',
+  },
 ];
