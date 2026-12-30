@@ -13,7 +13,7 @@ export default function OverfittingLab() {
     const isBestSharpe = trueEdge + noiseBoost;
     // Out-of-sample suffers shrinkage & transaction/regime decay
     const oosSharpe = regime === 'plateau' ? trueEdge * 0.85 : trueEdge * 0.25 - 0.15;
-    const falseDiscoveryRisk = Math.min(99, Math.round((1 - Math.pow(0.95, trials)) * 100));
+    const falseDiscoveryRisk = (1 - Math.pow(0.95, trials)) * 100;
 
     // 5x5 parameter grid
     const grid = Array.from({ length: 5 }, (_, r) =>
@@ -67,7 +67,7 @@ export default function OverfittingLab() {
               <span className="text-slate-500">网格调参尝试次数 (N Trials)</span>
               <span className="font-mono font-bold text-violet-500">{trials} 组参数</span>
             </div>
-            <input type="range" min={1} max={500} step={5} value={trials} onChange={(e) => { setTrials(Number(e.target.value)); setTouched(true); }} className="w-full accent-violet-500" />
+            <input type="range" min={1} max={500} step={1} value={trials} onChange={(e) => { setTrials(Number(e.target.value)); setTouched(true); }} className="w-full accent-violet-500" />
           </label>
 
           <label className="block">
@@ -86,19 +86,19 @@ export default function OverfittingLab() {
               </div>
             </div>
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">
-              <div className="text-[11px] font-sans text-slate-500">样本外真实 Sharpe</div>
+              <div className="text-[11px] font-sans text-slate-500">样本外示意 Sharpe</div>
               <div className={`mt-1 text-lg font-bold ${metrics.oosSharpe > 0.3 ? 'text-emerald-500' : 'text-rose-500'}`}>
                 {metrics.oosSharpe.toFixed(2)}
               </div>
             </div>
             <div className="rounded-xl border border-rose-500/30 bg-rose-500/8 p-3">
-              <div className="text-[11px] font-sans text-slate-500">至少 1 组假阳性概率</div>
-              <div className="mt-1 text-lg font-bold text-rose-500">{metrics.falseDiscoveryRisk}%</div>
+              <div className="text-[11px] font-sans text-slate-500">全无效且独立时，至少一次误报</div>
+              <div className="mt-1 text-lg font-bold text-rose-500">{metrics.falseDiscoveryRisk > 99.99 ? ">99.99" : metrics.falseDiscoveryRisk.toFixed(2)}%</div>
             </div>
           </div>
 
           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed m-0!">
-            把「真实 Alpha」拖到 <strong>0.00</strong>，再把调参次数拖到 <strong>200 组</strong>：哪怕策略完全是抛硬币，挑出来的“最优参数”样本内夏普也能轻松飙到 <strong>2.3+</strong>！
+            样本内用极值近似，样本外按情景固定，均非历史估计。把「真实 Alpha」拖到 <strong>0.00</strong>，再把调参次数拖到 <strong>200 组</strong>：哪怕策略完全是抛硬币，挑出来的“最优参数”样本内夏普也能轻松飙到 <strong>2.3+</strong>！
           </p>
         </div>
 
