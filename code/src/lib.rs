@@ -15,4 +15,5 @@ pub mod replay;
 pub mod research;
 pub mod risk;
 pub mod simulator;
+pub mod trend;
 pub mod venue_fixture;
