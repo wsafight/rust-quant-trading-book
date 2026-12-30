@@ -1,0 +1,44 @@
+---
+lessonNumber: 18
+lessonCode: "18E"
+stage: 5
+stageName: "进阶策略直觉与期权入门"
+title: "横截面动量与时间序列动量"
+subtitle: "同一只下跌的股票，为什么两种规则给出不同决定？"
+readMinutes: 10
+quantFocus: ["相对排名", "绝对收益", "基准风险"]
+labName: "动量排名对比"
+rustChapterSlug: "r17-strategy-interface"
+rustChapterTitle: "R17：策略接口：信号、目标仓位与订单"
+---
+
+import MomentumRankingLab from '../../components/labs/MomentumRankingLab';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 两个不同的比较对象
+
+假设过去一段时间三种资产分别跌 4%、8%、12%。横截面动量问“谁相对最强”，答案是 A。时间序列动量问“自己上涨了吗”，三个都没有。前者若规定始终持有第一名，暴跌时仍有市场敞口；后者若只允许做多正收益标的，则可能持有现金。
+
+## 让市场一起移动
+
+给三者同时加上相同的市场变化，再单独改变 B 的收益。第一种操作只改变是否越过零线，第二种操作才可能改变排名。实验并列时按 A、B、C 顺序优先，不涉及真实推荐。
+
+<MomentumRankingLab client:visible />
+
+## 公平比较两种规则
+
+固定回看窗口、是否跳过最近一个月、调仓日、实际可用数据、商品展期和换手成本。若时间序列规则长期空仓，比较时同时报告平均敞口与现金收益。横截面也可以做多强者、做空弱者，但这会新增借券和杠杆约束，不能和只做多结果直接混用。
+
+## 检查你的判断
+
+<PredictQuiz
+  client:visible
+  question="全部收益为负时，排名第一意味着什么？"
+  options={[
+    { label: "A", text: "保证下期盈利" },
+    { label: "B", text: "必须满仓" },
+    { label: "C", text: "仅表示这段时间相对最强" }
+  ]}
+  correctIndex={2}
+  explanation="相对排名并不要求绝对收益为正。"
+/>
