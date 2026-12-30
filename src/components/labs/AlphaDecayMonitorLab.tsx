@@ -17,14 +17,14 @@ const CASES: Array<{
     label: '情景 1：正常运气小回撤',
     verdict: '绿灯：仍在 95% 预期波动带内',
     verdictClass: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200',
-    action: '实盘信号 IC 与滑点都正常，只是碰上短期运气不好。此时最忌讳手痒乱调参数，继续按原计划运行即可。',
+    action: '当前期末未越界。仍应分开核查执行成本和预测信号，不能只凭净值判断。',
     dailyDrift: 0.08,
     signalIc: '正常（IC = 0.06）',
   },
   {
     id: 'slippage-drift',
     label: '情景 2：执行滑点悄悄恶化',
-    verdict: '黄灯：信号还准，但利润全被交易成本吃光',
+    verdict: '黄灯：假设执行成本增加',
     verdictClass: 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200',
     action: '对比「零成本理论收益」和「扣费真实收益」发现差距暴增！问题不在预测模型，而在盘口变薄或大单冲击——应降低换手或改用拆单。',
     dailyDrift: -0.02,
@@ -33,7 +33,7 @@ const CASES: Array<{
   {
     id: 'regime-shift',
     label: '情景 3：市场天气切换',
-    verdict: '橙灯：撞上策略天敌行情，逼近下沿红线',
+    verdict: '橙灯：假设市场环境切换',
     verdictClass: 'border-orange-500/40 bg-orange-500/10 text-orange-900 dark:text-orange-200',
     action: '例如趋势策略遇上长期横盘。按预案先自动减半仓位控制回撤，核对市场波动率状态，切忌逆势加仓摊平。',
     dailyDrift: -0.07,
@@ -42,9 +42,9 @@ const CASES: Array<{
   {
     id: 'alpha-dead',
     label: '情景 4：Alpha 彻底失效衰减',
-    verdict: '红灯：跌穿 95% 置信下沿，规律已消失！',
+    verdict: '红灯：情景假设信号失效',
     verdictClass: 'border-rose-500/45 bg-rose-500/12 text-rose-800 dark:text-rose-200',
-    action: '统计上仅有不到 2.5% 的可能是纯坏运气，且信号预测力归零（被竞品卷没了）。立刻触发停机下线流程，保住本金！',
+    action: '此情景预设信号反转。按演练预案暂停，核对数据和滚动 IC；越界本身不能证明规律消失。',
     dailyDrift: -0.17,
     signalIc: '归零 / 反转（IC = -0.02）',
   },
@@ -143,7 +143,7 @@ export default function AlphaDecayMonitorLab() {
               实盘比回测多出来的滑点磨损（交易摩擦漂移）
             </span>
             <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-              +{extraSlippageBps} bps / 天
+              +{extraSlippageBps} bps / 单位成交额（每日换手 1.5 倍）
             </span>
           </div>
           <input
@@ -166,11 +166,11 @@ export default function AlphaDecayMonitorLab() {
         </label>
       </div>
 
-      {/* Monte Carlo Cone Chart */}
+      {/* Pointwise prediction bands */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
           <span className="font-bold text-slate-800 dark:text-slate-200">
-            灰色扇形 = 回测 95% 正常运气区间 ｜ 粗线 = 实盘净值
+            灰色扇形 = 假设模型的逐日 95% 预测带 ｜ 粗线 = 模拟净值
           </span>
           <span className="font-mono text-[11px] text-slate-500">
             信号健康度：{active.signalIc}
@@ -202,7 +202,7 @@ export default function AlphaDecayMonitorLab() {
             );
           })}
 
-          {/* 95% confidence cone */}
+          {/* 95% prediction band */}
           <polygon points={conePolygon} fill="#0ea5e9" fillOpacity={0.14} />
 
           {/* Expected median line */}
@@ -238,13 +238,13 @@ export default function AlphaDecayMonitorLab() {
       <div className={`rounded-xl border px-4 py-3 text-xs leading-relaxed space-y-1 ${sim.breached ? 'border-rose-500/45 bg-rose-500/12 text-rose-900 dark:text-rose-200' : active.verdictClass}`}>
         <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
           <span>
-            {sim.breached ? '🚨 实盘已跌穿 95% 置信下沿红线！' : active.verdict}
+            {sim.breached ? '警报：期末模拟净值跌穿 95% 预测带下沿' : active.verdict}
           </span>
           <span className="font-mono">
-            60 天实盘 {sim.finalLive.toFixed(1)} vs 警报下沿 {sim.finalLower.toFixed(1)}
+            60 天模拟 {sim.finalLive.toFixed(1)} vs 警报下沿 {sim.finalLower.toFixed(1)}
           </span>
         </div>
-        <p className="m-0!">{active.action}</p>
+        <p className="m-0!">{sim.breached ? '暂停新增风险，先核对账本，再比较信号收益与扣费收益，检查滑点和换手。仅凭一次越界不能判定信号失效。' : active.action}</p>
       </div>
     </div>
   );

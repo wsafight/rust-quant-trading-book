@@ -560,7 +560,7 @@ export const CURRICULUM: CurriculumLesson[] = [
     stageName: '进阶策略直觉与期权入门',
     title: '策略上线只是开始：Alpha 衰减、实盘漂移与「什么时候该关掉策略」？',
     subtitle: '上线 3 个月亏了 8%，到底是正常坏运气，还是规律已经彻底报废？',
-    quantCore: 'Alpha 衰减、95% 预期置信锥形带、理论账本 vs 实盘执行归因、事前停机红线',
+    quantCore: 'Alpha 衰减、95% 逐日预测带、理论账本 vs 实盘执行归因、事前停机红线',
     labName: '实盘监控锥形带与下线决策台',
     readMinutes: 12,
     rustChapterSlug: 'r14-e2e-boundaries',
