@@ -1,0 +1,46 @@
+---
+lessonNumber: 6
+lessonCode: "06C"
+stage: 2
+stageName: "合约规则、仓位数学与资金账本"
+title: "赢九次仍亏钱：期望值与尾部损失"
+subtitle: "把胜率、平均盈亏和每次交易的成本放进同一笔账"
+readMinutes: 10
+quantFocus: ["胜率", "盈亏比", "期望值"]
+labName: "盈亏平衡胜率"
+rustChapterSlug: "r11-research-fdr"
+rustChapterTitle: "R11：多重检验 FDR 与数值稳定性边界"
+---
+
+import ExpectancyLab from '../../components/labs/ExpectancyLab';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 把十笔交易摊开
+
+九次各赚 1 元，一次亏 12 元。胜率 90%，合计却是 −3 元。若每次完整交易还要付 0.1 元，十次共亏 4 元。先明确平均盈利和亏损是否已经扣费，避免重复计算。
+
+设盈利额 G、亏损绝对值 L、固定往返成本 C，胜率 p。每次净期望为 `pG − (1−p)L − C`。令它等于零，得盈亏平衡胜率 `(L+C)/(G+L)`。若 C 大于 G，即使每次方向都对也不够支付成本。
+
+## 比较罕见损失和交易成本
+
+盈利固定为 1 元。先把亏损从 12 调到 5，再把成本提高。对照每十笔的期望和一次最坏损失，判断哪项更敏感。
+
+<ExpectancyLab client:visible />
+
+## 期望为正也要检查路径
+
+若样本只覆盖平静交易日，大亏可能还没发生。把最大亏损翻倍、胜率下调五个百分点，重新算净期望。再将同样的输赢顺序改成连续亏损，固定金额下总和没变，最大回撤却会变。若仓位随净值变化，还要回到凯利模型看复合增长。
+
+## 检查你的判断
+
+<PredictQuiz
+  client:visible
+  question="胜率 80%，赢 1 亏 4，每次费用 0.2，净期望是多少？"
+  options={[
+    { label: "A", text: "0.2" },
+    { label: "B", text: "0" },
+    { label: "C", text: "−0.2" }
+  ]}
+  correctIndex={2}
+  explanation="毛期望为 0，要再扣 0.2。"
+/>
