@@ -1,0 +1,81 @@
+---
+lessonNumber: 21
+lessonCode: "21"
+stage: 5
+stageName: "进阶策略直觉与期权入门"
+title: "量化策略流派全景图：CTA、多因子、网格、套利与做市各自赚谁的钱？"
+subtitle: "把全书知识拼成完整版图：不同流派在什么行情赚钱、什么时候爆雷、普通人适合从哪起步？"
+readMinutes: 13
+quantFocus:
+  - "5 大主流量化流派的本质区别：收益来源、胜率赔率与容量"
+  - "为什么没有任何策略能通吃所有行情（震荡 vs 单边天然互斥）"
+  - "普通个人 vs 专业团队 vs 顶级机构：哪些战场千万别硬碰硬"
+  - "用全书学过的资产配置、风控与回测原则搭出适合自己的起步路线"
+labName: "量化策略流派与行情天气匹配台"
+rustChapterSlug: "r14-e2e-boundaries"
+rustChapterTitle: "R14：全链路离线闭环与极端故障边界设计"
+---
+
+import Term from '../../components/ui/Term';
+import LessonLink from '../../components/ui/LessonLink.astro';
+import StrategyLandscapeLab from '../../components/labs/StrategyLandscapeLab';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 1. 读完前 20 课，把市面上所有量化名词拼成一张地图
+
+一路走到这里，你已经亲手体验过做市报价、拆单执行、永续资金费率、OFI 订单流、配对套利、风险平价与期权希腊字母。
+
+但平时刷到新闻或行业报告时，大家还是常按 **5 大主流量化流派** 来分类。其实每一种流派都不神秘——用一句大白话问清 **“它赚谁的钱？最怕什么天气？”**，整张行业版图瞬间就通透了：
+
+| 策略流派 | 一句话本质 | 最爱行情 | 最大天敌（何时挨打） |
+| --- | --- | --- | --- |
+| **<Term client:visible id="cta-trend">CTA 趋势跟踪</Term>** | 涨势确立追多、跌势确立追空，小亏多次换大赚一次 | 单边暴涨 / 暴跌 | 长期窄幅震荡来回打脸止损 |
+| **<Term client:visible id="multi-factor">多因子 / 指数增强</Term>** | 按股息、估值、质量等指标挑一篮子标的跑赢大盘 | 温和慢牛、结构分化 | 风格极端踩踏、全面熊市 |
+| **<Term client:visible id="grid-trading">网格震荡交易</Term>** | 划定区间，每跌一格买、每涨一格卖 | 宽幅横盘来回拉锯 | 单边暴跌接飞刀套死、单边大涨卖飞 |
+| **<Term client:visible id="cointegration">统计 / 期现套利</Term>** | 赚相关资产价差回归或 <Term client:visible id="funding-rate">资金费率</Term> | 震荡、正常流动市 | 协整破裂、<Term client:visible id="legging-risk">单腿风险</Term> |
+| **<Term client:visible id="market-maker">高频做市</Term> / <Term client:visible id="ofi">OFI</Term>** | 双边挂单吃价差与返佣、抓毫秒订单流 | 高换手震荡市 | <Term client:visible id="adverse-selection">逆向选择</Term>、网速与费率劣势 |
+
+---
+
+## 2. 动手体验：测一测不同流派在 4 种天气下的表现与个人可行性
+
+在下面的匹配台里做这 3 个实验，帮你彻底跳出“寻找全天候圣杯”的执念：
+1. 在 **「单边大趋势」** 和 **「宽幅震荡」** 之间来回切换——观察 **CTA 趋势跟踪** 和 **网格震荡交易** 的柱子如何完全跷跷板式反转！
+2. 保持在 **「个人业余」** 身份下，点击底部的 **「高频做市 / 微观 Alpha」**——看为什么个人散户绝不该在毫秒级赛道和机构硬碰硬。
+3. 切到 **「流动性危机」**，再回想 <LessonLink slug="19-multi-strategy-correlation-risk-parity">第 19 课</LessonLink> 的 <Term client:visible id="risk-parity">风险平价</Term>——你会立刻明白专业基金为什么总要把“股票多因子 + 国债 + CTA 趋势”配在一起！
+
+<StrategyLandscapeLab client:visible />
+
+---
+
+## 3. 普通人学完这本书后，最务实的 3 条起步路线
+
+量化并不是“只有买得起顶级机房的人才能玩”。认清自己的优势（**资金灵活、不用向客户交月度业绩、可以长期拿住低频好资产**）和劣势（**网速慢、费率高、没有投研团队**），就能避开 90% 的弯路：
+
+1. **路线一（最稳健）：ETF 资产配置 + 纪律再平衡**
+   结合 <LessonLink slug="00c-asset-classes-panorama">00C 课</LessonLink> 与 <LessonLink slug="19-multi-strategy-correlation-risk-parity">第 19 课</LessonLink>：用「国债 ETF + 红利 ETF + 宽基指数 ETF」按波动率倒数配权，每季度按固定规则再平衡。几乎零盯盘、极低换手、天然免疫情绪化追涨杀跌。
+2. **路线二（进阶练手）：中低频趋势跟踪或低频期现/指数套利**
+   在日线或 4 小时级别做清晰的规则化交易（回顾 <LessonLink slug="18b-trend-following-vs-mean-reversion">18B 趋势 vs 反转</LessonLink> 与 <LessonLink slug="18c-multi-factor-crowding-quake">18C 多因子踩踏</LessonLink>），严格执行 <LessonLink slug="06-quant-math-drawdown-kelly">第 06 课</LessonLink> 仓位管理，用 <LessonLink slug="08-event-driven-backtest-models">08</LessonLink> / <LessonLink slug="08b-survivorship-bias-data-traps">08B</LessonLink> / <LessonLink slug="09-multiple-testing-overfitting">09</LessonLink> 回测三部曲排除作弊与过拟合，并按 <LessonLink slug="20b-alpha-decay-live-monitoring">20B 课</LessonLink> 提前写死实盘下线红线。
+3. **两条坚决不碰的红线**：
+   - 不拿普通高费率账户去跟托管机房拼毫秒级高频做市；
+   - 不在没经过小资金实盘对账（<LessonLink slug="07-double-entry-ledger-pnl">第 07 课</LessonLink>）和硬风控保护（<LessonLink slug="12-hard-risk-kill-switch">第 12 课</LessonLink>）的情况下，直接给自动程序上高倍 <Term client:visible id="leverage">杠杆</Term>。
+
+<PredictQuiz
+  client:visible
+  question="一个普通个人投资者没有机房托管和 VIP 负手续费，想把量化思维用到自己的实盘投资中。下面哪种切入方式最合理？"
+  options={[
+    { label: "A", text: "用家用宽带写高频做市程序，在比特币盘口跟顶级做市商抢毫秒级价差" },
+    { label: "B", text: "把全部身家放进 10 倍杠杆网格，赌行情永远不会跌破下界" },
+    { label: "C", text: "避开速度与费率劣势，从中低频的 ETF 风险平价配置、红利/宽基再平衡或日线级规则化趋势策略起步，严控回撤与成本" }
+  ]}
+  correctIndex={2}
+  explanation="普通个人在高频赛道面对机构的延迟与负费率护城河几乎没有胜算；而在中低频资产配置、规则再平衡和低换手趋势策略上，个人船小好调头且无需拼毫秒网速，反而是最容易稳定落地的战场。"
+/>
+
+---
+
+## 4. 恭喜你读完《零基础量化交易交互指南》全部 34 篇！
+
+从菜市场买苹果、账单基点、红利国债与 K 线读懂，到跨市场规则摩擦、盘口滑点、双式记账、回测防骗、实盘容错、多策略组合、期权保险与 5 大量化流派全景——你已经建立起了超越绝大多数散户的现代金融与量化思维底座。
+
+如果你有编程基础，想亲手把这些盘口同步、OMS 状态机、硬风控、单写者回放与策略算法写成工业级代码，随时可以点击下方进入伴生书 **《Rust 量化系统代码实战》**！

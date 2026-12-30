@@ -11,7 +11,7 @@ export async function getStaticPaths() {
 }
 
 const { chapter } = Astro.props;
-const { Content } = await render(chapter);
+const { Content, headings } = await render(chapter);
 ---
 
 <RustChapterLayout
@@ -27,6 +27,7 @@ const { Content } = await render(chapter);
   engineeringGoal={chapter.data.engineeringGoal}
   quantLessonSlug={chapter.data.quantLessonSlug}
   quantLessonTitle={chapter.data.quantLessonTitle}
+  headings={headings}
 >
   <Content />
 </RustChapterLayout>

@@ -84,7 +84,9 @@ const totalChapters = RUST_CURRICULUM.length;
 
         <div class="mt-7 flex flex-wrap items-center gap-3">
           <a
+            id="rust-home-primary-cta"
             href={withBase('/rust/r01-domain-modeling')}
+            data-base={withBase('/')}
             class="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-500 px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors"
           >
             开始 R01：强类型领域建模与零浮点刻度 →
@@ -193,21 +195,40 @@ const totalChapters = RUST_CURRICULUM.length;
   </main>
 
   <script>
-    import { loadProgress, resetProgress, PROGRESS_EVENT } from '../../lib/progress';
+    import { loadProgress, loadLastVisited, resetProgress, PROGRESS_EVENT } from '../../lib/progress';
     import { RUST_CURRICULUM } from '../../data/rustCurriculum';
 
     const total = RUST_CURRICULUM.length;
     const doneEl = document.getElementById('rust-home-done');
     const conceptsEl = document.getElementById('rust-home-concepts');
     const resetBtn = document.getElementById('rust-home-reset');
+    const primaryCta = document.getElementById('rust-home-primary-cta') as HTMLAnchorElement | null;
+    const defaultCtaHref = primaryCta?.getAttribute('href') || '';
+    const defaultCtaText = primaryCta?.textContent?.trim() || '';
 
     const render = () => {
       const p = loadProgress();
+      const last = loadLastVisited();
       const doneCount = p.completedRustChapters.filter((s) =>
         RUST_CURRICULUM.some((c) => c.slug === s),
       ).length;
       if (doneEl) doneEl.textContent = `${doneCount} / ${total}`;
       if (conceptsEl) conceptsEl.textContent = `${p.exploredRustConcepts.length} 项`;
+
+      if (primaryCta) {
+        const lastChapter = last.rustSlug
+          ? RUST_CURRICULUM.find((c) => c.slug === last.rustSlug)
+          : undefined;
+        if (lastChapter) {
+          const base = primaryCta.dataset.base || '/';
+          const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+          primaryCta.setAttribute('href', `${normalizedBase}rust/${lastChapter.slug}`);
+          primaryCta.textContent = `继续阅读 ${lastChapter.chapterCode}：${lastChapter.title} →`;
+        } else {
+          primaryCta.setAttribute('href', defaultCtaHref);
+          primaryCta.textContent = defaultCtaText;
+        }
+      }
 
       document.querySelectorAll<HTMLElement>('[data-rust-home-badge]').forEach((el) => {
         const slug = el.dataset.rustHomeBadge || '';

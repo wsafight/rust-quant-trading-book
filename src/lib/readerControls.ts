@@ -1,4 +1,4 @@
-import { loadProgress, PROGRESS_EVENT, type LearningProgress } from './progress';
+import { loadProgress, recordLastVisited, PROGRESS_EVENT, type LearningProgress } from './progress';
 import { activateModal } from './modal';
 
 const FOCUS_STORAGE_KEY = 'quant-focus-mode';
@@ -29,6 +29,8 @@ export interface ReaderLayoutConfig {
     done: string;
     todo: string;
   };
+  lastVisitedKind?: 'lesson' | 'rust';
+  tocActiveClasses?: string[];
 }
 
 function readFocusPreference(): boolean {
@@ -157,6 +159,52 @@ export function initReaderLayout(config: ReaderLayoutConfig): void {
   const completeBtn = document.getElementById(config.ids.completeBtn) as HTMLButtonElement | null;
   const currentSlug = completeBtn?.dataset.slug || '';
   const validSet = new Set(config.validSlugs);
+
+  if (config.lastVisitedKind && currentSlug && validSet.has(currentSlug)) {
+    recordLastVisited(config.lastVisitedKind, currentSlug);
+  }
+
+  // Right-side "On this page" heading spy
+  const tocLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]'));
+  if (tocLinks.length > 0) {
+    const activeClasses = config.tocActiveClasses ?? [
+      'text-emerald-700',
+      'dark:text-emerald-300',
+      'font-semibold',
+      'border-emerald-500',
+    ];
+    const idleClasses = ['text-slate-500', 'dark:text-slate-400', 'border-transparent'];
+    const headingEls = tocLinks
+      .map((link) => {
+        const id = link.dataset.tocLink || '';
+        return { id, link, el: id ? document.getElementById(id) : null };
+      })
+      .filter((item): item is { id: string; link: HTMLAnchorElement; el: HTMLElement } =>
+        Boolean(item.el),
+      );
+
+    const updateActiveToc = () => {
+      if (headingEls.length === 0) return;
+      let activeId = headingEls[0].id;
+      for (const item of headingEls) {
+        if (item.el.getBoundingClientRect().top <= 130) {
+          activeId = item.id;
+        } else {
+          break;
+        }
+      }
+      for (const item of headingEls) {
+        const isActive = item.id === activeId;
+        item.link.classList.toggle('is-active', isActive);
+        for (const cls of activeClasses) item.link.classList.toggle(cls, isActive);
+        for (const cls of idleClasses) item.link.classList.toggle(cls, !isActive);
+      }
+    };
+
+    window.addEventListener('scroll', updateActiveToc, { passive: true });
+    window.addEventListener('resize', updateActiveToc, { passive: true });
+    updateActiveToc();
+  }
 
   const renderProgress = () => {
     const progress = loadProgress();

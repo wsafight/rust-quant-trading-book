@@ -17,9 +17,11 @@ interface Props {
   engineeringGoal: string;
   quantLessonSlug?: string;
   quantLessonTitle?: string;
+  headings?: Array<{ depth: number; slug: string; text: string }>;
 }
 
 const props = Astro.props;
+const tocHeadings = (props.headings ?? []).filter((h) => h.depth === 2 || h.depth === 3);
 const currentIndex = RUST_CURRICULUM.findIndex((c) => c.slug === props.slug);
 const prevChapter = currentIndex > 0 ? RUST_CURRICULUM[currentIndex - 1] : null;
 const nextChapter =
@@ -177,7 +179,7 @@ const nextChapter =
     </div>
   </div>
 
-  <div class="lesson-grid mx-auto grid max-w-7xl grid-cols-1 lg:grid-cols-[270px_minmax(0,1fr)] gap-8 px-4 sm:px-6 py-8">
+  <div class={`lesson-grid mx-auto grid max-w-7xl grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] ${tocHeadings.length > 0 ? 'xl:grid-cols-[260px_minmax(0,1fr)_200px]' : ''} gap-8 px-4 sm:px-6 py-8`}>
     <!-- Left Sidebar -->
     <aside class="lesson-sidebar hidden lg:block">
       <div id="rust-sidebar-scroll" class="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-2 space-y-5">
@@ -361,6 +363,29 @@ const nextChapter =
         </div>
       </footer>
     </main>
+
+    {tocHeadings.length > 0 && (
+      <aside class="lesson-toc hidden xl:block" aria-label="本页目录">
+        <div class="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pl-2 space-y-2.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            本页小节
+          </div>
+          <nav class="space-y-1 border-l border-slate-200 dark:border-slate-800">
+            {tocHeadings.map((h) => (
+              <a
+                href={`#${h.slug}`}
+                data-toc-link={h.slug}
+                class={`block border-l-2 -ml-px border-transparent py-1 text-xs leading-snug text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-300 transition-colors ${
+                  h.depth === 3 ? 'pl-5 text-[11px]' : 'pl-3'
+                }`}
+              >
+                {h.text}
+              </a>
+            ))}
+          </nav>
+        </div>
+      </aside>
+    )}
   </div>
 
   <script>
@@ -394,6 +419,8 @@ const nextChapter =
         done: 'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all cursor-pointer border border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20',
         todo: 'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all cursor-pointer bg-amber-600 text-white hover:bg-amber-500',
       },
+      lastVisitedKind: 'rust',
+      tocActiveClasses: ['text-amber-700', 'dark:text-amber-300', 'font-semibold', 'border-amber-500'],
     });
   </script>
 </BaseLayout>

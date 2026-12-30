@@ -152,6 +152,18 @@ test('Progress persistence handles toggles, deduplication, reset, and malformed 
 
     assert.equal(eventCount, 6);
 
+    assert.deepEqual(progress.loadLastVisited(), {});
+    progress.recordLastVisited('lesson', '00d-candlestick-kline-basics');
+    progress.recordLastVisited('rust', 'r05-matching-simulator');
+    assert.deepEqual(progress.loadLastVisited(), {
+      lessonSlug: '00d-candlestick-kline-basics',
+      rustSlug: 'r05-matching-simulator',
+    });
+
+    dom.window.localStorage.setItem('quant-last-visited-v1', '{broken json');
+    assert.deepEqual(progress.loadLastVisited(), {});
+    progress.recordLastVisited('lesson', '00e-market-rules-trading-friction');
+
     progress.resetProgress();
     assert.deepEqual(progress.loadProgress(), {
       completedLessons: [],
@@ -160,6 +172,7 @@ test('Progress persistence handles toggles, deduplication, reset, and malformed 
       completedRustChapters: [],
       exploredRustConcepts: [],
     });
+    assert.deepEqual(progress.loadLastVisited(), {});
     assert.equal(eventCount, 7);
   } finally {
     dom.window.close();

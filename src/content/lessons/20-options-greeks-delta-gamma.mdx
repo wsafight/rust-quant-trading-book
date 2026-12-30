@@ -16,6 +16,7 @@ rustChapterTitle: "R13：风险平价组合权重与 Black-Scholes Greeks"
 ---
 
 import Term from '../../components/ui/Term';
+import LessonLink from '../../components/ui/LessonLink.astro';
 import OptionsGreeksLab from '../../components/labs/OptionsGreeksLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
@@ -81,4 +82,4 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 - **新手千万别轻易“裸卖期权”去赚看似稳妥的小保费**：平时 95% 的时间你都会觉得自己像印钞机，直到那 5% 的黑天鹅降临，高倍隐形 <Term client:visible id="leverage">杠杆</Term> 会让你把本金连带盈利一把亏穿。
 - **买期权也别光看“便宜”就去买快到期的深度虚值彩票**：临近到期时，时间沙漏（Theta）掉得飞快，哪怕方向猜对了，只要涨得不够快、不够猛，到期照样归零。
-- **恭喜你读完《零基础量化交易交互指南》全部 20 课！** 从菜市场买苹果、账单基点、订单簿滑点，到回测防骗、实盘避坑、多策略组合与期权保险——你已经建立起了超越绝大多数散户的完整金融交易直觉。如果未来想亲手把这些规则写成工业级交易引擎，随时可以翻开右侧关联的 Rust 工程伴读章节！
+- **最后两站：实盘寿命监控与策略全景图**——在下一篇 <LessonLink slug="20b-alpha-decay-live-monitoring">20B 课</LessonLink> 我们讲清策略上线亏钱时如何科学判断是否该停机，最后在收官 <LessonLink slug="21-quant-strategy-landscape">第 21 课</LessonLink> 把全书 5 大量化流派拼成完整行动地图。

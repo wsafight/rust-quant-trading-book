@@ -11,7 +11,7 @@ const totalTerms = GLOSSARY.length;
 
 <BaseLayout
   title="零基础量化交易交互指南"
-  description="不懂金融术语、不写一行代码，用菜市场类比与 23 个浏览器交互沙盒看懂量化交易如何赚钱与避坑"
+  description={`不懂金融术语、不写一行代码，用菜市场类比与 ${totalLessons} 个浏览器交互沙盒看懂量化交易如何赚钱与避坑`}
 >
   <!-- Top Bar -->
   <header class="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/85 dark:bg-[#0b1017]/85 backdrop-blur-md">
@@ -87,7 +87,9 @@ const totalTerms = GLOSSARY.length;
 
         <div class="mt-7 flex flex-wrap items-center gap-3">
           <a
+            id="home-primary-cta"
             href={withBase('/lessons/00a-exchange-market-basics')}
+            data-base={withBase('/')}
             class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors"
           >
             从 00A 开始：用菜市场看懂交易所 →
@@ -140,14 +142,14 @@ const totalTerms = GLOSSARY.length;
       </div>
     </section>
 
-    <!-- Complete 23-Lesson Roadmap -->
+    <!-- Complete Roadmap -->
     <section id="roadmap" class="space-y-8">
       <div>
         <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
           全书 {totalLessons} 篇零基础学习路线
         </h2>
         <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          建议完全按顺序阅读：先用 Stage 0 两篇扫清所有交易名词，再一步步玩透盘口、杠杆、回测防骗、实盘避坑与期权直觉。
+          建议完全按顺序阅读：先用 Stage 0 五篇扫清盘口、账单、资产、K 线与市场规则常识，再一步步玩透冲击成本、杠杆、回测防骗、实盘避坑、期权直觉与策略全景。
         </p>
       </div>
 
@@ -230,7 +232,7 @@ const totalTerms = GLOSSARY.length;
   </main>
 
   <script>
-    import { loadProgress, resetProgress, PROGRESS_EVENT } from '../lib/progress';
+    import { loadProgress, loadLastVisited, resetProgress, PROGRESS_EVENT } from '../lib/progress';
     import { CURRICULUM } from '../data/curriculum';
     import { GLOSSARY } from '../data/glossary';
 
@@ -240,9 +242,13 @@ const totalTerms = GLOSSARY.length;
     const labsEl = document.getElementById('home-labs-done');
     const termsEl = document.getElementById('home-terms-done');
     const resetBtn = document.getElementById('home-reset-progress');
+    const primaryCta = document.getElementById('home-primary-cta') as HTMLAnchorElement | null;
+    const defaultCtaHref = primaryCta?.getAttribute('href') || '';
+    const defaultCtaText = primaryCta?.textContent?.trim() || '';
 
     const renderHomeProgress = () => {
       const p = loadProgress();
+      const last = loadLastVisited();
       const doneLessons = p.completedLessons.filter((s) =>
         CURRICULUM.some((l) => l.slug === s),
       ).length;
@@ -253,6 +259,21 @@ const totalTerms = GLOSSARY.length;
       if (lessonsEl) lessonsEl.textContent = `${doneLessons} / ${total}`;
       if (labsEl) labsEl.textContent = `${doneLabs} / ${total}`;
       if (termsEl) termsEl.textContent = `${doneTerms} / ${totalTerms}`;
+
+      if (primaryCta) {
+        const lastLesson = last.lessonSlug
+          ? CURRICULUM.find((l) => l.slug === last.lessonSlug)
+          : undefined;
+        if (lastLesson) {
+          const base = primaryCta.dataset.base || '/';
+          const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+          primaryCta.setAttribute('href', `${normalizedBase}lessons/${lastLesson.slug}`);
+          primaryCta.textContent = `继续阅读 ${lastLesson.lessonCode}：${lastLesson.title} →`;
+        } else {
+          primaryCta.setAttribute('href', defaultCtaHref);
+          primaryCta.textContent = defaultCtaText;
+        }
+      }
 
       document.querySelectorAll<HTMLElement>('[data-home-badge]').forEach((el) => {
         const slug = el.dataset.homeBadge || '';

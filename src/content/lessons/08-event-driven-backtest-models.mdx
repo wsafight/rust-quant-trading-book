@@ -16,6 +16,7 @@ rustChapterTitle: "R05：确定性撮合模拟器与 L2 排队模型"
 ---
 
 import Term from '../../components/ui/Term';
+import LessonLink from '../../components/ui/LessonLink.astro';
 import BacktestModelsLab from '../../components/labs/BacktestModelsLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
@@ -25,7 +26,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 但一旦拿真钱按同样的方法去实盘交易，收益立刻腰斩甚至倒亏！并不是市场故意针对你，而是**绝大多数粗糙的回测，都在不知不觉中作弊了**，最常见的有 3 个幻觉：
 
-1. **偷看答案（未来函数）**：比如用一整天的“收盘价”来决定当天早上要不要买——这就像拿着今晚的彩票中奖号码，去复盘自己昨天“本来能中 500 万”。
+1. **偷看答案（未来函数）**：比如用一整天的 <Term client:visible id="ohlcv">K 线</Term>「收盘价」来决定当天早上要不要买，或者只看粗 <Term client:visible id="timeframe">时间周期</Term> 里的最高/最低价就默认自己先止盈而不是先止损（回想 <LessonLink slug="00d-candlestick-kline-basics">00D 课</LessonLink> 的路径丢失）——这就像拿着今晚的彩票中奖号码，去复盘自己昨天“本来能中 500 万”。
 2. **以为自己永远排在队头（排队幻想）**：你在 100.0 元挂了 <Term client:visible id="limit-order">限价买单</Term>，历史上价格刚刚碰了一下 100.0 元就飞涨。粗糙回测以为你立刻买到了；但在真实市场里，你前面还排着 500 个人，根本轮不到你！
 3. **忘了网速延迟和手续费**：真实下单信号传到交易所需要几十毫秒，等你的单子赶到现场，好价格早被别人抢光了。
 

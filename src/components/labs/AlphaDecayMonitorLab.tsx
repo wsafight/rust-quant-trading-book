@@ -1,0 +1,251 @@
+import { useMemo, useState } from 'react';
+import { markLabComplete } from '../../lib/progress';
+
+type LiveCase = 'normal-dip' | 'slippage-drift' | 'regime-shift' | 'alpha-dead';
+
+const CASES: Array<{
+  id: LiveCase;
+  label: string;
+  verdict: string;
+  verdictClass: string;
+  action: string;
+  dailyDrift: number; // % per step
+  signalIc: string;
+}> = [
+  {
+    id: 'normal-dip',
+    label: '情景 1：正常运气小回撤',
+    verdict: '绿灯：仍在 95% 预期波动带内',
+    verdictClass: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200',
+    action: '实盘信号 IC 与滑点都正常，只是碰上短期运气不好。此时最忌讳手痒乱调参数，继续按原计划运行即可。',
+    dailyDrift: 0.08,
+    signalIc: '正常（IC = 0.06）',
+  },
+  {
+    id: 'slippage-drift',
+    label: '情景 2：执行滑点悄悄恶化',
+    verdict: '黄灯：信号还准，但利润全被交易成本吃光',
+    verdictClass: 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200',
+    action: '对比「零成本理论收益」和「扣费真实收益」发现差距暴增！问题不在预测模型，而在盘口变薄或大单冲击——应降低换手或改用拆单。',
+    dailyDrift: -0.02,
+    signalIc: '正常（IC = 0.06，但滑点超标 3 倍）',
+  },
+  {
+    id: 'regime-shift',
+    label: '情景 3：市场天气切换',
+    verdict: '橙灯：撞上策略天敌行情，逼近下沿红线',
+    verdictClass: 'border-orange-500/40 bg-orange-500/10 text-orange-900 dark:text-orange-200',
+    action: '例如趋势策略遇上长期横盘。按预案先自动减半仓位控制回撤，核对市场波动率状态，切忌逆势加仓摊平。',
+    dailyDrift: -0.07,
+    signalIc: '偏弱（IC = 0.01，环境不匹配）',
+  },
+  {
+    id: 'alpha-dead',
+    label: '情景 4：Alpha 彻底失效衰减',
+    verdict: '红灯：跌穿 95% 置信下沿，规律已消失！',
+    verdictClass: 'border-rose-500/45 bg-rose-500/12 text-rose-800 dark:text-rose-200',
+    action: '统计上仅有不到 2.5% 的可能是纯坏运气，且信号预测力归零（被竞品卷没了）。立刻触发停机下线流程，保住本金！',
+    dailyDrift: -0.17,
+    signalIc: '归零 / 反转（IC = -0.02）',
+  },
+];
+
+export default function AlphaDecayMonitorLab() {
+  const [liveCase, setLiveCase] = useState<LiveCase>('normal-dip');
+  const [extraSlippageBps, setExtraSlippageBps] = useState<number>(4);
+
+  const touch = () => markLabComplete('20b-alpha-decay');
+  const active = CASES.find((c) => c.id === liveCase) ?? CASES[0];
+
+  const sim = useMemo(() => {
+    const steps = 60; // 60 live trading days (~1 quarter)
+    const expMid: number[] = [100];
+    const upper95: number[] = [100];
+    const lower95: number[] = [100];
+    const liveNav: number[] = [100];
+
+    // Expected backtest: +0.11%/day (~28% annualized), daily vol 0.9%
+    const mu = 0.11;
+    const sigma = 0.95;
+
+    for (let t = 1; t <= steps; t += 1) {
+      const mid = 100 + mu * t;
+      const band = 1.96 * sigma * Math.sqrt(t);
+      expMid.push(mid);
+      upper95.push(mid + band);
+      lower95.push(mid - band);
+
+      // Deterministic noise + case drift - extra slippage drag
+      const noise = Math.sin(t * 1.35) * 0.75 + Math.cos(t * 0.48) * 0.55;
+      const slipDrag = (extraSlippageBps / 100) * 1.5; // daily % drag from extra bps
+      const stepPct = active.dailyDrift + noise * 0.35 - slipDrag;
+      liveNav.push(Math.max(60, liveNav[t - 1] * (1 + stepPct / 100)));
+    }
+
+    const finalLive = liveNav[steps];
+    const finalLower = lower95[steps];
+    const breached = finalLive < finalLower;
+
+    const minV = Math.floor(Math.min(72, ...lower95, ...liveNav) / 5) * 5;
+    const maxV = Math.ceil(Math.max(125, ...upper95, ...liveNav) / 5) * 5;
+
+    return { expMid, upper95, lower95, liveNav, finalLive, finalLower, breached, minV, maxV };
+  }, [active, extraSlippageBps]);
+
+  const xy = (idx: number, val: number) => {
+    const x = 42 + (idx / (sim.liveNav.length - 1)) * 470;
+    const y = 18 + ((sim.maxV - val) / Math.max(1, sim.maxV - sim.minV)) * 168;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  };
+
+  const conePolygon = [
+    ...sim.upper95.map((v, i) => xy(i, v)),
+    ...[...sim.lower95].reverse().map((v, i) => xy(sim.lower95.length - 1 - i, v)),
+  ].join(' ');
+
+  return (
+    <div className="my-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1621] p-5 sm:p-6 shadow-sm space-y-5">
+      <div>
+        <span className="inline-block rounded-md bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/25 px-2 py-0.5 text-[11px] font-semibold mb-1">
+          交互体验台 · 实盘监控锥形带与下线决策台
+        </span>
+        <h3 className="text-base font-bold text-slate-900 dark:text-white m-0!">
+          上线 60 天开始亏钱：怎么区分“运气不好”与“策略彻底报废”？
+        </h3>
+      </div>
+
+      {/* Case switcher */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+        {CASES.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            onClick={() => {
+              setLiveCase(c.id);
+              touch();
+            }}
+            className={`rounded-xl border px-3 py-2 text-left text-xs font-bold transition-colors cursor-pointer ${
+              liveCase === c.id
+                ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
+                : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Slippage drag slider */}
+      <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 p-4">
+        <label className="block space-y-1.5">
+          <div className="flex justify-between text-xs">
+            <span className="text-slate-600 dark:text-slate-300 font-medium">
+              实盘比回测多出来的滑点磨损（交易摩擦漂移）
+            </span>
+            <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+              +{extraSlippageBps} bps / 天
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={20}
+            step={2}
+            value={extraSlippageBps}
+            onChange={(e) => {
+              setExtraSlippageBps(Number(e.target.value));
+              touch();
+            }}
+            className="w-full accent-amber-500 cursor-pointer"
+          />
+          <div className="flex justify-between text-[10px] text-slate-400">
+            <span>0 bps（完美贴合回测）</span>
+            <span>10 bps（明显滑点磨损）</span>
+            <span>20 bps（滑点吃光利润）</span>
+          </div>
+        </label>
+      </div>
+
+      {/* Monte Carlo Cone Chart */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
+          <span className="font-bold text-slate-800 dark:text-slate-200">
+            灰色扇形 = 回测 95% 正常运气区间 ｜ 粗线 = 实盘净值
+          </span>
+          <span className="font-mono text-[11px] text-slate-500">
+            信号健康度：{active.signalIc}
+          </span>
+        </div>
+        <svg viewBox="0 0 530 205" className="w-full h-auto select-none">
+          {[sim.maxV, 100, sim.minV].map((v, i) => {
+            const y = 18 + ((sim.maxV - v) / Math.max(1, sim.maxV - sim.minV)) * 168;
+            return (
+              <g key={`${v}-${i}`}>
+                <line
+                  x1={42}
+                  y1={y}
+                  x2={514}
+                  y2={y}
+                  stroke="currentColor"
+                  className="text-slate-200 dark:text-slate-800"
+                  strokeDasharray={v === 100 ? '0' : '3 3'}
+                />
+                <text
+                  x={36}
+                  y={y + 3}
+                  textAnchor="end"
+                  className="fill-slate-400 text-[9px] font-mono"
+                >
+                  {v}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* 95% confidence cone */}
+          <polygon points={conePolygon} fill="#0ea5e9" fillOpacity={0.14} />
+
+          {/* Expected median line */}
+          <polyline
+            fill="none"
+            stroke="#0284c7"
+            strokeWidth={1.6}
+            strokeDasharray="4 4"
+            points={sim.expMid.map((v, i) => xy(i, v)).join(' ')}
+          />
+
+          {/* Lower alarm threshold */}
+          <polyline
+            fill="none"
+            stroke="#f43f5e"
+            strokeWidth={1.4}
+            strokeDasharray="3 3"
+            points={sim.lower95.map((v, i) => xy(i, v)).join(' ')}
+          />
+
+          {/* Live realized curve */}
+          <polyline
+            fill="none"
+            stroke={sim.breached ? '#f43f5e' : '#10b981'}
+            strokeWidth={2.8}
+            strokeLinejoin="round"
+            points={sim.liveNav.map((v, i) => xy(i, v)).join(' ')}
+          />
+        </svg>
+      </div>
+
+      {/* Verdict Box */}
+      <div className={`rounded-xl border px-4 py-3 text-xs leading-relaxed space-y-1 ${sim.breached ? 'border-rose-500/45 bg-rose-500/12 text-rose-900 dark:text-rose-200' : active.verdictClass}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+          <span>
+            {sim.breached ? '🚨 实盘已跌穿 95% 置信下沿红线！' : active.verdict}
+          </span>
+          <span className="font-mono">
+            60 天实盘 {sim.finalLive.toFixed(1)} vs 警报下沿 {sim.finalLower.toFixed(1)}
+          </span>
+        </div>
+        <p className="m-0!">{active.action}</p>
+      </div>
+    </div>
+  );
+}

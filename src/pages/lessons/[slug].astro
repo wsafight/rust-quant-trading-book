@@ -12,7 +12,7 @@ export async function getStaticPaths() {
 }
 
 const { lesson } = Astro.props;
-const { Content } = await render(lesson);
+const { Content, headings } = await render(lesson);
 const meta = CURRICULUM.find((c) => c.slug === lesson.id);
 ---
 
@@ -29,6 +29,7 @@ const meta = CURRICULUM.find((c) => c.slug === lesson.id);
   labName={lesson.data.labName}
   rustChapterSlug={lesson.data.rustChapterSlug ?? meta?.rustChapterSlug}
   rustChapterTitle={lesson.data.rustChapterTitle ?? meta?.rustChapterTitle}
+  headings={headings}
 >
   <Content />
 </LessonLayout>

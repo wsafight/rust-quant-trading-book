@@ -17,12 +17,13 @@ rustChapterTitle: "R13：Const Generics 风险平价与 Black-Scholes 定价"
 ---
 
 import Term from '../../components/ui/Term';
+import LessonLink from '../../components/ui/LessonLink.astro';
 import AssetClassesLab from '../../components/labs/AssetClassesLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 1. 先画一张“金融超市货架图”
 
-学完了菜市场订单簿（00A）和账单基本词（00B），很多新手打开券商或理财软件还是会犯晕：页面上同时躺着 **国债、红利、基金、ETF、股票、期货、永续合约**，它们到底有什么区别？
+学完了菜市场订单簿（<LessonLink slug="00a-exchange-market-basics">00A</LessonLink>）和账单基本词（<LessonLink slug="00b-trading-language-basics">00B</LessonLink>），很多新手打开券商或理财软件还是会犯晕：页面上同时躺着 **国债、红利、基金、ETF、股票、期货、永续合约**，它们到底有什么区别？
 
 如果按 **“波动从小到大、收益从稳到猛”** 排成一排，金融市场的核心货架其实就 4 层：
 
@@ -40,7 +41,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 ### ① 国债：国家打的“官方欠条”
 买 <Term client:visible id="treasury-bond">国债</Term>，本质上不是买公司股份，而是**借钱给国家**。
 - **怎么赚钱**：一是每年固定收一笔票面利息；二是当市场降息或股市大跌、大家疯狂避险时，手里利息更高的老国债会变抢手，债券价格本身也会上涨。
-- **为什么量化离不开它**：几乎所有量化指标（比如后面第 06 课的夏普比率）都要先减去“国债无风险收益”，看看你的策略是不是比躺买国债强；而在第 19 课的多策略组合里，国债更是对冲股票崩盘的核心资产。
+- **为什么量化离不开它**：几乎所有量化指标（比如后面 <LessonLink slug="06-quant-math-drawdown-kelly">第 06 课</LessonLink> 的夏普比率）都要先减去“国债无风险收益”，看看你的策略是不是比躺买国债强；而在 <LessonLink slug="19-multi-strategy-correlation-risk-parity">第 19 课</LessonLink> 的多策略组合里，国债更是对冲股票崩盘的核心资产。
 
 ### ② 红利：靠“真金白银分钱”过日子
 买普通成长股，往往赌的是“公司以后规模翻倍、股价暴涨”；而买 <Term client:visible id="dividend">红利（高股息资产）</Term>，看重的是公司账上现金充沛，**不管今年股价涨不涨，年底先把利润按股份分现金给你**（例如年股息率 4%~6%）。
@@ -53,7 +54,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 - **ETF（交易所交易基金）**：把指数基金搬进交易所盘口，**像普通股票一样按秒实时撮合**（有买一卖一、有订单簿深度，手续费还极低）。像沪深 300 ETF、红利 ETF、国债 ETF，都是量化程序最爱用的现货工具。
 
 ### ④ 杠杆：不是独立资产，而是“风险放大器”
-我们在 00B 算过账：<Term client:visible id="leverage">杠杆</Term> 本身不创造价值，只是借钱放大波动。
+我们在 <LessonLink slug="00b-trading-language-basics">00B</LessonLink> 算过账：<Term client:visible id="leverage">杠杆</Term> 本身不创造价值，只是借钱放大波动。
 - 把 **国债、红利、宽基 ETF** 放在现货账户，哪怕短期跌 20%，只要标的没退市，你拿得住就能等它修复、还能继续收息收红利；
 - 一旦加上 5 倍、10 倍杠杆，同样跌 20%，**还没等到行情反弹，账户就已经被强平归零了**。
 
@@ -86,11 +87,6 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ---
 
-## 5. 恭喜！零基础先修 3 课全部通关
+## 5. 下一站：看懂行情软件里最显眼的 K 线图
 
-到这里，你已经完整打通了交易入门的三块基石：
-- **00A**：看懂交易所黑板（订单簿、限价单 vs 市价单）；
-- **00B**：看懂交易账单（`bps`、价差、做空、杠杆爆仓）；
-- **00C**：看懂货架上的资产（国债、红利、基金/ETF 与杠杆衍生品的本质区别）。
-
-从下一篇 **第 01 课** 开始，我们就正式进入量化交易的实战核心。记住：后面任何一课里看到带虚线的词，都可以随时点击弹出白话解释，也可以按 `⌘K / Ctrl+K` 随时打开全站检索与术语词典。
+到这里，你已经打通了盘口（<LessonLink slug="00a-exchange-market-basics">00A</LessonLink>）、账单（<LessonLink slug="00b-trading-language-basics">00B</LessonLink>）与资产货架（**00C**）三块基石。下一篇 <LessonLink slug="00d-candlestick-kline-basics">00D</LessonLink>，我们拆解交易软件首页占满屏幕的 **红绿 K 线图（OHLCV）**，不仅教你一眼看懂开高低收、上下影线、周期和成交量，还用量化视角揭开“两段截然不同的走势如何压出同一根 K 线”的真相。

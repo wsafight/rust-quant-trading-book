@@ -16,6 +16,7 @@ rustChapterTitle: "R13：风险平价组合权重与 Black-Scholes Greeks"
 ---
 
 import Term from '../../components/ui/Term';
+import LessonLink from '../../components/ui/LessonLink.astro';
 import PortfolioRiskParityLab from '../../components/labs/PortfolioRiskParityLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
@@ -79,4 +80,4 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 - **别把“买了 5 只同类股票或 5 个同涨同跌的币”当成分散投资**：如果它们一跌全跌、一涨全涨，那只是把鸡蛋放进了 5 个用胶水粘在一起的篮子。
 - **给激进资产少分钱，给稳健资产多分钱**：想买高波动标的博高收益没问题，但它的资金占比必须压低，别让它一次回撤就把你其他稳健资产一年的收益全赔光。
-- **暴跌日最值钱的资产，往往是手里没加杠杆的现金**：当全市场相关性飙升、几乎所有风险资产一起跳水时，只有充足的现金垫底才能让你活过台风、甚至捡到打折的筹码。
+- **暴跌日最值钱的资产，往往是手里没加杠杆的现金与 <Term client:visible id="treasury-bond">国债</Term>**：回想 <LessonLink slug="00c-asset-classes-panorama">00C 课</LessonLink> 里的股债搭配，当全市场相关性飙升、股票类 <Term client:visible id="fund-etf">ETF</Term> 一起跳水时，只有低波动避险底仓和充足现金垫底，才能让你活过台风、甚至捡到打折的筹码。

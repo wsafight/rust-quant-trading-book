@@ -117,8 +117,9 @@
   @apply my-10 border-slate-200 dark:border-slate-800;
 }
 
-/* Focus mode hides sidebar */
-body.focus-mode .lesson-sidebar {
+/* Focus mode hides sidebars */
+body.focus-mode .lesson-sidebar,
+body.focus-mode .lesson-toc {
   display: none !important;
 }
 body.focus-mode .lesson-grid {
@@ -129,6 +130,7 @@ body.focus-mode .lesson-grid {
 @media print {
   header,
   .lesson-sidebar,
+  .lesson-toc,
   [data-print-hide] {
     display: none !important;
   }

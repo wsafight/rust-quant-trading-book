@@ -6,7 +6,13 @@ export interface LearningProgress {
   exploredRustConcepts: string[];
 }
 
+export interface LastVisited {
+  lessonSlug?: string;
+  rustSlug?: string;
+}
+
 const STORAGE_KEY = 'quant-interactive-progress-v1';
+const LAST_VISITED_KEY = 'quant-last-visited-v1';
 export const PROGRESS_EVENT = 'quant-progress-updated';
 
 const EMPTY_PROGRESS: LearningProgress = {
@@ -104,7 +110,49 @@ export function markRustConceptExplored(conceptId: string): LearningProgress {
   return next;
 }
 
+export function loadLastVisited(): LastVisited {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(LAST_VISITED_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Partial<LastVisited>;
+    return {
+      ...(typeof parsed.lessonSlug === 'string' && parsed.lessonSlug
+        ? { lessonSlug: parsed.lessonSlug }
+        : {}),
+      ...(typeof parsed.rustSlug === 'string' && parsed.rustSlug
+        ? { rustSlug: parsed.rustSlug }
+        : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
+export function recordLastVisited(kind: 'lesson' | 'rust', slug: string): LastVisited {
+  if (typeof window === 'undefined' || !slug) return loadLastVisited();
+  const current = loadLastVisited();
+  const next: LastVisited =
+    kind === 'lesson' ? { ...current, lessonSlug: slug } : { ...current, rustSlug: slug };
+  try {
+    window.localStorage.setItem(LAST_VISITED_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors in restricted environments
+  }
+  return next;
+}
+
+export function clearLastVisited(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(LAST_VISITED_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function resetProgress(): LearningProgress {
+  clearLastVisited();
   saveProgress(EMPTY_PROGRESS);
   return EMPTY_PROGRESS;
 }

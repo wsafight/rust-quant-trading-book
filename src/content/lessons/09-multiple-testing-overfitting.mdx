@@ -16,6 +16,7 @@ rustChapterTitle: "R11：多重检验 FDR 与数值稳定性边界"
 ---
 
 import Term from '../../components/ui/Term';
+import LessonLink from '../../components/ui/LessonLink.astro';
 import OverfittingLab from '../../components/labs/OverfittingLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
@@ -27,7 +28,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 如果这时你把这只“冠军猴子”捧为箭神，带它去参加明天的正式比赛，结果会怎样？
 毫无疑问，明天它依然只会瞎扔，成绩瞬间打回原形。
 
-在量化研究里，这种靠**疯狂试几百上千组参数、专门挑出历史上表现最好的那一组**的陷阱，叫做 <Term client:visible id="overfitting">过拟合（Overfitting）</Term>。你以为自己发现了市场秘密，其实只是在一堆随机噪音里，挑出了一只碰巧运气最好的“冠军猴子”。
+在量化研究里，这种靠**疯狂试几百上千组参数、专门挑出历史 <Term client:visible id="backtest">回测</Term> 里 <Term client:visible id="sharpe">夏普比率</Term> 最高那一组**的陷阱，叫做 <Term client:visible id="overfitting">过拟合（Overfitting）</Term>。你以为自己发现了市场秘密，其实只是在一堆随机噪音里，挑出了一只碰巧运气最好的“冠军猴子”。
 
 ## 2. 动手体验：参数过拟合与样本外衰减模拟器
 
@@ -43,9 +44,9 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 1. **把数据切成两半：复习题（样本内）和期末考（样本外）**
    调参数只允许在前半段历史数据上调；调完之后，拿从未偷看过的后半段数据做一次性“期末考”。如果期末考成绩直接腰斩，说明之前全是在背复习题的答案。
 2. **找「参数高原」，远离「参数孤峰」**
-   如果一个策略“买 10 天均线赚大钱，改成 9 天或 11 天立刻亏大钱”，这一定是碰巧撞上了历史某几天的噪音（孤峰）；真正靠谱的规律，在 8 天、9 天、10 天、11 天、12 天附近表现应该都差不多好（高原）。
+   如果一个策略“买 10 天 <Term client:visible id="moving-average">均线</Term> 赚大钱，改成 9 天或 11 天立刻亏大钱”，这一定是碰巧撞上了历史某几天的噪音（孤峰）；真正靠谱的规律，在 8 天、9 天、10 天、11 天、12 天附近表现应该都差不多好（高原）。
 3. **规则越简单越抗造**
-   动不动叠加七八个复杂指标、十几个开关条件的策略，往往最容易过拟合；能用两三句大白话说清“为什么能赚这笔钱”的逻辑，生命力才长。
+   动不动叠加七八个复杂指标、或者在几根 <Term client:visible id="ohlcv">K 线</Term> 上硬凑十几个开关条件的策略，往往最容易过拟合（结合 <LessonLink slug="08-event-driven-backtest-models">第 08 课</LessonLink> 的严苛撮合假设一起检验效果最好）；能用两三句大白话说清“为什么能赚这笔钱”的逻辑，生命力才长。
 
 <PredictQuiz
   client:visible

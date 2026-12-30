@@ -1,0 +1,79 @@
+---
+lessonNumber: 0
+lessonCode: "00E"
+stage: 0
+stageName: "交易零基础先修"
+title: "A 股、美股与加密市场：规则差在哪，为何策略换场就失效？"
+subtitle: "T+1 当天卖不掉、涨跌停锁死流动性、印花税与 7×24 夜盘插针——开交易前必懂的制度摩擦"
+readMinutes: 11
+quantFocus:
+  - "T+0 与 T+1：为什么同一份资金在 A 股无法当天止损或反复倒手"
+  - "涨跌停制度：为什么封死跌停比直接跌 12% 更让人绝望"
+  - "集合竞价、隔夜跳空与 7×24 全天候夜盘插针的风险差异"
+  - "印花税与费率结构如何直接决定哪些策略能活下来"
+labName: "三大市场规则压力对比台"
+rustChapterSlug: "r08-venue-fixtures"
+rustChapterTitle: "R08：交易所协议解码与离线固定样本回归"
+---
+
+import Term from '../../components/ui/Term';
+import LessonLink from '../../components/ui/LessonLink.astro';
+import MarketRulesLab from '../../components/labs/MarketRulesLab';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 1. 同一套策略，为什么换个市场就从印钞机变亏钱机？
+
+很多初学者在网上看到一套“美股日内突破策略”或“加密高频网格代码”，兴冲冲搬到 A 股个股上照抄，结果第一天就撞墙——不是代码写错了，而是**不同市场的底层交通规则完全不同**。
+
+把全球新手最常接触的 3 类市场摆在同一张桌上，差距一目了然：
+
+| 交易规则 | A 股主板 / 股票 ETF | 美股现货 | 加密现货 |
+| --- | --- | --- | --- |
+| **当日买卖** | <Term client:visible id="t-plus-one">T+1</Term>（当天买，次日才能卖；跨境/债/货 ETF 可 T+0） | **T+0**（小额融资账户受 PDT 次数限制） | **T+0**（无限次随时买卖） |
+| **涨跌幅限制** | <Term client:visible id="price-limit">±10%</Term>（创业/科创 ±20%） | 无单日涨跌停（有极端熔断） | **无涨跌停** |
+| **交易时间** | 工作日 4 小时（有 <Term client:visible id="call-auction">集合竞价</Term>） | 工作日 6.5 小时（另含盘前盘后） | **7×24 全年无休** |
+| **显性税费** | 股票卖出收 **5 bps 印花税** + 佣金；ETF 免印花税 | 无印花税，头部标的 <Term client:visible id="spread">价差</Term> 极窄 | 无印花税，但普通吃单费率常达 **8~10 bps/边** |
+
+---
+
+## 2. 动手体验：把同一套操作放进 4 个市场跑一遍压力测试
+
+直接在下面的对比台里试这 2 个实验，10 秒看清“规则摩擦”的威力：
+1. 保持在 **「情景 A：买完当天突发暴跌」**，把下午跌幅从 `-6%` 拉到 `-12%`——观察同样设了 `-5%` 止损，美股与加密能立刻离场，而 A 股个股却如何被 **T+1 + 跌停板** 双重锁死。
+2. 切到 **「情景 B：高频日内来回交易」**，把每天来回次数拉到 **5 次**——看看普通散户在加密市场里，光吃单手续费 20 天就能把本金磨掉多少！
+
+<MarketRulesLab client:visible />
+
+---
+
+## 3. 新手最容易踩坑的 4 种“制度摩擦”
+
+1. **<Term client:visible id="t-plus-one">T+1</Term> 锁仓风险**：上午买完股票，下午突发利空暴跌，你在 A 股根本没法当天止损——所有依赖“盘中快进快出止损”的短线逻辑，搬到 T+1 市场前必须彻底重写。
+2. **<Term client:visible id="price-limit">涨跌停板</Term>的流动性消失**：很多人以为“有 10% 跌停保护真安全”。恰恰相反：一旦利空大到所有人都抢着在跌停价卖出，买盘瞬间归零，你会发现**不是只亏 10%，而是根本卖不出去**，只能眼睁睁看着明天继续一字跌停。
+3. **<Term client:visible id="call-auction">集合竞价与隔夜跳空</Term> vs 7×24 凌晨插针**：股票市场每天休市十几个小时，半夜出重大消息时，次日开盘会直接**跳过你的止损价**低开成交；加密市场虽然 7×24 不停盘没有隔夜跳空，但暴跌常发生在凌晨 3 点，不靠自动挂单或风控程序根本来不及救火。
+4. **费用结构决定策略生死**：A 股个股单边卖出 `5 bps` 印花税天然劝退散户高频刷单；加密市场免印花税，但普通账户吃单费率往往高达 `10 bps` 一边（一买一卖 `20 bps`），高频短线必须靠 <Term client:visible id="maker-taker">Maker 挂单</Term> 或高量级 VIP 费率才可能盈利。更多交易所接口精度与字段坑点，我们会在 <LessonLink slug="13-venue-protocols-fixtures">第 13 课</LessonLink> 深入拆解。
+
+<PredictQuiz
+  client:visible
+  question="你在某个 T+1 且有 ±10% 涨跌停的市场，上午 10:00 满仓买入一只股票并设好「跌 5% 就止损」。下午公司突发重大造假公告，股价一分钟内跌停封死。此时最真实会发生什么？"
+  options={[
+    { label: "A", text: "止损单在 -5% 准时成交，稳稳保住 95% 本金" },
+    { label: "B", text: "因为 T+1 当天根本不能卖出，且跌停板买盘枯竭，你只能被迫持仓过夜，承受次日继续大幅低开的风险" },
+    { label: "C", text: "因为有 10% 跌停保护，你这笔交易最多永远只亏 10%" }
+  ]}
+  correctIndex={1}
+  explanation="T+1 制度决定了当天买入的筹码次日才可卖出；更致命的是封死跌停板意味着流动性彻底消失，次日往往继续跳空低开。涨跌停并没有消灭风险，只是把风险推迟并放大了流动性锁死。"
+/>
+
+---
+
+## 4. 恭喜！零基础先修 5 课全部通关
+
+到这里，你已经完整打通了交易入门的五块基石：
+- **<LessonLink slug="00a-exchange-market-basics">00A</LessonLink>**：看懂交易所黑板（订单簿、限价单 vs 市价单）；
+- **<LessonLink slug="00b-trading-language-basics">00B</LessonLink>**：看懂交易账单（`bps`、价差、做空、杠杆爆仓）；
+- **<LessonLink slug="00c-asset-classes-panorama">00C</LessonLink>**：看懂货架上的资产（国债、红利、基金/ETF 与杠杆衍生品）；
+- **<LessonLink slug="00d-candlestick-kline-basics">00D</LessonLink>**：看懂行情主图 K 线（OHLCV、影线、周期、均线与路径隐瞒真相）；
+- **00E**：看懂不同市场的交通规则（T+1、涨跌停、隔夜跳空与税费摩擦）。
+
+从下一篇 **<LessonLink slug="01-order-book-impact">第 01 课</LessonLink>** 开始，我们正式进入量化交易的实战核心。后面任何一课遇到带虚线的词，都可以随时点击看白话解释，或按 `⌘K / Ctrl+K` 打开全站检索与术语词典。

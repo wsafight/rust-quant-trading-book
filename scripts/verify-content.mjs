@@ -113,6 +113,11 @@ for (const f of srcFiles.filter((p) => p.endsWith('.mdx'))) {
       errors.push(`Unknown glossary term id="${m[1]}" in ${f}`);
     }
   }
+  for (const m of txt.matchAll(/<LessonLink\b[^>]*\bslug=["']([^"']+)["']/g)) {
+    if (!curSlugs.includes(m[1])) {
+      errors.push(`Unknown LessonLink slug="${m[1]}" in ${f}`);
+    }
+  }
 }
 
 // 4. Verify code/ file references exist on disk

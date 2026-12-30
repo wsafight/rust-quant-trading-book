@@ -1,0 +1,17 @@
+---
+import { CURRICULUM } from '../../data/curriculum';
+import { withBase } from '../../lib/url';
+
+interface Props {
+  slug: string;
+}
+
+const { slug } = Astro.props;
+const lesson = CURRICULUM.find((item) => item.slug === slug);
+const fallbackLabel = lesson ? `${lesson.lessonCode} 课` : slug;
+---
+
+<a
+  href={withBase(`/lessons/${slug}`)}
+  class="font-medium text-emerald-700 dark:text-emerald-300 underline decoration-emerald-500/45 underline-offset-4 hover:decoration-emerald-500 transition-colors"
+><slot>{fallbackLabel}</slot></a>
