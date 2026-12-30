@@ -454,7 +454,7 @@ export const GLOSSARY: GlossaryEntry[] = [
   {
     id: 'risk-parity',
     term: '风险平价（Risk Parity）',
-    short: '不按“钱均分”，而是按“风险均分”给多个策略分配资金：波动越大的策略分越少钱。',
+    short: '调整权重使各资产风险贡献相等；逆波动率只在等相关等特定条件下等价。',
     analogy: '组队抬木头，力气稳的人和脾气暴躁乱晃的人不能各扛一半，必须控制暴躁队友的影响力。',
     category: '进阶策略与期权',
     lessonSlug: '19-multi-strategy-correlation-risk-parity',

@@ -528,7 +528,7 @@ export const CURRICULUM: CurriculumLesson[] = [
     slug: '19-multi-strategy-correlation-risk-parity',
     stage: 5,
     stageName: '进阶策略直觉与期权入门',
-    title: '鸡蛋放进 4 个篮子，为什么暴跌日还是全碎了？',
+    title: '鸡蛋放进 3 个篮子，为什么暴跌日还是全碎了？',
     subtitle: '平时各走各的船，大台风一来全都往同一个方向倾覆',
     quantCore: '分散投资误区、危机相关性飙升、等权分配 vs 风险平价',
     labName: '多策略相关性崩塌与风险平价对比台',

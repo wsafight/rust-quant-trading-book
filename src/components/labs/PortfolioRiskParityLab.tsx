@@ -96,7 +96,7 @@ export default function PortfolioRiskParityLab() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {[
           { title: '等权资金分配（1/3, 1/3, 1/3）', data: result.equal, accent: 'rose' },
-          { title: '波动率倒数 / 风险平价分配（1/σ）', data: result.invVol, accent: 'emerald' },
+          { title: '逆波动率（等相关假设下风险平价）', data: result.invVol, accent: 'emerald' },
         ].map((card) => (
           <div key={card.title} className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4">
             <div className="text-xs font-bold text-slate-800 dark:text-slate-100 mb-3">{card.title}</div>
@@ -115,7 +115,7 @@ export default function PortfolioRiskParityLab() {
                 </div>
               </div>
               <div>
-                <div className="text-slate-500 text-[11px]">组合年化波动 / 压力回撤</div>
+                <div className="text-slate-500 text-[11px]">年化波动 / 假设压力损失</div>
                 <div className="font-mono text-lg font-bold text-rose-500">
                   {card.data.vol.toFixed(1)}% / -{card.data.tailDd.toFixed(1)}%
                 </div>
