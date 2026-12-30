@@ -155,3 +155,14 @@ impl<B, S, R, O, L> TradingKernel<B, S, R, O, L> {
 - **数据流坚持单向无环编排**：`协议解码 → 全序回放 → 盘口 → 策略/算法 → 硬风控 → OMS → 路由/撮合 → 双式账本`，每层只依赖上一层的确定性输出。
 - **重启默认 Fail-Closed**：系统启动恒定进入 `Reconciling` 态，必须通过“持仓一致 + 挂单同步”双核验才能解锁 `LiveTrading`，否则直接 `Halted`。
 - **把 17 类实盘边界做成离线回归铁律**：任何策略迭代或协议修改，都必须在离线确定性闭环里跑通全部极端故障场景后再谈实盘上线。
+
+## 5. 本地实践：核对离线日志
+
+配套源码：[code/src/bin/demo.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/bin/demo.rs)、[code/tests/offline_trading_loop.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/tests/offline_trading_loop.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+
+```bash
+cargo test --locked --manifest-path code/Cargo.toml --test offline_trading_loop
+cargo run --locked --manifest-path code/Cargo.toml --bin demo
+```
+
+练习：找到日志中的先成交后确认、重复成交和行情断档。比较两次回放校验值，并说明为什么它不能代替重启对账。

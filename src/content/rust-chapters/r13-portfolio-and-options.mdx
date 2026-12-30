@@ -194,3 +194,13 @@ pub fn call_greeks(spot: f64, strike: f64, rate: f64, vol: f64, time_yr: f64) ->
 - **固定资产篮子优先用 `<const N: usize>`**：让编译器静态核对输入与输出维度一致，同时获得栈上零堆分配性能。
 - **用 `valid.then_some(())?;` 或 `bool::then(|| ...)` 收口数学边界**：严防非正到期时间、零波动率或 `NaN` 进入 `ln`、`sqrt` 和分母。
 - **杜绝多值浮点匿名元组**：期权 Greeks、风险指标一律封装为具名结构体，靠字段名消除对冲接错线的低级事故。
+
+## 5. 本地实践：平价恒等式
+
+配套源码：[code/src/portfolio.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/portfolio.rs)、[code/src/options.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/options.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+
+```bash
+cargo test --locked --manifest-path code/Cargo.toml options::tests
+```
+
+练习：固定零利率，核对看涨与看跌之差等于现价减执行价；再运行 portfolio::tests 检查非法相关矩阵。

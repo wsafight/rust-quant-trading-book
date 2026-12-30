@@ -173,3 +173,14 @@ impl ParentOrder {
 - **拆单总量必须精确守恒**：所有子单切片之和必须严格等于 `target_qty`，用整数余数分配取代浮点乘法与四舍五入。
 - **`PendingCancel` 视同活跃在途占用**：在收到交易所明确撤单终态前，绝不提前释放任何剩余额度。
 - **每次发子单前重算 `available_to_release()`**：不要靠手动加减一个容易漏改的 `remaining` 缓存变量，直接从子单状态聚合最稳妥。
+
+## 5. 本地实践：撤单竞态
+
+配套源码：[code/src/execution.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/execution.rs)、[code/examples/parent_execution.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/parent_execution.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+
+```bash
+cargo test --locked --manifest-path code/Cargo.toml pending_cancel_still_consumes
+cargo run --locked --manifest-path code/Cargo.toml --example parent_execution
+```
+
+练习：把撤单确认延迟到重发之后，检查可用手数是否仍扣除了在途量。

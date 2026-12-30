@@ -183,3 +183,13 @@ pub fn on_pair_tick(
 - **高频特征坚持栈上 `Copy` 零分配**：用 `Ordering` 三路匹配把盘口价位升/平/降全部写透，并在除法前加 `depth <= 0` 守卫。
 - **配对套利严禁用零散布尔值管状态**：用 `PairState` 枚举显式区分 `Flat`、`SingleLegPending`、`Hedged` 与 `ForcedUnwind`。
 - **单腿超时与协整破裂同等最高优先级**：只要单腿滞留超时或 `z_score` 失真/破限，立即切入强平动作，绝不幻想行情回头。
+
+## 5. 本地实践：单腿风险
+
+配套源码：[code/src/ofi.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/ofi.rs)、[code/src/pairs.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/pairs.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+
+```bash
+cargo test --locked --manifest-path code/Cargo.toml ofi::tests
+```
+
+练习：只撤掉卖一的 3 手，先判断 OFI 符号；再用 pairs::tests 检查标准差为零与单腿超时。

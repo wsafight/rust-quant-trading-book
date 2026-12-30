@@ -178,3 +178,14 @@ impl PositionLedger {
 - **幂等键先于一切计算**：任何成交回报进入账本的第一行代码必须是 `fill_id` 去重检查，杜绝重放翻倍。
 - **反手必须拆成“平旧仓 + 开新仓”**：先按旧均价结清 `min(|old|, |fill|)` 的已实现盈亏，再把异号剩余仓位的均价重置为新成交价。
 - **状态与流水双轨校验**：内存余额和 `journal` 追加流水同步写入，盘后可随时通过重放 `journal` 做 100% 零误差核账。
+
+## 5. 本地实践：分数成本
+
+配套源码：[code/src/ledger.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/ledger.rs)、[code/examples/ledger_round_trip.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/ledger_round_trip.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+
+```bash
+cargo test --locked --manifest-path code/Cargo.toml ledger::tests
+cargo run --locked --manifest-path code/Cargo.toml --example ledger_round_trip
+```
+
+练习：按 100 和 101 各买一手，按 101 分两次卖出。核对两次已实现各为 0.5；再重放首笔并改价，比较 Duplicate 与冲突错误。

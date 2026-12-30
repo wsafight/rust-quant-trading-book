@@ -178,3 +178,14 @@ pub fn pre_trade_check(
 - **硬风控独立成无副作用纯函数**：只吃只读 `RiskSnapshot`，绝不混写在策略业务代码里。
 - **最坏敞口必须计入全部在途与 `Uncertain` 单**：买方与卖方最坏敞口分开独立计算，绝不拿未成交的对向挂单互相抵扣。
 - **全维度 Fail-Closed**：Kill Switch 触发、行情过期、时间戳异常、算术溢出，任何一项异常均默认拒单并返回明确 `RejectReason`。
+
+## 5. 本地实践：最坏敞口
+
+配套源码：[code/src/risk.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/risk.rs)、[code/examples/hard_risk.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/hard_risk.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+
+```bash
+cargo test --locked --manifest-path code/Cargo.toml --test trading_boundaries invalid_open_exposure
+cargo run --locked --manifest-path code/Cargo.toml --example hard_risk
+```
+
+练习：把未知买量设为负值，核对拒单原因；恢复后对比缩量和整单拒绝。
