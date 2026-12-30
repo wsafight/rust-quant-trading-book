@@ -42,7 +42,7 @@ export default function OrderBookLab() {
   const [side, setSide] = useState<'buy' | 'sell'>('buy');
   const [orderQty, setOrderQty] = useState<number>(32);
   const [regime, setRegime] = useState<'normal' | 'thin'>('normal');
-  const [labCleared, setLabCleared] = useState(false);
+  const [seen, setSeen] = useState({ small: false, large: false, partial: false });
 
   const asks = regime === 'normal' ? NORMAL_ASKS : THIN_ASKS;
   const bids = regime === 'normal' ? NORMAL_BIDS : THIN_BIDS;
@@ -93,18 +93,27 @@ export default function OrderBookLab() {
     };
   }, [side, orderQty, asks, bids, mid, bestAsk, bestBid]);
 
+  const complete = seen.small && seen.large && seen.partial;
   useEffect(() => {
-    if (sim.levelsSwept >= 3 && !labCleared) {
-      setLabCleared(true);
-      markLabComplete('lab-order-book');
+    if (side !== 'buy') return;
+    if (regime === 'normal' && orderQty === 5) setSeen(s => ({ ...s, small: true }));
+    if (regime === 'normal' && orderQty === 60) setSeen(s => ({ ...s, large: true }));
+    if (regime === 'thin' && orderQty === 60 && sim.unfilledQty > 0) {
+      setSeen(s => ({ ...s, partial: true }));
     }
-  }, [sim.levelsSwept, labCleared]);
+  }, [side, regime, orderQty, sim.unfilledQty]);
+
+  useEffect(() => {
+    if (complete) markLabComplete('lab-order-book');
+  }, [complete]);
 
   const maxLevelQty = Math.max(...asks.map((a) => a.qty), ...bids.map((b) => b.qty));
 
   return (
     <div className="my-8 rounded-2xl border border-emerald-500/30 bg-white dark:bg-[#0e1520] shadow-lg overflow-hidden">
-      {/* Lab Top Bar */}
+      <p aria-live="polite" className="px-5 pt-3 text-xs">
+        买入任务：{seen.small ? '✓' : '○'} 正常 5 手 · {seen.large ? '✓' : '○'} 正常 60 手 · {seen.partial ? '✓' : '○'} 薄盘口 60 手（部分成交）
+      </p>
       <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-900/90 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
