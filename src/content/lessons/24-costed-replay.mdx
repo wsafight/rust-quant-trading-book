@@ -1,0 +1,44 @@
+---
+lessonNumber: 24
+lessonCode: "24"
+stage: 6
+stageName: "综合实践：交付策略研究报告"
+title: "第一次回测：按天重算现金与持仓"
+subtitle: "毕业项目 3/6：逐笔核对开发段的开平仓与费用"
+readMinutes: 15
+quantFocus: ["延迟成交", "费用", "资金守恒"]
+labName: "开发段逐日回放"
+rustChapterSlug: "r18-daily-backtest"
+rustChapterTitle: "R18：从信号到净值的日频回测"
+---
+
+import CostReplayLab from '../../components/labs/CostReplayLab';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 先在纸上走完一轮
+
+以第 5 日收盘算出快线 102.5、慢线 100.4。第 6 日买入 1 手，价格 107，单边费用 `107 × 0.001 = 0.107`，现金剩 892.893 元。此刻持仓价值 107，净资产 999.893。第 7 日价格升到 110，不重复买入，净资产达到 1,002.893。
+
+第 9 日快线 `106.5`，慢线 `106.8`，下一日卖出。按 102 成交，费用 0.102。毛亏 5 元，净亏 5.209 元。原计划要求交易发生在信号之后，故不能把卖价换成第 9 日的 105。
+
+## 核对每笔费用
+
+拖动到第 6 日和第 10 日，分别观察手续费与权益。把费率降到零，确认换仓日期不变。当前只回放前 12 天，后半段留待下一课。
+
+<CostReplayLab client:visible />
+
+本实验的现金加持仓市值就是权益。若用多品种、多币种账本，还应按各时点汇率折算。不要拿这条合成路径年化。
+
+## 检查你的判断
+
+<PredictQuiz
+  client:visible
+  question="首轮买 107、卖 102，单边 10 bps，净盈亏？"
+  options={[
+    { label: "A", text: "−5" },
+    { label: "B", text: "−5.107" },
+    { label: "C", text: "−5.209" }
+  ]}
+  correctIndex={2}
+  explanation="买卖各扣一次费用，合计 0.209。"
+/>

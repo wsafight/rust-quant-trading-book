@@ -798,6 +798,21 @@ export const CURRICULUM: CurriculumLesson[] = [
     rustChapterTitle: 'R15：把历史行情变成有约束的输入',
     status: 'live',
   },
+  {
+    lessonNumber: 24,
+    lessonCode: '24',
+    slug: '24-costed-replay',
+    stage: 6,
+    stageName: '综合实践：交付策略研究报告',
+    title: '第一次回测：按天重算现金与持仓',
+    subtitle: '毕业项目 3/6：逐笔核对开发段的开平仓与费用',
+    readMinutes: 15,
+    quantCore: '延迟成交、费用、资金守恒',
+    labName: '开发段逐日回放',
+    rustChapterSlug: 'r18-daily-backtest',
+    rustChapterTitle: 'R18：从信号到净值的日频回测',
+    status: 'live',
+  },
 ];
 
 export const LIVE_LESSONS = CURRICULUM.filter((l) => l.status === 'live');
