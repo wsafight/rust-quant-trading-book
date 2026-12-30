@@ -26,7 +26,7 @@ export default function PerpetualFundingLab() {
     // Effective liquidation price after cumulative funding drain
     const liqPrice = Math.max(
       0,
-      entryPrice * (1 - (initialMargin - fundingCost) / notional + mmr)
+      (entryPrice - (initialMargin - fundingCost) / qtyBtc) / (1 - mmr)
     );
     const annualFundingPct = (fundingBps8h / 10000) * 3 * 365 * 100 * leverage;
 
@@ -57,7 +57,7 @@ export default function PerpetualFundingLab() {
           </span>
         </div>
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-mono font-bold ${calc.liquidated ? 'bg-rose-500 text-white' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'}`}>
-          {calc.liquidated ? '💥 已触发强平 (LIQUIDATED)' : `强平价 $${calc.liqPrice.toFixed(0)}`}
+          {calc.liquidated ? '当前假设已触及强平线' : `强平价 $${calc.liqPrice.toFixed(0)}`}
         </span>
       </div>
 
@@ -111,7 +111,7 @@ export default function PerpetualFundingLab() {
             </div>
           </div>
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">
-            <div className="text-[11px] text-slate-500">净账户权益</div>
+            <div className="text-[11px] text-slate-500">假设未平仓的权益</div>
             <div className={`mt-1 font-mono text-base font-bold ${calc.equity > calc.maintMargin ? 'text-slate-900 dark:text-white' : 'text-rose-500'}`}>
               ${calc.equity.toFixed(0)}
             </div>
@@ -119,9 +119,9 @@ export default function PerpetualFundingLab() {
         </div>
 
         <div className={`rounded-xl border px-4 py-3 text-xs leading-relaxed ${calc.liquidated ? 'border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-200' : 'border-sky-500/30 bg-sky-500/8 text-slate-700 dark:text-slate-200'}`}>
-          当前 <strong>{leverage}x</strong> 杠杆下，单是资金费率折合到你的本金年化侵蚀就高达{' '}
+          当前 <strong>{leverage}x</strong> 杠杆下，按初始名义金额线性外推，资金费占本金比例为{' '}
           <span className="font-mono font-bold text-rose-600 dark:text-rose-400">{calc.annualFundingPct.toFixed(0)}%/年</span>。
-          即使标的价格横盘不动，持仓 {holdDays} 天后强平价也会被资金费率悄悄推高到{' '}
+          假设尚未平仓，第 {holdDays} 天的理论强平线为{' '}
           <span className="font-mono font-bold">${calc.liqPrice.toFixed(0)}</span>！
         </div>
       </div>

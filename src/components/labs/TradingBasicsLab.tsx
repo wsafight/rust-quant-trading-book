@@ -17,7 +17,7 @@ export default function TradingBasicsLab() {
     const netPnl = rawPnl - feeCost;
     const remaining = Math.max(0, principal + netPnl);
     const liquidated = principal + netPnl <= principal * 0.05;
-    const liqMovePct = (95 / leverage).toFixed(1);
+    const liqMovePct = (95 / leverage - (feeBps * 2) / 100).toFixed(1);
     const oneBpsMoney = (positionValue / 10000).toFixed(2);
     return {
       positionValue,
