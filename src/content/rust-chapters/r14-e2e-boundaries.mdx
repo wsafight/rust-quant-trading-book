@@ -30,7 +30,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 2. 核心 Rust 设计与在线语法点读
 
-下面这段顶层编排代码展示了**全链路单向闭环引擎**如何把前面所有模块串成一个零锁、可离线 100% 复现的确定性核心，并把**重启对账闸门**焊死在入口处。点击高亮语法标签即可展开解析。
+下面只演示运行模式，不包含路由或真实对账。把内核放在独立模块内，外部不能直接写 mode。只有 Reconciling 可以接收对账结果；失败后本实例保持 Halted，需要人工核查后重建实例，再从锁定态开始。迟到的成功回报不能解除急停。
 
 <AnnotatedCode
   client:visible
@@ -52,7 +52,7 @@ pub enum StepOutcome {
 }
 
 pub struct TradingKernel<B, S, R, O, L> {
-    pub mode: SystemMode,
+    mode: SystemMode,
     book: B,
     strategy: S,
     risk: R,
@@ -73,11 +73,16 @@ impl<B, S, R, O, L> TradingKernel<B, S, R, O, L> {
     }
 
     pub fn complete_reconciliation(&mut self, positions_match: bool, open_orders_synced: bool) {
+        if self.mode != SystemMode::Reconciling { return; }
         if positions_match && open_orders_synced {
             self.mode = SystemMode::LiveTrading;
         } else {
             self.mode = SystemMode::Halted;
         }
+    }
+
+    pub fn halt(&mut self) {
+        self.mode = SystemMode::Halted;
     }
 
     pub fn guard_live_entry(&self) -> Result<(), StepOutcome> {
@@ -93,7 +98,7 @@ impl<B, S, R, O, L> TradingKernel<B, S, R, O, L> {
       match: "mode: SystemMode::Reconciling",
       label: "开机默认锁定对账态",
       plain: "内核构造完成后默认处于 Reconciling 而非 LiveTrading，任何重启实例在未完成对账前都被硬性禁止发单。",
-      guard: "彻底消灭进程崩溃或断网重启后，本地空账本与交易所真实持仓不一致导致的重复开仓惨案。",
+      guard: "避免带着未经核对的初始仓位直接发单。",
       firstAppearance: true,
     },
     {
@@ -117,7 +122,7 @@ impl<B, S, R, O, L> TradingKernel<B, S, R, O, L> {
       match: "pub fn guard_live_entry(&self)",
       label: "单向编排统一闸门",
       plain: "每轮事件驱动前先过 guard_live_entry() 校验运行模式，只有返回 Ok(()) 才会继续沿着“盘口 → 策略 → 硬风控 → OMS → 路由”单向推进。",
-      guard: "保证 Kill Switch（Halted）和重启锁定（Reconciling）具有绝对否决权，没有任何策略分支能绕过总闸门偷偷发单。",
+      guard: "所有增险路由都须调用此检查；撤单、接收回报和对账仍需运行。示例没有展示路由实现。",
       firstAppearance: true,
     },
   ]}
