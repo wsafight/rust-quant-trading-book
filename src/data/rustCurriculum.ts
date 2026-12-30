@@ -321,4 +321,18 @@ export const RUST_CURRICULUM: RustChapterMeta[] = [
     quantLessonSlug: '08-event-driven-backtest-models',
     quantLessonTitle: '08：为什么“历史回测年化 200%”，一买真钱就亏？',
   },
+  {
+    chapterNumber: 19,
+    chapterCode: 'R19',
+    slug: 'r19-performance',
+    part: 5,
+    partName: '从历史数据到研究报告',
+    title: '绩效归因：成本、回撤和样本长度',
+    subtitle: '从权益序列重建报告，而不是只看末值',
+    readMinutes: 12,
+    rustConcepts: ['峰值扫描', 'Option', '收益序列'],
+    engineeringGoal: '计算峰值之后的最大损失',
+    quantLessonSlug: '06-quant-math-drawdown-kelly',
+    quantLessonTitle: '06：赚钱的概率占优，为什么重仓照样会亏光？',
+  },
 ];
