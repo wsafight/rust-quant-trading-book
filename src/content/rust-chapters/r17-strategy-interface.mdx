@@ -1,0 +1,67 @@
+---
+chapterNumber: 17
+chapterCode: "R17"
+part: 5
+partName: "从历史数据到研究报告"
+title: "策略接口：信号、目标仓位与订单"
+subtitle: "让策略读历史、执行层算差额"
+readMinutes: 12
+rustConcepts: ["trait", "泛型", "目标仓位"]
+engineeringGoal: "区分持有与重复下单"
+quantLessonSlug: "11-oms-state-machine"
+quantLessonTitle: "11：点了下单转圈圈，千万别连点两次！"
+---
+
+import AnnotatedCode from '../../components/ui/AnnotatedCode';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 目标和动作分开
+
+连续三天均线看多，目标都是一手。如果把看多直接翻译成买入一手，第三天就有三手。让策略输出目标，让执行层从目标扣掉已成交与在途，才知道还需做什么。研究示例无在途、无做空，布尔值即可表示零或一手；多品种系统应使用带品种和时间戳的结构体。
+
+## 先限制输入，再测试结果
+
+接口只接收截至昨日的历史切片，不让策略持有完整数据。R18 的调用者负责切片。类型系统不会替你辨认未来数据，所以还要比较截短历史前后的共同前缀。
+
+## 代码点读：trait
+
+<AnnotatedCode
+  client:visible
+  title="区分持有与重复下单"
+  filePath="独立教学示例 · R17"
+  code={`pub trait Target { fn long(&self, history: &[i64]) -> bool; }
+
+pub fn change(s: &impl Target, history: &[i64], held: bool) -> i8 {
+    i8::from(s.long(history)) - i8::from(held)
+}`}
+  annotations={[{
+    id: "r17-practice",
+    match: '&impl Target',
+    label: "trait",
+    plain: "调用者可替换规则，执行逻辑只关心目标。",
+    guard: "连续相同目标的差额为零，避免逐日重复买入。",
+    firstAppearance: false,
+  }]}
+/>
+
+## 本地实践
+
+在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)。
+
+```bash
+cargo test --locked --manifest-path code/Cargo.toml signal_warmup_and_ties
+```
+
+实现一个始终返回 false 的 Signal。交给 replay 后应得到零成交、零费用和不变权益。
+
+<PredictQuiz
+  client:visible
+  question="昨日持有一手，今日目标还是一手，且没有在途，应交易多少？"
+  options={[
+    { label: "A", text: "0" },
+    { label: "B", text: "1" },
+    { label: "C", text: "2" }
+  ]}
+  correctIndex={0}
+  explanation="目标减实际持有量为零。存在未确认订单时还需预占容量。"
+/>

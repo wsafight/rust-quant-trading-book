@@ -293,4 +293,18 @@ export const RUST_CURRICULUM: RustChapterMeta[] = [
     quantLessonSlug: '08-event-driven-backtest-models',
     quantLessonTitle: '08：为什么“历史回测年化 200%”，一买真钱就亏？',
   },
+  {
+    chapterNumber: 17,
+    chapterCode: 'R17',
+    slug: 'r17-strategy-interface',
+    part: 5,
+    partName: '从历史数据到研究报告',
+    title: '策略接口：信号、目标仓位与订单',
+    subtitle: '让策略读历史、执行层算差额',
+    readMinutes: 12,
+    rustConcepts: ['trait', '泛型', '目标仓位'],
+    engineeringGoal: '区分持有与重复下单',
+    quantLessonSlug: '11-oms-state-machine',
+    quantLessonTitle: '11：点了下单转圈圈，千万别连点两次！',
+  },
 ];
