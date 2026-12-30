@@ -264,7 +264,7 @@ export const GLOSSARY: GlossaryEntry[] = [
   {
     id: 'kelly',
     term: '凯利公式（Kelly Criterion）',
-    short: '根据胜率和赔率算出长期复利增长最快的理论下注比例；实盘通常只用一半（半凯利）防爆仓。',
+    short: '根据胜率和赔率算出长期复利增长最快的理论下注比例；半凯利降低敞口但不能保证不亏损。',
     analogy: '就算抛硬币胜率 60%，每次全压身家只要输一次就归零；凯利公式帮你算每次该压多少最稳。',
     category: '合约与账本',
     lessonSlug: '06-quant-math-drawdown-kelly',

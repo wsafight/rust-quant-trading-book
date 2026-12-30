@@ -141,9 +141,9 @@ export default function KellyDrawdownLab() {
         </div>
 
         <div className={`rounded-xl border px-4 py-3 text-xs leading-relaxed ${isOverLeveraged ? 'border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-200' : 'border-emerald-500/30 bg-emerald-500/8 text-slate-700 dark:text-slate-200'}`}>
-          {isOverLeveraged
-            ? '危险！虽然策略本身胜率与盈亏比都是正期望，但因为仓位超过了 2 倍凯利，复利增长率 g(f) 已经变负——交易次数越多，账户越确定地走向归零！'
-            : '实盘里常用「半凯利（0.5x）」：只牺牲 25% 的理论复利增速，却把净值波动方差砍掉 75%，大幅缩短最大回撤恢复期。'}
+          {sim.f === 0 ? '当前赔率下没有正的凯利仓位，模拟保持现金。'
+            : isOverLeveraged ? '当前期望对数增长为负。短期仍可能盈利，长期重复这种下注则有本金持续缩水的风险。'
+            : `满凯利期望对数增长为 ${sim.gOptimal.toFixed(2)}% / 笔。比较同一条样本路径的回撤，收益和回撤都不保证按固定比例变化。`}
         </div>
       </div>
     </div>
