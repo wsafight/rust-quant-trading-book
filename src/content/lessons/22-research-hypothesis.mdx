@@ -1,0 +1,47 @@
+---
+lessonNumber: 22
+lessonCode: "22"
+stage: 6
+stageName: "综合实践：交付策略研究报告"
+title: "把交易想法写成可否决的假设"
+subtitle: "毕业项目 1/6：确定输入、交易时点和验收标准"
+readMinutes: 15
+quantFocus: ["双均线规则", "现金基准", "事前记录"]
+labName: "研究方案登记表"
+rustChapterSlug: "r17-strategy-interface"
+rustChapterTitle: "R17：策略接口：信号、目标仓位与订单"
+---
+
+import FreezeRuleLab from '../../components/labs/FreezeRuleLab';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 一份能交给同伴执行的规则
+
+接下来六课使用同一份手工编写的 24 日收盘序列。研究问题：在这段合成数据里，趋势延续带来的利润能否覆盖交易成本并超过现金？这不是寻找赚钱参数的比赛。第 27 课允许交出一份结论为“不支持”的报告。
+
+- 资金 1,000 元。空仓不计息，最多持一手，不做空、不追加本金。
+- 以第 t 日收盘及之前的价格算 2 日、5 日简单均线。历史不足 5 日或两线相等时目标为 0，快线高于慢线时为 1。
+- 第 t+1 日收盘成交，单边总成本固定 10 bps。持仓不变不收费；期末按收盘估值，不虚构额外成交。
+- 第 1–12 日用于开发；13–24 日保留验证，延续仓位。相对现金净收益不为正则本段未支持假设。
+
+## 排除三种事后解释
+
+在登记表勾选可以签字确认的条件。后续所有页面的基准运行固定使用这些设置，探索滑块不会改写它。若自己另选参数，先把它们记录在独立笔记中。
+
+<FreezeRuleLab client:visible />
+
+基准假设是一个可执行的比较规则，而不是“趋势有时候有用”。请先预测第一笔信号的日期。下一课核查输入。
+
+## 检查你的判断
+
+<PredictQuiz
+  client:visible
+  question="快线在第 5 日收盘上穿，订单何时执行？"
+  options={[
+    { label: "A", text: "第 6 日收盘" },
+    { label: "B", text: "第 5 日收盘" },
+    { label: "C", text: "第 4 日开盘" }
+  ]}
+  correctIndex={0}
+  explanation="要先看见第 5 个收盘价才能决定目标。"
+/>

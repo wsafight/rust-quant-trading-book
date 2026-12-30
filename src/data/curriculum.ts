@@ -58,6 +58,12 @@ export const STAGES: StageMeta[] = [
     tagline: '覆盖 OFI、配对、趋势 vs 反转、多因子踩踏、风险平价、期权、实盘监控与 5 大流派全景。',
     accent: 'rose',
   },
+  {
+    stage: 6,
+    name: '综合实践：交付策略研究报告',
+    tagline: '用 24 个合成交易日走完假设、数据审计、回测、验证、监控与报告，和 Rust 程序逐笔核对。',
+    accent: 'teal',
+  },
 ];
 
 export const CURRICULUM: CurriculumLesson[] = [
@@ -760,6 +766,21 @@ export const CURRICULUM: CurriculumLesson[] = [
     readMinutes: 13,
     rustChapterSlug: 'r14-e2e-boundaries',
     rustChapterTitle: 'R14：全链路离线闭环与极端故障边界设计',
+    status: 'live',
+  },
+  {
+    lessonNumber: 22,
+    lessonCode: '22',
+    slug: '22-research-hypothesis',
+    stage: 6,
+    stageName: '综合实践：交付策略研究报告',
+    title: '把交易想法写成可否决的假设',
+    subtitle: '毕业项目 1/6：确定输入、交易时点和验收标准',
+    readMinutes: 15,
+    quantCore: '双均线规则、现金基准、事前记录',
+    labName: '研究方案登记表',
+    rustChapterSlug: 'r17-strategy-interface',
+    rustChapterTitle: 'R17：策略接口：信号、目标仓位与订单',
     status: 'live',
   },
 ];
