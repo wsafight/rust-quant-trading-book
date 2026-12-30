@@ -1,0 +1,42 @@
+//! Write JSON Lines to stdout; the report goes to stderr so it cannot pollute the log.
+use quant_engine::trend::{Crossover, Mark, SAMPLE, SCALE, performance, prices, replay};
+use std::error::Error;
+use std::io::{self, BufRead, Write};
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let series = prices(SAMPLE)?;
+    let log = replay(&series, &Crossover::new(2, 5)?, 10)?;
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    match args.as_slice() {
+        [] => {
+            let mut out = io::stdout().lock();
+            for row in &log {
+                serde_json::to_writer(&mut out, row)?;
+                writeln!(&mut out)?;
+            }
+        }
+        [flag] if flag == "--verify" => {
+            let mut lines = io::stdin().lock().lines();
+            for row in &log {
+                let line = lines.next().ok_or("incomplete replay log")??;
+                if serde_json::from_str::<Mark>(&line)? != *row {
+                    return Err(format!("replay mismatch on day {}", row.day).into());
+                }
+            }
+            if lines.next().transpose()?.is_some() {
+                return Err("trailing log records".into());
+            }
+        }
+        _ => return Err("usage: trend_report [--verify]".into()),
+    }
+    let stats = performance(&log).ok_or("invalid study")?;
+    eprintln!(
+        "days={} fills={} fees={:.3} pnl={:.3} max_dd={:.4}%",
+        log.len(),
+        stats.fills,
+        stats.fees as f64 / SCALE as f64,
+        stats.net_pnl as f64 / SCALE as f64,
+        stats.max_drawdown * 100.0
+    );
+    Ok(())
+}
