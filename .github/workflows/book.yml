@@ -52,6 +52,7 @@ jobs:
           cargo fmt --manifest-path code/Cargo.toml --all -- --check
           cargo clippy --locked --manifest-path code/Cargo.toml --all-targets --all-features -- -D warnings
           cargo test --locked --manifest-path code/Cargo.toml --all-features
+          pnpm run check:snippets
           cargo bench --locked --manifest-path code/Cargo.toml --no-run
 
       - name: Upload GitHub Pages artifact
