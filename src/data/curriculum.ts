@@ -104,7 +104,7 @@ export const CURRICULUM: CurriculumLesson[] = [
     labName: '资产全景与股债搭配模拟器',
     readMinutes: 11,
     rustChapterSlug: 'r13-portfolio-and-options',
-    rustChapterTitle: 'R13：Const Generics 风险平价与 Black-Scholes 定价',
+    rustChapterTitle: 'R13：风险平价组合权重与 Black-Scholes Greeks',
     status: 'live',
   },
   {

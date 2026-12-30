@@ -14,7 +14,7 @@
   <rect x="104" y="112" width="196" height="36" rx="18" fill="#10b981" fill-opacity="0.16" stroke="#10b981" stroke-opacity="0.45" />
   <text x="202" y="136" text-anchor="middle" fill="#6ee7b7" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">QuantLab 双书交互平台</text>
   <text x="104" y="232" fill="#f8fafc" font-family="system-ui, -apple-system, PingFang SC, sans-serif" font-size="58" font-weight="800">零基础量化交易交互指南</text>
-  <text x="104" y="294" fill="#cbd5e1" font-family="system-ui, -apple-system, PingFang SC, sans-serif" font-size="28" font-weight="500">23 个浏览器交互沙盒 · 14 篇 Rust 量化引擎实战课</text>
+  <text x="104" y="294" fill="#cbd5e1" font-family="system-ui, -apple-system, PingFang SC, sans-serif" font-size="28" font-weight="500">交易实验 · 策略研究 · Rust 量化引擎实战</text>
   <rect x="104" y="348" width="992" height="4" rx="2" fill="url(#accent)" />
   <text x="104" y="424" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="22">OrderBook · OMS · Ledger · Worst-Case Risk · Simulator · Options</text>
   <text x="104" y="510" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="20">wsafight.github.io/rust-quant-trading-book</text>
