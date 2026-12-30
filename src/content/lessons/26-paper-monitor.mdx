@@ -1,0 +1,42 @@
+---
+lessonNumber: 26
+lessonCode: "26"
+stage: 6
+stageName: "综合实践：交付策略研究报告"
+title: "模拟运行：何时应暂停新增风险？"
+subtitle: "毕业项目 5/6：分开监控回撤和执行成本"
+readMinutes: 15
+quantFocus: ["影子账户", "费用漂移", "告警阈值"]
+labName: "纸面账户监控台"
+rustChapterSlug: "r07-hard-risk-engine"
+rustChapterTitle: "R07：独立硬风控、最坏敞口与 Kill Switch"
+---
+
+import PaperMonitorLab from '../../components/labs/PaperMonitorLab';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 两条账本用同一组信号
+
+把 24 日当作逐日到达的纸面行情。基准仍按单边 10 bps 计费。另一条账本模拟执行恶化，单边费率提高至 25 bps。两边信号、成交日期和数量相同，成交金额合计 617 元，因此期末额外费用应为 `617 × 0.0015 = 0.9255` 元。若差额不是这个值，就不能只归因于手续费。
+
+## 在看结果前写好动作
+
+设定纸面账户回撤阈值，按每个交易日收盘权益和此前峰值计算。找出**首次**触线日期，而非只看最后一天。实验仍会展示触线后的原路径用于比较，没有模拟实际停单后的新净值。
+
+<PaperMonitorLab client:visible />
+
+真实故障应先阻断新增风险，保留撤单、回报和对账通路。区分数据断档、滑点扩大、持仓不符和信号衰减。阈值是演练输入，不是统计置信水平，也不是适用于所有账户的风险预算。
+
+## 检查你的判断
+
+<PredictQuiz
+  client:visible
+  question="两本账只有费率差异，成交额合计 617，费率多 15 bps，多付多少？"
+  options={[
+    { label: "A", text: "9.255" },
+    { label: "B", text: "0.9255" },
+    { label: "C", text: "0.09255" }
+  ]}
+  correctIndex={1}
+  explanation="617 × 15 / 10,000 = 0.9255。"
+/>

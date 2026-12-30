@@ -828,6 +828,21 @@ export const CURRICULUM: CurriculumLesson[] = [
     rustChapterTitle: 'R11：多重检验 FDR 与数值稳定性边界',
     status: 'live',
   },
+  {
+    lessonNumber: 26,
+    lessonCode: '26',
+    slug: '26-paper-monitor',
+    stage: 6,
+    stageName: '综合实践：交付策略研究报告',
+    title: '模拟运行：何时应暂停新增风险？',
+    subtitle: '毕业项目 5/6：分开监控回撤和执行成本',
+    readMinutes: 15,
+    quantCore: '影子账户、费用漂移、告警阈值',
+    labName: '纸面账户监控台',
+    rustChapterSlug: 'r07-hard-risk-engine',
+    rustChapterTitle: 'R07：独立硬风控、最坏敞口与 Kill Switch',
+    status: 'live',
+  },
 ];
 
 export const LIVE_LESSONS = CURRICULUM.filter((l) => l.status === 'live');
