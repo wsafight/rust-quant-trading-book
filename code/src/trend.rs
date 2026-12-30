@@ -86,3 +86,69 @@ fn signal_warmup_and_ties() {
     assert!(Crossover::new(0, 1).is_err());
     assert!(Crossover::new(3, 3).is_err());
 }
+
+/// Money is in 1/10000 cash units, including fees. No implicit end-of-run liquidation.
+pub const SCALE: i128 = 10_000;
+pub const INITIAL: i128 = 1_000 * SCALE;
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Mark {
+    pub day: usize,
+    pub close: i64,
+    pub long: bool,
+    pub fee: i128,
+    pub equity: i128,
+}
+
+pub fn replay(
+    series: &[PriceTicks],
+    signal: &impl Signal,
+    cost_bps: u16,
+) -> Result<Vec<Mark>, &'static str> {
+    if series.is_empty() || cost_bps > 10_000 {
+        return Err("invalid study input");
+    }
+    let mut cash = INITIAL;
+    let mut long = false;
+    let mut log = Vec::with_capacity(series.len());
+    for (i, &price) in series.iter().enumerate() {
+        let target = i > 0 && signal.long(&series[..i]);
+        let amount = i128::from(price.get());
+        let mut fee = 0;
+        if target != long {
+            fee = amount * i128::from(cost_bps);
+            let delta = if target { -amount } else { amount } * SCALE - fee;
+            cash = cash.checked_add(delta).ok_or("cash overflow")?;
+            if cash < 0 {
+                return Err("insufficient cash");
+            }
+            long = target;
+        }
+        let equity = cash
+            .checked_add(if long { amount * SCALE } else { 0 })
+            .ok_or("equity overflow")?;
+        log.push(Mark {
+            day: i + 1,
+            close: price.get(),
+            long,
+            fee,
+            equity,
+        });
+    }
+    Ok(log)
+}
+
+#[cfg(test)]
+#[test]
+fn delayed_fills_and_prefix_invariance() {
+    let p = prices(SAMPLE).unwrap();
+    let signal = Crossover::new(2, 5).unwrap();
+    let log = replay(&p, &signal, 10).unwrap();
+    assert!(!log[4].long);
+    assert_eq!(log[5].fee, 1070);
+    assert_eq!(log[11].equity, 9_947_910);
+    assert_eq!(log[23].equity, 9_763_830);
+    assert_eq!(replay(&p[..12], &signal, 10).unwrap(), log[..12]);
+    let expensive = prices("day,close\n1,3\n2,4\n3,1001").unwrap();
+    assert!(replay(&expensive, &Crossover::new(1, 2).unwrap(), 0).is_err());
+}
