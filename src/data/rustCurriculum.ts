@@ -349,4 +349,18 @@ export const RUST_CURRICULUM: RustChapterMeta[] = [
     quantLessonSlug: '16-e2e-fault-recovery',
     quantLessonTitle: '16：断网、停电、软件闪退后，重启前必须做的 3 件事',
   },
+  {
+    chapterNumber: 21,
+    chapterCode: 'R21',
+    slug: 'r21-performance-bench',
+    part: 5,
+    partName: '从历史数据到研究报告',
+    title: '如何读懂一次性能基准',
+    subtitle: '区分解析、计算和分配成本',
+    readMinutes: 12,
+    rustConcepts: ['black_box', 'Criterion', '切片复用'],
+    engineeringGoal: '固定输入并隔离计时边界',
+    quantLessonSlug: '15-backpressure-p99-latency',
+    quantLessonTitle: '15：平时网速很快，为什么暴跌那天软件直接卡死？',
+  },
 ];
