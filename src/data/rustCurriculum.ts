@@ -307,4 +307,18 @@ export const RUST_CURRICULUM: RustChapterMeta[] = [
     quantLessonSlug: '11-oms-state-machine',
     quantLessonTitle: '11：点了下单转圈圈，千万别连点两次！',
   },
+  {
+    chapterNumber: 18,
+    chapterCode: 'R18',
+    slug: 'r18-daily-backtest',
+    part: 5,
+    partName: '从历史数据到研究报告',
+    title: '从信号到净值的日频回测',
+    subtitle: '逐日核对信号时间、调仓与费用',
+    readMinutes: 12,
+    rustConcepts: ['前缀切片', '受检算术', '交易成本'],
+    engineeringGoal: '只允许昨日及更早的收盘影响今日成交',
+    quantLessonSlug: '08-event-driven-backtest-models',
+    quantLessonTitle: '08：为什么“历史回测年化 200%”，一买真钱就亏？',
+  },
 ];

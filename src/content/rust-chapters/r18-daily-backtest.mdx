@@ -1,0 +1,65 @@
+---
+chapterNumber: 18
+chapterCode: "R18"
+part: 5
+partName: "从历史数据到研究报告"
+title: "从信号到净值的日频回测"
+subtitle: "逐日核对信号时间、调仓与费用"
+readMinutes: 12
+rustConcepts: ["前缀切片", "受检算术", "交易成本"]
+engineeringGoal: "只允许昨日及更早的收盘影响今日成交"
+quantLessonSlug: "08-event-driven-backtest-models"
+quantLessonTitle: "08：为什么“历史回测年化 200%”，一买真钱就亏？"
+---
+
+import AnnotatedCode from '../../components/ui/AnnotatedCode';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 在第六日执行第五日的决定
+
+初始现金 1,000。第 5 日快线在慢线上方，下一日以 107 买一手，单边 10 bps 费用为 0.107，现金变 892.893，按 107 估值后权益 999.893。第 7 日涨至 110，权益 1,002.893。第 10 日按 102 卖出，权益 994.791。盘后读到 107 后再用 107 决定是否买入，会让规则提前一天。
+
+## 一致的计量单位
+
+工程将金额放大 10,000 倍。整数价格乘费率基点恰是同尺度的费用。买时扣价款与费用，卖时收价款再扣费。期末未平仓按收盘估值，不暗中强平。本模型不含队列、部分成交和停牌；需要逐笔研究时回到 R05。
+
+## 代码点读：前缀切片
+
+<AnnotatedCode
+  client:visible
+  title="只允许昨日及更早的收盘影响今日成交"
+  filePath="独立教学示例 · R18"
+  code={`pub fn decisions(prices: &[i64], signal: impl Fn(&[i64]) -> bool) -> Vec<bool> {
+    (0..prices.len()).map(|i| i > 0 && signal(&prices[..i])).collect()
+}`}
+  annotations={[{
+    id: "r18-practice",
+    match: '&prices[..i]',
+    label: "前缀切片",
+    plain: "索引 i 是今日，半开区间在它之前停止。",
+    guard: "第一个交易日强制空仓，策略看不到当天成交价。",
+    firstAppearance: false,
+  }]}
+/>
+
+## 本地实践
+
+在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)。
+
+```bash
+cargo test --locked --manifest-path code/Cargo.toml delayed_fills_and_prefix_invariance
+```
+
+先只回放前 12 日，再回放全部 24 日。逐字段比较前 12 条记录；若结果不同，应检查窗口和手续费是否读取未来信息。
+
+<PredictQuiz
+  client:visible
+  question="第 5 日收盘确认信号，约定何时成交？"
+  options={[
+    { label: "A", text: "第 5 日开盘" },
+    { label: "B", text: "第 5 日收盘" },
+    { label: "C", text: "第 6 日收盘" }
+  ]}
+  correctIndex={2}
+  explanation="策略不能提前知道第 5 日的收盘，示例统一延迟一日。"
+/>
