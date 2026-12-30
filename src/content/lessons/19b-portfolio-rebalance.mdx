@@ -1,0 +1,44 @@
+---
+lessonNumber: 19
+lessonCode: "19B"
+stage: 5
+stageName: "进阶策略直觉与期权入门"
+title: "组合偏离目标后，什么时候值得再平衡？"
+subtitle: "计算漂移权重、调仓金额和成本"
+readMinutes: 10
+quantFocus: ["权重漂移", "阈值再平衡", "双边换手"]
+labName: "股债再平衡台"
+rustChapterSlug: "r13-portfolio-and-options"
+rustChapterTitle: "R13：风险平价组合权重与 Black-Scholes Greeks"
+---
+
+import RebalanceLab from '../../components/labs/RebalanceLab';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 权重会随价格漂移
+
+初始 10 万元，股票 60%、债券 40%。股票上涨 20%，债券不动，股票市值变为 72,000，组合为 112,000，股票权重达到 64.29%。若调回 60%，需卖出 `72,000 − 112,000 × 60% = 4,800` 元股票，并买入相应债券。
+
+## 日历规则和阈值规则
+
+按季末检查不代表一定交易。若容忍带为 5 个百分点，64.29% 尚在带内；改成 3 个百分点就触发。实验触发后调回中心，按交易前净值计算目标，假设费用由预留现金支付，忽略最小手数。
+
+<RebalanceLab client:visible />
+
+## 报告里写清成本口径
+
+两侧成交额合计 9,600 元，若每侧 10 bps，费用为 9.60 元。若现金不足，应先缩小买入量。把阈值调得很窄会提高交易频率；调得很宽则接受更大的风险偏离。比较不同规则时，一起记录触发次数、偏离持续时间、扣费后表现。
+
+## 检查你的判断
+
+<PredictQuiz
+  client:visible
+  question="股票涨后占 64.29%，目标 60%，容忍带 ±5 个百分点，要调仓吗？"
+  options={[
+    { label: "A", text: "不用" },
+    { label: "B", text: "要卖 4.29% 的股票份额" },
+    { label: "C", text: "要清仓" }
+  ]}
+  correctIndex={0}
+  explanation="偏离 4.29 个百分点，仍在容忍带内。"
+/>
