@@ -843,6 +843,21 @@ export const CURRICULUM: CurriculumLesson[] = [
     rustChapterTitle: 'R07：独立硬风控、最坏敞口与 Kill Switch',
     status: 'live',
   },
+  {
+    lessonNumber: 27,
+    lessonCode: '27',
+    slug: '27-research-report',
+    stage: 6,
+    stageName: '综合实践：交付策略研究报告',
+    title: '毕业项目：提交一份可复核的策略报告',
+    subtitle: '毕业项目 6/6：保留负结果，并导出完整计算依据',
+    readMinutes: 15,
+    quantCore: '研究报告、费用归因、可复现验证',
+    labName: '研究报告导出器',
+    rustChapterSlug: 'r22-research-report',
+    rustChapterTitle: 'R22：毕业项目：交付一份可复算的研究报告',
+    status: 'live',
+  },
 ];
 
 export const LIVE_LESSONS = CURRICULUM.filter((l) => l.status === 'live');

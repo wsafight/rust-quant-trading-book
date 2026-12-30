@@ -1,0 +1,46 @@
+---
+lessonNumber: 27
+lessonCode: "27"
+stage: 6
+stageName: "综合实践：交付策略研究报告"
+title: "毕业项目：提交一份可复核的策略报告"
+subtitle: "毕业项目 6/6：保留负结果，并导出完整计算依据"
+readMinutes: 15
+quantFocus: ["研究报告", "费用归因", "可复现验证"]
+labName: "研究报告导出器"
+rustChapterSlug: "r22-research-report"
+rustChapterTitle: "R22：毕业项目：交付一份可复算的研究报告"
+---
+
+import StudyReportLab from '../../components/labs/StudyReportLab';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 报告第一页应该写什么？
+
+先写结论：在合成样本 v1 上，冻结的 2/5 双均线没有战胜零利率现金。第 12 日权益 994.791，期末 976.383，验证段亏 18.408 元，约 −1.85%。这是一次流程验收，不是一项针对市场有效性的统计研究。
+
+## 复算三项关键数字
+
+1. 三轮成交价差为 `102−107`、`99−111`、`96−102`，合计 −23。累计成交额 617，再扣单边 10 bps 共 0.617，净亏 23.617 元。
+2. 峰值在第 7 日，为 1,002.893。第 23 日权益 976.383，最大回撤 `1 − 976.383 / 1,002.893 ≈ 2.6434%`。不是用首日资金当分母。
+3. 前后两段必须接起来。开发段净变动 −5.209，验证段 −18.408，合计正好 −23.617。
+
+<StudyReportLab client:visible />
+
+## 验收与后续实验
+
+导出的 Markdown 包含输入版本、执行规则、每一天的原始价格和权益。让另一位读者不看网页，只凭文件重新计算以上三项。程序员可用 R22 的命令逐行核对；Rust 日志金额以万分之一元表示。若加入缺口、不同滑点或更长延迟，单独登记为新实验，不能覆盖原始记录。
+
+## 检查你的判断
+
+<PredictQuiz
+  client:visible
+  question="样本没有支持原假设，最合适的报告结论是？"
+  options={[
+    { label: "A", text: "策略永远无效" },
+    { label: "B", text: "隐去亏损日" },
+    { label: "C", text: "记录本次未通过，保留样本范围与局限" }
+  ]}
+  correctIndex={2}
+  explanation="这段合成数据只能验证流程，不能替代独立市场样本。"
+/>
