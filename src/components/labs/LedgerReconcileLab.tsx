@@ -26,11 +26,12 @@ const INIT: LedgerState = {
 export default function LedgerReconcileLab() {
   const [state, setState] = useState<LedgerState>(INIT);
   const [lastNote, setLastNote] = useState('点击下方成交按钮，观察双式账本的资金守恒恒等式。');
-  const [seq, setSeq] = useState(1);
+  const [firstFill, setFirstFill] = useState<Parameters<typeof applyFill> | null>(null);
 
   const applyFill = (key: string, side: 'buy' | 'sell', qty: number, price: number, fee: number) => {
-    markLabComplete('lab-ledger-reconcile');
+    if (!firstFill) setFirstFill([key, side, qty, price, fee]);
     if (state.seenKeys.includes(key)) {
+      if (state.seenKeys.length >= 3) markLabComplete('lab-ledger-reconcile');
       setLastNote(`幂等拦截：ExecutionKey("${key}") 已记账，cash / position / PnL 均保持不变！`);
       return;
     }
@@ -106,31 +107,34 @@ export default function LedgerReconcileLab() {
           <button
             type="button"
             onClick={() => {
-              const k = `fill-${seq}`;
-              setSeq((s) => s + 1);
+              const k = `fill-${state.seenKeys.length + 1}`;
               applyFill(k, 'buy', 10, 100, 2);
             }}
             className="rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 px-3 py-1.5 text-emerald-700 dark:text-emerald-300 cursor-pointer"
           >
             + 买 10 @ 100 (fee 2)
           </button>
+          <button type="button" className="rounded-lg bg-emerald-500/15 px-3 py-1.5 cursor-pointer"
+            onClick={() => applyFill(`fill-${state.seenKeys.length + 1}`, 'buy', 10, 102, 2)}>
+            + 买 10 @ 102 (fee 2)
+          </button>
           <button
             type="button"
             onClick={() => {
-              const k = `fill-${seq}`;
-              setSeq((s) => s + 1);
+              const k = `fill-${state.seenKeys.length + 1}`;
               applyFill(k, 'sell', 15, 104, 3);
             }}
             className="rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 px-3 py-1.5 text-rose-700 dark:text-rose-300 cursor-pointer"
           >
-            + 卖 15 @ 104（触发多翻空）
+            + 卖 15 @ 104 (fee 3)
           </button>
           <button
             type="button"
-            onClick={() => applyFill('fill-1', 'buy', 10, 100, 2)}
+            disabled={!firstFill}
+            onClick={() => firstFill && applyFill(...firstFill)}
             className="rounded-lg bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 px-3 py-1.5 text-violet-700 dark:text-violet-300 cursor-pointer"
           >
-            ↻ 重放 fill-1（测幂等）
+            ↻ 重放 fill-1（记账三笔后重放完成任务）
           </button>
           <button
             type="button"
@@ -141,7 +145,7 @@ export default function LedgerReconcileLab() {
           </button>
           <button
             type="button"
-            onClick={() => { setState(INIT); setSeq(1); setLastNote('账本已重置'); }}
+            onClick={() => { setState(INIT); setFirstFill(null); setLastNote('账本已重置'); }}
             className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-slate-500 cursor-pointer"
           >
             重置
