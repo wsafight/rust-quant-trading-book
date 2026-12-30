@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { markLabComplete } from '../../lib/progress';
 
 const YEARS = ['2016', '2017', '2018', '2019', '2020', '2021', '2022', '2023', '2024', '2025'];
-// Clean, honest annual returns (%) of a mediocre stock-picking strategy including delisted stocks
+// Synthetic annual returns; scenario boosts illustrate bias, not empirical estimates.
 const CLEAN_ANNUAL_PCT = [4.2, -3.5, -11.0, 9.5, 6.0, -2.5, -9.2, 3.8, 5.1, 2.4];
 
 export default function SurvivorshipBiasLab() {
@@ -133,7 +133,7 @@ export default function SurvivorshipBiasLab() {
             同一套选股策略 10 年净值（起点 = 100）
           </span>
           <div className="flex gap-3 text-[11px] font-mono">
-            <span className="text-slate-500 dark:text-slate-400">● 干净真实数据</span>
+            <span className="text-slate-500 dark:text-slate-400">● 无偏差开关的合成基线</span>
             <span className="text-rose-600 dark:text-rose-400">
               ● 含 {bugCount} 项数据毒药的“美颜回测”
             </span>
@@ -184,7 +184,7 @@ export default function SurvivorshipBiasLab() {
       {/* Comparison Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3.5">
-          <div className="text-slate-500 dark:text-slate-400">真实干净数据（实盘会拿到的结果）</div>
+          <div className="text-slate-500 dark:text-slate-400">教学基线（手工设定年度收益）</div>
           <div className="font-mono text-lg font-bold text-slate-900 dark:text-white mt-1">
             10 年终值 {sim.cleanFinal.toFixed(1)} · 年化 {sim.cleanCagr >= 0 ? '+' : ''}
             {sim.cleanCagr.toFixed(1)}%
@@ -215,7 +215,7 @@ export default function SurvivorshipBiasLab() {
           </div>
           <div className="text-slate-600 dark:text-slate-300 mt-0.5">
             {bugCount > 0
-              ? `虚增了 +${(sim.fakeCagr - sim.cleanCagr).toFixed(1)}% 的虚假年化——一上实盘立刻现出原形！`
+              ? `本情景的年化差值为 +${(sim.fakeCagr - sim.cleanCagr).toFixed(1)} 个百分点（非实测偏差）`
               : '两条线完全重合，这就是为什么顶级量化把 70% 时间花在数据清洗上。'}
           </div>
         </div>

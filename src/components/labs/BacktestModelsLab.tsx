@@ -27,14 +27,14 @@ export default function BacktestModelsLab() {
       l2Queue.push(l2Queue[i - 1] * (1 + rL2 / 100));
     }
 
-    const ann = (arr: number[]) => ((arr[arr.length - 1] / 100 - 1) * 4 * 100);
+    const cumulative = (arr: number[]) => arr[arr.length - 1] - 100;
     return {
       touch,
       tradeThrough,
       l2Queue,
-      annTouch: ann(touch),
-      annTT: ann(tradeThrough),
-      annL2: ann(l2Queue),
+      returnTouch: cumulative(touch),
+      returnTT: cumulative(tradeThrough),
+      returnL2: cumulative(l2Queue),
     };
   }, [latencyMs, feeBps, queueAhead]);
 
@@ -62,10 +62,10 @@ export default function BacktestModelsLab() {
         <div className="flex items-center gap-2.5">
           <span className="inline-flex h-2.5 w-2.5 rounded-full bg-violet-500" />
           <span className="font-bold text-sm text-slate-900 dark:text-white">
-            交互实验室 · 三撮合假设同场回放对比器（Touch vs TradeThrough vs L2Queue）
+            交互实验室 · 25 步情景模拟（非逐笔回测）（Touch vs TradeThrough vs L2Queue）
           </span>
         </div>
-        <span className="font-mono text-[11px] text-slate-500">code/src/simulator.rs</span>
+        <span className="font-mono text-[11px] text-slate-500">合成曲线 · 预设系数</span>
       </div>
 
       <div className="p-5 space-y-4">
@@ -97,19 +97,19 @@ export default function BacktestModelsLab() {
           <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/8 p-3">
             <div className="text-[11px] font-sans text-emerald-700 dark:text-emerald-300">① Touch（触价即成 · 幻觉）</div>
             <div className="mt-1 text-lg font-bold text-emerald-600 dark:text-emerald-400">
-              {sim.annTouch >= 0 ? '+' : ''}{sim.annTouch.toFixed(0)}% 年化
+              {sim.returnTouch >= 0 ? '+' : ''}{sim.returnTouch.toFixed(0)}% 区间
             </div>
           </div>
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/8 p-3">
             <div className="text-[11px] font-sans text-amber-700 dark:text-amber-300">② TradeThrough（穿价成交）</div>
             <div className="mt-1 text-lg font-bold text-amber-600 dark:text-amber-400">
-              {sim.annTT >= 0 ? '+' : ''}{sim.annTT.toFixed(0)}% 年化
+              {sim.returnTT >= 0 ? '+' : ''}{sim.returnTT.toFixed(0)}% 区间
             </div>
           </div>
           <div className="rounded-xl border border-rose-500/30 bg-rose-500/8 p-3">
-            <div className="text-[11px] font-sans text-rose-700 dark:text-rose-300">③ L2Queue（真实排队 + 延迟）</div>
-            <div className={`mt-1 text-lg font-bold ${sim.annL2 >= 0 ? 'text-sky-500' : 'text-rose-500'}`}>
-              {sim.annL2 >= 0 ? '+' : ''}{sim.annL2.toFixed(0)}% 年化
+            <div className="text-[11px] font-sans text-rose-700 dark:text-rose-300">③ L2Queue（模拟排队 + 延迟）</div>
+            <div className={`mt-1 text-lg font-bold ${sim.returnL2 >= 0 ? 'text-sky-500' : 'text-rose-500'}`}>
+              {sim.returnL2 >= 0 ? '+' : ''}{sim.returnL2.toFixed(0)}% 区间
             </div>
           </div>
         </div>
