@@ -1,0 +1,66 @@
+---
+chapterNumber: 20
+chapterCode: "R20"
+part: 5
+partName: "从历史数据到研究报告"
+title: "写入事件日志，验证重启后的状态"
+subtitle: "用 JSON Lines 和独立重算识别截断与篡改"
+readMinutes: 12
+rustConcepts: ["迭代器比较", "JSON Lines", "恢复边界"]
+engineeringGoal: "仅在日志与重算结果相等后通过核对"
+quantLessonSlug: "16-e2e-fault-recovery"
+quantLessonTitle: "16：断网、停电、软件闪退后，重启前必须做的 3 件事"
+---
+
+import AnnotatedCode from '../../components/ui/AnnotatedCode';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 快照会遗漏什么？
+
+只保存最终净值 976.383 无法回答第 6 日是否已经扣费。每行写一个 Mark，包含日序、价格、仓位、当期费用和权益。标准输出只写 JSON，诊断信息写标准错误。读取时按固定输入重新回放，并逐行比较，少一行、多一行或字段不同都返回错误。
+
+## 练习与生产的边界
+
+这是可重算的研究日志，不是持久化交易网关。生产还要记录原始回报、输入版本、配置与快照水位，处理同步落盘、部分写入和撤单在途。恢复时先锁定增险，再重放快照之后的事件并与外部账户核对。独立备份之前，不要覆盖唯一日志。
+
+## 代码点读：迭代器比较
+
+<AnnotatedCode
+  client:visible
+  title="仅在日志与重算结果相等后通过核对"
+  filePath="独立教学示例 · R20"
+  code={`pub fn agrees(expected: &[i64], restored: &[i64]) -> bool {
+    expected.iter().eq(restored.iter())
+}`}
+  annotations={[{
+    id: "r20-practice",
+    match: 'expected.iter().eq(restored.iter())',
+    label: "迭代器比较",
+    plain: "比较元素顺序和长度。",
+    guard: "仅 zip 后逐对检查会放过缺少尾部的日志。",
+    firstAppearance: false,
+  }]}
+/>
+
+## 本地实践
+
+在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)、[code/examples/trend_report.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/trend_report.rs)。
+
+```bash
+cargo run --locked --manifest-path code/Cargo.toml --example trend_report > trend.jsonl
+cargo run --locked --manifest-path code/Cargo.toml --example trend_report --verify < trend.jsonl
+```
+
+用新文件名保存日志，确认 24 行。再用 `head -n 23 trend.jsonl` 把前 23 行传给验证命令，预期 `incomplete replay log`。这不是自动修复，先保留现场。
+
+<PredictQuiz
+  client:visible
+  question="只对 zip 结果做 all 比较会漏掉什么？"
+  options={[
+    { label: "A", text: "尾部截断" },
+    { label: "B", text: "首行值不同" },
+    { label: "C", text: "首行类型错误" }
+  ]}
+  correctIndex={0}
+  explanation="zip 到较短的一侧就停止，必须另查长度或使用序列相等。"
+/>

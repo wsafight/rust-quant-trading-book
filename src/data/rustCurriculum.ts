@@ -335,4 +335,18 @@ export const RUST_CURRICULUM: RustChapterMeta[] = [
     quantLessonSlug: '06-quant-math-drawdown-kelly',
     quantLessonTitle: '06：赚钱的概率占优，为什么重仓照样会亏光？',
   },
+  {
+    chapterNumber: 20,
+    chapterCode: 'R20',
+    slug: 'r20-recovery-log',
+    part: 5,
+    partName: '从历史数据到研究报告',
+    title: '写入事件日志，验证重启后的状态',
+    subtitle: '用 JSON Lines 和独立重算识别截断与篡改',
+    readMinutes: 12,
+    rustConcepts: ['迭代器比较', 'JSON Lines', '恢复边界'],
+    engineeringGoal: '仅在日志与重算结果相等后通过核对',
+    quantLessonSlug: '16-e2e-fault-recovery',
+    quantLessonTitle: '16：断网、停电、软件闪退后，重启前必须做的 3 件事',
+  },
 ];
