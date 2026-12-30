@@ -152,3 +152,47 @@ fn delayed_fills_and_prefix_invariance() {
     let expensive = prices("day,close\n1,3\n2,4\n3,1001").unwrap();
     assert!(replay(&expensive, &Crossover::new(1, 2).unwrap(), 0).is_err());
 }
+
+#[derive(Debug, PartialEq)]
+pub struct Performance {
+    pub net_pnl: i128,
+    pub fees: i128,
+    pub fills: usize,
+    pub max_drawdown: f64,
+}
+
+/// For logs produced by replay. Includes the starting balance in the peak.
+pub fn performance(log: &[Mark]) -> Option<Performance> {
+    let mut peak = INITIAL;
+    let mut max_drawdown = 0_f64;
+    let mut fills = 0;
+    let mut fees = 0_i128;
+    let mut long = false;
+    for row in log {
+        peak = peak.max(row.equity);
+        max_drawdown = max_drawdown.max(1.0 - row.equity as f64 / peak as f64);
+        fills += usize::from(long != row.long);
+        long = row.long;
+        fees = fees.checked_add(row.fee)?;
+    }
+    Some(Performance {
+        net_pnl: log.last()?.equity.checked_sub(INITIAL)?,
+        fees,
+        fills,
+        max_drawdown,
+    })
+}
+
+#[cfg(test)]
+#[test]
+fn measured_performance() {
+    let p = prices(SAMPLE).unwrap();
+    let signal = Crossover::new(2, 5).unwrap();
+    let stats = performance(&replay(&p, &signal, 10).unwrap()).unwrap();
+    assert_eq!((stats.fills, stats.fees, stats.net_pnl), (6, 6170, -236170));
+    assert!((stats.max_drawdown - 0.026434).abs() < 1e-6);
+    let free = performance(&replay(&p, &signal, 0).unwrap()).unwrap();
+    assert_eq!(free.net_pnl - stats.net_pnl, stats.fees);
+    assert_eq!(free.fills, stats.fills);
+    assert_eq!(performance(&[]), None);
+}
