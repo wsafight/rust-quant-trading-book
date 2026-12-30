@@ -1,0 +1,44 @@
+---
+lessonNumber: 17
+lessonCode: "17B"
+stage: 5
+stageName: "进阶策略直觉与期权入门"
+title: "信号分数高，下一期真的涨得多吗？"
+subtitle: "用五只股票的排名手算 Rank IC，检查执行滞后"
+readMinutes: 10
+quantFocus: ["Rank IC", "预测标签", "时间对齐"]
+labName: "排名相关实验"
+rustChapterSlug: "r12-ofi-and-pairs"
+rustChapterTitle: "R12：微观结构 OFI 特征与配对单腿状态机"
+---
+
+import RankIcLab from '../../components/labs/RankIcLab';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 先写下预测时点
+
+同一时刻给五只股票打分，从低到高排名为 1、2、3、4、5。下一期真实收益的排名也是 1、2、3、4、5，此时秩相关为 1。打分日不允许使用下一期价格，实际可成交收益还要从委托到达后开始计算。
+
+## 对调两个名次
+
+在没有并列的五个名次里，计算各自的名次差 d。`Rank IC = 1 − 6 × Σd² / (5 × 24)`。只交换第 1 名和第 5 名，平方差之和为 32，结果为 −0.6。交换相邻两名的影响则小得多。若有并列，改用平均名次再算相关，所有分值相同时无法定义。
+
+<RankIcLab client:visible />
+
+## 把单日判断变成研究记录
+
+逐日保留当时可交易的股票池，分别用下一日、第五日收益和延迟一天才成交的收益做标签。对齐缺失值，记录有效样本数。若当日 IC 很高，延迟后接近零，先查报价滞后和可成交性。IC 衡量排序关系，既不反映收益幅度，也不保证扣费后可赚。
+
+## 检查你的判断
+
+<PredictQuiz
+  client:visible
+  question="只交换相邻两个名次时，五项平方差合计为多少？"
+  options={[
+    { label: "A", text: "2" },
+    { label: "B", text: "1" },
+    { label: "C", text: "4" }
+  ]}
+  correctIndex={0}
+  explanation="两个名次分别移动一位，各贡献 1。"
+/>
