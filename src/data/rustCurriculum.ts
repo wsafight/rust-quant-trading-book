@@ -40,6 +40,11 @@ export const RUST_PARTS: RustPartMeta[] = [
     name: '量化算法库与端到端边界',
     tagline: '用 Const Generics、零分配快照与 NaN/Inf 严格拒收实现策略算法与全链路防线。',
   },
+  {
+    part: 5,
+    name: '从历史数据到研究报告',
+    tagline: '用同一份收盘序列实现策略、核算成本，导出可复查的离线研究记录。',
+  },
 ];
 
 export const RUST_CURRICULUM: RustChapterMeta[] = [
@@ -259,5 +264,19 @@ export const RUST_CURRICULUM: RustChapterMeta[] = [
     readMinutes: 15,
     quantLessonSlug: '16-e2e-fault-recovery',
     quantLessonTitle: '16：断网、停电、软件闪退后，重启前必须做的 3 件事',
+  },
+  {
+    chapterNumber: 15,
+    chapterCode: 'R15',
+    slug: 'r15-market-data',
+    part: 5,
+    partName: '从历史数据到研究报告',
+    title: '把历史行情变成有约束的输入',
+    subtitle: '读取固定 CSV，识别缺行、重号和非法价格',
+    readMinutes: 12,
+    rustConcepts: ['split_once', '迭代器', 'PriceTicks'],
+    engineeringGoal: '拒绝会改变交易时间线的输入',
+    quantLessonSlug: '08b-survivorship-bias-data-traps',
+    quantLessonTitle: '08B：历史数据里的「隐形毒药」：幸存者偏差、退市股与复权陷阱',
   },
 ];

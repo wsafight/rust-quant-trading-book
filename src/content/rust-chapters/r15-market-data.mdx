@@ -1,0 +1,67 @@
+---
+chapterNumber: 15
+chapterCode: "R15"
+part: 5
+partName: "从历史数据到研究报告"
+title: "把历史行情变成有约束的输入"
+subtitle: "读取固定 CSV，识别缺行、重号和非法价格"
+readMinutes: 12
+rustConcepts: ["split_once", "迭代器", "PriceTicks"]
+engineeringGoal: "拒绝会改变交易时间线的输入"
+quantLessonSlug: "08b-survivorship-bias-data-traps"
+quantLessonTitle: "08B：历史数据里的「隐形毒药」：幸存者偏差、退市股与复权陷阱"
+---
+
+import AnnotatedCode from '../../components/ui/AnnotatedCode';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 一行 CSV 需要满足哪些条件？
+
+打开 `code/fixtures/trend.csv`。第一行是 `day,close`，接下来是 24 个合成交易日，首日 100、末日 99。day 是从 1 开始的会话编号，不是日历。把第三行改成与第二行相同的编号，滚动窗口就会重复一日。自动排序无法判断哪一行是真的，因此入口直接报错。
+
+## 什么时候换存储格式？
+
+这份文件只有两个无引号整数字段。通用 CSV 可能有引号、逗号和换行，应交给专用解析器。列较多时可用 Parquet 保存类型与行组，通过 Polars 的惰性扫描只读时间和价格两列。转换前后核对行数、首末时间、空值与复权口径。此工程不依赖 Polars，也不模拟停牌和公司行动。
+
+## 代码点读：split_once
+
+<AnnotatedCode
+  client:visible
+  title="拒绝会改变交易时间线的输入"
+  filePath="独立教学示例 · R15"
+  code={`pub fn row(line: &str, expected: usize) -> Option<i64> {
+    let (day, price) = line.split_once(',')?;
+    if day.parse::<usize>().ok()? != expected { return None; }
+    price.parse::<i64>().ok().filter(|p| *p > 0)
+}`}
+  annotations={[{
+    id: "r15-practice",
+    match: 'split_once',
+    label: "split_once",
+    plain: "这里只切第一处分隔符，余下内容必须是整数。",
+    guard: "缺列、多列、非正价格和序号断档不会变成默认零价。",
+    firstAppearance: false,
+  }]}
+/>
+
+## 本地实践
+
+在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)、[code/fixtures/trend.csv](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/fixtures/trend.csv)。
+
+```bash
+cargo test --locked --manifest-path code/Cargo.toml input_contract
+```
+
+在测试中分别加入 `1,0`、重复编号和多一列的输入。对照错误路径，解释为何宁可拒绝整批也不使用半份数据。
+
+<PredictQuiz
+  client:visible
+  question="缺一行时为什么不直接前向填充？"
+  options={[
+    { label: "A", text: "为节约内存" },
+    { label: "B", text: "Rust 不支持填充" },
+    { label: "C", text: "填充会虚构可交易价格和窗口长度" }
+  ]}
+  correctIndex={2}
+  explanation="先区分缺包、停牌和休市，才能决定是否允许估值或交易。"
+/>
