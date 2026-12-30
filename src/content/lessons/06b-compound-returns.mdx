@@ -1,0 +1,46 @@
+---
+lessonNumber: 6
+lessonCode: "06B"
+stage: 2
+stageName: "合约规则、仓位数学与资金账本"
+title: "先涨再跌：简单收益与对数收益"
+subtitle: "从两天的账单理解为什么收益率不能直接相加"
+readMinutes: 10
+quantFocus: ["复利路径", "对数收益", "回本幅度"]
+labName: "两日复利计算器"
+rustChapterSlug: "r19-performance"
+rustChapterTitle: "R19：绩效归因：成本、回撤和样本长度"
+---
+
+import CompoundReturnsLab from '../../components/labs/CompoundReturnsLab';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 两天都交易，分母却变了
+
+第一天从 100 涨到 110，赚 10%；第二天跌 10% 的基数已经是 110，亏掉 11。期末 99，实际收益 −1%。把两个日收益直接相加得到 0，只是算术和。多期收益要先把增长倍数相乘，再减 1。
+
+`R = (1 + r₁)(1 + r₂) − 1 = r₁ + r₂ + r₁r₂`。最后一项正好解释了差额。若第一天跌 20%，第二天要从 80 回到 100，就要涨 `20 ÷ 80 = 25%`。
+
+## 改变第二天的收益
+
+先设为 +20% 和 −20%，再把第二天改成 −16.67% 附近。看期末资产和两天对数和何时回到起点。
+
+<CompoundReturnsLab client:visible />
+
+## 为什么研究中常用对数？
+
+`ln(期末 / 期初)` 能跨时间相加。两日对数和指数化再减 1，就回到两日简单收益。几何日均收益则是两日增长倍数开平方再减 1。净值为零或负时不能直接取对数；有出入金时，先切开现金流前后的区间。比较同一天多个资产的组合收益时，要用期初权重加权简单收益，不能直接加权对数。
+
+## 检查你的判断
+
+<PredictQuiz
+  client:visible
+  question="先跌 20% 再涨 20%，100 元变成多少？"
+  options={[
+    { label: "A", text: "96" },
+    { label: "B", text: "100" },
+    { label: "C", text: "104" }
+  ]}
+  correctIndex={0}
+  explanation="80 × 1.2 = 96。"
+/>
