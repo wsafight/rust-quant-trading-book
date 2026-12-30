@@ -109,8 +109,14 @@ fn std_norm_pdf(x: f64) -> f64 {
 }
 
 fn std_norm_cdf(x: f64) -> f64 {
-    // Abramowitz & Stegun 近似或误差函数实现，保证 [0, 1] 单调有界
-    0.5 * (1.0 + (x / std::f64::consts::SQRT_2).tanh())
+    let sign = if x < 0.0 { -1.0 } else { 1.0 };
+    let ax = x.abs() / std::f64::consts::SQRT_2;
+    let t = 1.0 / (1.0 + 0.3275911 * ax);
+    let poly = (((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t)
+        + 0.254829592)
+        * t;
+    let y = 1.0 - poly * (-ax * ax).exp();
+    0.5 * (1.0 + sign * y)
 }
 
 pub fn call_greeks(spot: f64, strike: f64, rate: f64, vol: f64, time_yr: f64) -> Option<OptionGreeks> {
@@ -128,13 +134,15 @@ pub fn call_greeks(spot: f64, strike: f64, rate: f64, vol: f64, time_yr: f64) ->
 
     let sqrt_t = time_yr.sqrt();
     let d1 = ((spot / strike).ln() + (rate + 0.5 * vol * vol) * time_yr) / (vol * sqrt_t);
+    if !d1.is_finite() || !(vol * sqrt_t).is_finite() { return None; }
     let pdf = std_norm_pdf(d1);
 
-    Some(OptionGreeks {
+    let greeks = OptionGreeks {
         delta: std_norm_cdf(d1),
         gamma: pdf / (spot * vol * sqrt_t),
         vega: spot * pdf * sqrt_t,
-    })
+    };
+    [greeks.delta, greeks.gamma, greeks.vega].into_iter().all(f64::is_finite).then_some(greeks)
 }`}
   annotations={[
     {
@@ -163,6 +171,8 @@ pub fn call_greeks(spot: f64, strike: f64, rate: f64, vol: f64, time_yr: f64) ->
     },
   ]}
 />
+
+核对口径：取现价与执行价 100、年化利率 5%、波动率 20%、剩余一年、无分红，`d1 = 0.35`，Delta 约 0.63683。这里 Vega 对应波动率变化 1.0；除以 100 才对应 1 个百分点。配套引擎假设零利率，比较前应把本例利率也设为零。
 
 ## 3. 找 Bug / 架构设计小测验
 
