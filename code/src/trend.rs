@@ -39,3 +39,50 @@ fn input_contract() {
         assert!(prices(bad).is_err());
     }
 }
+
+/// A signal observes only completed closes. True means hold one unit, not buy one more.
+pub trait Signal {
+    fn long(&self, history: &[PriceTicks]) -> bool;
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Crossover {
+    fast: usize,
+    slow: usize,
+}
+
+impl Crossover {
+    pub fn new(fast: usize, slow: usize) -> Result<Self, &'static str> {
+        if fast == 0 || fast >= slow || slow > 10_000 {
+            return Err("invalid windows");
+        }
+        Ok(Self { fast, slow })
+    }
+}
+
+impl Signal for Crossover {
+    fn long(&self, history: &[PriceTicks]) -> bool {
+        if history.len() < self.slow {
+            return false;
+        }
+        let sum = |n: usize| {
+            history[history.len() - n..]
+                .iter()
+                .map(|p| i128::from(p.get()))
+                .sum::<i128>()
+        };
+        sum(self.fast) * self.slow as i128 > sum(self.slow) * self.fast as i128
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn signal_warmup_and_ties() {
+    let p = prices(SAMPLE).unwrap();
+    let s = Crossover::new(2, 5).unwrap();
+    assert!(!s.long(&p[..4]));
+    assert!(s.long(&p[..5]));
+    assert!(!s.long(&[p[0]; 5]));
+    assert!(Crossover::new(0, 1).is_err());
+    assert!(Crossover::new(3, 3).is_err());
+}
