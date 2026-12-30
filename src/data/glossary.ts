@@ -296,7 +296,7 @@ export const GLOSSARY: GlossaryEntry[] = [
   {
     id: 'iopv',
     term: 'IOPV（盘中参考净值）',
-    short: '交易所每隔十余秒按 ETF 底层一篮子成分股实时市价算出来的“真实参考价值”。',
+    short: '按基金披露规则估算的盘中参考净值，跨市场报价可能滞后，不能保证按此价成交。',
     analogy: '水果礼盒卖 115 元，但把里面每个苹果、梨按当前菜价加起来的散装总价只有 100 元——这 100 元就是 IOPV。',
     category: '合约与账本',
     lessonSlug: '05c-etf-premium-arbitrage',

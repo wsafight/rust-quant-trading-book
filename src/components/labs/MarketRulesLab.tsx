@@ -50,7 +50,7 @@ export default function MarketRulesLab() {
           lossOrCostYuan: aStockLoss,
           detail:
             dropPct >= 10
-              ? `跌幅超 10% 直接封死跌停板，即便你设了 -${stopLossPct}% 止损也根本卖不出去；次日集合竞价往往继续低开（模拟总跌 -${aStockNextDayDrop.toFixed(1)}%），再扣卖出印花税和佣金。`
+              ? `假设冲击达到 10% 后封住跌停板，即便你设了 -${stopLossPct}% 止损也根本卖不出去；次日集合竞价往往继续低开（模拟总跌 -${aStockNextDayDrop.toFixed(1)}%），再扣卖出印花税和佣金。`
               : `上午刚买完受 T+1 限制当天不能卖出，只能眼睁睁看着价格跌破 -${stopLossPct}% 止损线，次日开盘才能砍仓。`,
           frictionNote: '策略启示：A 股个股绝不能假设盘中可以随时无痛日内止损。',
         },
@@ -71,10 +71,10 @@ export default function MarketRulesLab() {
           tags: ['T+0 当日可卖', '无涨跌停', '有隔夜跳空'],
           accent: 'border-sky-500/35 bg-sky-500/5',
           canExitSameDay: true,
-          headline: `盘中触发止损出局，亏约 ¥${Math.round(usLoss).toLocaleString()}`,
+          headline: `假设按模拟退出价结算，亏约 ¥${Math.round(usLoss).toLocaleString()}`,
           lossOrCostYuan: usLoss,
-          detail: `在交易时段内跌到 -${stopLossPct}% 时即可立刻卖出（加上约 ${usSlippage.toFixed(1)}% 瞬时滑点，实际亏 -${usEffective.toFixed(1)}%），成功避开后续跌幅。`,
-          frictionNote: '隐藏坑点：若利空发生在盘后/休市，次日开盘可能直接跳空低开跳过你的止损价；小账户还受 PDT 日内次数限制。',
+          detail: dropPct < stopLossPct ? '未触发止损，按期末价模拟卖出。' : `假设在交易时段内跌到 -${stopLossPct}% 时即可立刻卖出（加上约 ${usSlippage.toFixed(1)}% 瞬时滑点，实际亏 -${usEffective.toFixed(1)}%），成功避开后续跌幅。`,
+          frictionNote: '隐藏坑点：若利空发生在盘后/休市，次日开盘可能直接跳空低开跳过你的止损价；日内权限还要查券商账户规则。',
         },
         {
           id: 'crypto',
@@ -82,9 +82,9 @@ export default function MarketRulesLab() {
           tags: ['T+0 随时买卖', '无涨跌停', '凌晨也会暴跌'],
           accent: 'border-emerald-500/35 bg-emerald-500/5',
           canExitSameDay: true,
-          headline: `随时可止损（含插针滑点），亏约 ¥${Math.round(cryptoLoss).toLocaleString()}`,
+          headline: `模拟退出（含滑点），亏约 ¥${Math.round(cryptoLoss).toLocaleString()}`,
           lossOrCostYuan: cryptoLoss,
-          detail: `全年无休不存在“隔夜停盘”，触发 -${stopLossPct}% 止损后可立即平仓；但暴跌瞬间盘口变薄会产生约 ${cryptoSlippage.toFixed(2)}% 滑点与约 12 bps 来回吃单费。`,
+          detail: dropPct < stopLossPct ? '未触发止损，按期末价模拟卖出。' : `假设全年无休不存在“隔夜停盘”，触发 -${stopLossPct}% 止损后可立即平仓；但暴跌瞬间盘口变薄会产生约 ${cryptoSlippage.toFixed(2)}% 滑点与约 12 bps 来回吃单费。`,
           frictionNote: '隐藏坑点：极端插针常发生在凌晨 3 点，不挂自动止损单或程序风控根本来不及反应。',
         },
       ];
@@ -135,13 +135,13 @@ export default function MarketRulesLab() {
       {
         id: 'us-stock',
         name: '美股高流动性 ETF / 股票',
-        tags: ['T+0', '价差极窄', 'PDT 门槛'],
+        tags: ['T+0', '价差极窄', '账户限制'],
         accent: 'border-sky-500/35 bg-sky-500/5',
         canExitSameDay: true,
         headline: `20 天总摩擦约 ¥${Math.round(usCost).toLocaleString()}（占本金 ${(usCost / PRINCIPAL * 100).toFixed(1)}%）`,
         lossOrCostYuan: usCost,
         detail: `头部美股 ETF（如 SPY/QQQ）流动性极深、价差常只有 1 bps 左右；20 天 ${totalRoundTrips} 个来回成本相对最低。`,
-        frictionNote: '隐藏门槛：融资账户资产低于 25,000 美元会触发 PDT 规则，连续 5 个交易日最多做 3 次日内交易。',
+        frictionNote: '隐藏门槛：融资与现金账户的结算、日内保证金和买入力限制不同，请核对券商最新规则。',
       },
       {
         id: 'crypto',
