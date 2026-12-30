@@ -111,7 +111,7 @@ export default function MarketBasicsLab() {
                 : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
             }`}
           >
-            市价单（立刻买齐）
+            市价单（优先成交）
           </button>
           <button
             type="button"
@@ -182,7 +182,7 @@ export default function MarketBasicsLab() {
           </label>
         ) : (
           <div className="flex items-center text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-            当前是<strong className="mx-1 text-slate-800 dark:text-slate-200">市价单</strong>：不设价格上限，交易所会按「卖一 → 卖二 → 卖三」从便宜到贵把货全部扫给你。
+            当前是<strong className="mx-1 text-slate-800 dark:text-slate-200">市价单</strong>：不设价格上限，交易所会按「卖一 → 卖二 → 卖三」从低价开始撮合，能买多少取决于可成交数量和保护规则。
           </div>
         )}
       </div>

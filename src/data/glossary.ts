@@ -20,7 +20,7 @@ export const GLOSSARY: GlossaryEntry[] = [
   {
     id: 'market-order',
     term: '市价单（Market Order）',
-    short: '不限定价格，要求立刻按当前市场上能买/卖到的价格成交的订单。',
+    short: '按当时可用报价优先撮合，价格与足额成交均不保证。',
     analogy: '就像进水果市场喊“别管多少钱，现在立刻给我称 60 斤苹果”，速度最快，但可能买贵。',
     category: '基础入门',
     lessonSlug: '00a-exchange-market-basics',
@@ -28,7 +28,7 @@ export const GLOSSARY: GlossaryEntry[] = [
   {
     id: 'limit-order',
     term: '限价单（Limit Order）',
-    short: '自己指定最高买价或最低卖价，不到这个价就不成交，先挂在盘口排队。',
+    short: '自己指定最高买价或最低卖价，若对手价满足限制也可以立即成交。',
     analogy: '就像在市场贴个牌子“100 块一斤收苹果，卖不卖随你”，价格可控，但可能一直买不到。',
     category: '基础入门',
     lessonSlug: '00a-exchange-market-basics',
@@ -175,7 +175,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     id: 'slippage',
     term: '滑点（Slippage）',
     short: '你下单时看到的预期价格，与最终实际成交均价之间的差额损失。',
-    analogy: '标签写着 100 块，结账时因为大单把便宜货买空了，平均每斤付了 100.42 块，多花的 0.42 块就是滑点。',
+    analogy: '以中间价 100.05 为基准，买入均价约 100.303，每手滑点约 0.253。',
     category: '盘口与成交',
     lessonSlug: '01-order-book-impact',
   },

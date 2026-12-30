@@ -70,7 +70,7 @@ export const RUST_CURRICULUM: RustChapterMeta[] = [
     rustConcepts: ['BTreeMap 有序集合', 'Result 与 ? 传播', '自定义 Error 枚举', '&mut self 借用'],
     readMinutes: 14,
     quantLessonSlug: '01-order-book-impact',
-    quantLessonTitle: '01：屏幕上写着 100 块，为什么买到手变成 100.42？',
+    quantLessonTitle: '01：中间价 100.05，为什么买 60 手的均价是 100.303？',
   },
   {
     chapterNumber: 3,

@@ -78,7 +78,7 @@ export default function OrderBookLab() {
     const touchPrice = side === 'buy' ? bestAsk : bestBid;
     const sign = side === 'buy' ? 1 : -1;
     const slippageVsMidBps = filledQty > 0 ? (sign * (vwap - mid) / mid) * 10000 : 0;
-    const impactVsTouchBps = filledQty > 0 ? (sign * (vwap - touchPrice) / touchPrice) * 10000 : 0;
+    const impactBps = filledQty > 0 ? (sign * (vwap - touchPrice) / mid) * 10000 : 0;
     const extraDollarCost = filledQty > 0 ? sign * (vwap - mid) * filledQty : 0;
 
     return {
@@ -88,7 +88,7 @@ export default function OrderBookLab() {
       vwap,
       levelsSwept,
       slippageVsMidBps,
-      impactVsTouchBps,
+      impactBps,
       extraDollarCost,
     };
   }, [side, orderQty, asks, bids, mid, bestAsk, bestBid]);
@@ -343,13 +343,13 @@ export default function OrderBookLab() {
               <div className="flex items-center justify-between text-xs">
                 <span className="text-slate-600 dark:text-slate-300">其中：吃穿盘口冲击</span>
                 <span className="font-mono font-semibold text-amber-700 dark:text-amber-300 tabular-nums">
-                  +{sim.impactVsTouchBps.toFixed(1)} bps
+                  +{sim.impactBps.toFixed(1)} bps
                 </span>
               </div>
               <div className="flex items-center justify-between text-xs pt-1.5 border-t border-rose-500/20">
                 <span className="text-slate-600 dark:text-slate-300">相对 Mid 多付成本</span>
                 <span className="font-mono font-bold text-rose-600 dark:text-rose-400 tabular-nums">
-                  ${sim.extraDollarCost.toFixed(2)}
+                  {sim.extraDollarCost.toFixed(2)} 元
                 </span>
               </div>
             </div>
@@ -358,7 +358,7 @@ export default function OrderBookLab() {
               <div className="rounded-xl border border-rose-500/50 bg-rose-500/15 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300">
                 <strong>流动性耗尽！</strong> 五档全部吃完后仍有{' '}
                 <span className="font-mono font-bold">{sim.unfilledQty} 手</span>{' '}
-                未成交。实盘里这部分会被砸到更离谱的价格，或触发市价保护拒单。
+                未成交。这里只展示五档，实盘还要看更深报价和市价保护规则。
               </div>
             )}
           </div>
