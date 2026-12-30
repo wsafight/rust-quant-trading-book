@@ -1,0 +1,44 @@
+---
+lessonNumber: 19
+lessonCode: "19C"
+stage: 5
+stageName: "进阶策略直觉与期权入门"
+title: "极端行情：如果股债一起跌，还能承受多少？"
+subtitle: "构造压力情景并反推可承受的风险敞口"
+readMinutes: 10
+quantFocus: ["压力损失", "尾部风险", "反向压力测试"]
+labName: "股债共跌压力测试"
+rustChapterSlug: "r07-hard-risk-engine"
+rustChapterTitle: "R07：独立硬风控、最坏敞口与 Kill Switch"
+---
+
+import TailStressLab from '../../components/labs/TailStressLab';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 压力情景不需要先猜概率
+
+10 万元组合中，股票 60%、债券 40%。假设股票跌 25%，债券跌 8%，组合损失 `0.6 × 25% + 0.4 × 8% = 18.2%`。若需要紧急卖出全部仓位，再按冲击后的剩余市值收 1% 摩擦，损失增加 818 元。避免以初始市值重复扣减。
+
+## 从损失预算反推规模
+
+假设现金不受冲击，风险资产内部仍按 6:4 分配。若损失预算是本金的 10%，风险资产占比最多为 `10% ÷ 19.018% ≈ 52.58%`。改变两个跌幅与退出成本，观察可承受规模，不将它当作配置建议。
+
+<TailStressLab client:visible />
+
+## 尾部统计与情景有何区别？
+
+历史 VaR 描述指定分位数的损失门槛，Expected Shortfall 描述最差一段分布的平均损失。极端样本稀少时，二者都对窗口和估计方法敏感。上面的单一压力情景不是 99% VaR，也不能声称涵盖最坏情况。应另测暂停交易、现金需求和相关性改变。
+
+## 检查你的判断
+
+<PredictQuiz
+  client:visible
+  question="退出成本按冲击后市值 81,800 的 1% 计算，应扣多少？"
+  options={[
+    { label: "A", text: "1,000" },
+    { label: "B", text: "818" },
+    { label: "C", text: "182" }
+  ]}
+  correctIndex={1}
+  explanation="先施加价格冲击，再按可卖市值计费。"
+/>
