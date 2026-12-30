@@ -1,0 +1,46 @@
+---
+lessonNumber: 8
+lessonCode: "08C"
+stage: 3
+stageName: "策略回测防骗与报价思维"
+title: "第一套双均线策略：把想法写成规则"
+subtitle: "先定义可观察的信息，再规定下一笔订单"
+readMinutes: 10
+quantFocus: ["均线窗口", "预热期", "目标仓位"]
+labName: "快慢线决策台"
+rustChapterSlug: "r17-strategy-interface"
+rustChapterTitle: "R17：策略接口：信号、目标仓位与订单"
+---
+
+import MovingAverageLab from '../../components/labs/MovingAverageLab';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 先冻结一个可以失败的想法
+
+假设短期价格强于近期平均时，下一段上涨更可能延续。把“短期”和“近期”落到数字：快线 2 日、慢线 5 日；快线严格高于慢线时目标为 1 手，其余为 0 手。只做多，不借钱。比较对象是持有现金。
+
+第一组收盘为 `100、99、98、101、104`。快线 `205/2 = 102.5`，慢线 `502/5 = 100.4`。第 5 日收盘后才能确认信号，最早按本例第 6 日收盘执行。不能把第 5 日涨幅记为策略收益。
+
+## 让信号失效一次
+
+改变最后一天收盘价，找出快慢线由上到下的位置。再把原持仓切到 1，看同样的信号如何变成不同的订单。
+
+<MovingAverageLab client:visible />
+
+## 从目标到订单
+
+委托数量等于目标减当前持仓。连续三天看多，不代表买三次。如果上一笔订单未确认，还要预占它可能成交的数量。完成实验后，写下均线相等、少于五日、缺失一日和最后一天仍持仓时的处理方式。第 22 课将用同一条规则验证整段数据。
+
+## 检查你的判断
+
+<PredictQuiz
+  client:visible
+  question="快线仍高于慢线，已有一手，无在途，今天需要再买几手？"
+  options={[
+    { label: "A", text: "1" },
+    { label: "B", text: "2" },
+    { label: "C", text: "0" }
+  ]}
+  correctIndex={2}
+  explanation="目标是一手，不是每天增持一手。"
+/>
