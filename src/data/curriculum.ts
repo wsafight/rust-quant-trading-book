@@ -813,6 +813,21 @@ export const CURRICULUM: CurriculumLesson[] = [
     rustChapterTitle: 'R18：从信号到净值的日频回测',
     status: 'live',
   },
+  {
+    lessonNumber: 25,
+    lessonCode: '25',
+    slug: '25-held-out-test',
+    stage: 6,
+    stageName: '综合实践：交付策略研究报告',
+    title: '参数比较与首次样本外验证',
+    subtitle: '毕业项目 4/6：在开发段做敏感性分析，冻结后再揭晓',
+    readMinutes: 15,
+    quantCore: '候选窗口、样本外、选择偏差',
+    labName: '冻结验证台',
+    rustChapterSlug: 'r11-research-fdr',
+    rustChapterTitle: 'R11：多重检验 FDR 与数值稳定性边界',
+    status: 'live',
+  },
 ];
 
 export const LIVE_LESSONS = CURRICULUM.filter((l) => l.status === 'live');

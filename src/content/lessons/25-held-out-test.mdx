@@ -1,0 +1,42 @@
+---
+lessonNumber: 25
+lessonCode: "25"
+stage: 6
+stageName: "综合实践：交付策略研究报告"
+title: "参数比较与首次样本外验证"
+subtitle: "毕业项目 4/6：在开发段做敏感性分析，冻结后再揭晓"
+readMinutes: 15
+quantFocus: ["候选窗口", "样本外", "选择偏差"]
+labName: "冻结验证台"
+rustChapterSlug: "r11-research-fdr"
+rustChapterTitle: "R11：多重检验 FDR 与数值稳定性边界"
+---
+
+import ValidationLab from '../../components/labs/ValidationLab';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 记录试过的每一组参数
+
+基准用 2 日和 5 日均线。现在只在前 12 日横向比较快线 1–3 日与慢线 4–6 日，共 9 组。候选结果只用来做敏感性分析。事先登记的 2/5 规则即使不是开发段表现最好也不改。
+
+## 不提前查看后半段
+
+选择几个候选，记录第 12 日的净值。比现金亏得少不等于有盈利能力。按揭晓按钮后显示的是固定 2/5 规则的结果，所有费用沿用 10 bps。
+
+<ValidationLab client:visible />
+
+第 13 日起只计算一次验证期变化，分母是第 12 日的权益。均线可用前段历史，仓位与现金也延续，不重新注资。如果用后半段继续调整规则，后半段就成了开发数据。可在新样本上做滚动验证，这 24 天不足以估计长期显著性。
+
+## 检查你的判断
+
+<PredictQuiz
+  client:visible
+  question="看过后半段后改了窗口，应如何标记后半段？"
+  options={[
+    { label: "A", text: "已参与开发" },
+    { label: "B", text: "依旧完全独立" },
+    { label: "C", text: "可以删除" }
+  ]}
+  correctIndex={0}
+  explanation="新的规则还需要另找未参与选择的数据。"
+/>
