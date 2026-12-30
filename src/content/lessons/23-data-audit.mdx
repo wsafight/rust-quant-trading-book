@@ -1,0 +1,44 @@
+---
+lessonNumber: 23
+lessonCode: "23"
+stage: 6
+stageName: "综合实践：交付策略研究报告"
+title: "准备数据：让坏行情在入口停下"
+subtitle: "毕业项目 2/6：复核 24 行数据的顺序和价格"
+readMinutes: 15
+quantFocus: ["数据契约", "断档", "非法值"]
+labName: "行情缺陷注入器"
+rustChapterSlug: "r15-market-data"
+rustChapterTitle: "R15：把历史行情变成有约束的输入"
+---
+
+import PriceAuditLab from '../../components/labs/PriceAuditLab';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 一份可以在纸上检查的数据
+
+[下载项目原始 CSV](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/fixtures/trend.csv)。第一列是交易日编号，第二列为正整数收盘价。这里的日序从 1 连续递增到 24，与实际节假日无关。首五日为 100、99、98、101、104。你可以先用它们核对第 5 日的快慢线。保留期数据在实验中不提前展示。
+
+## 先让实验失败
+
+依次尝试缺行、重复行和零价格。对比三种情况下最早发现异常的位置，再恢复原始样本。实验只改内存副本，不会覆盖原文件。
+
+<PriceAuditLab client:visible />
+
+## 如果换成真实数据
+
+用交易日历替代连续整数。记录品种代码变更、时区、停牌、复权因子和公告实际发布时间。保存原始文件，不要用清洗后的版本覆盖。缺失收盘可用于估值的规则不一定适用于撮合；把前收盘当作当日可成交价会虚构流动性。
+
+## 检查你的判断
+
+<PredictQuiz
+  client:visible
+  question="重复一行但总行数碰巧没变，哪条检查仍能发现问题？"
+  options={[
+    { label: "A", text: "只看行数" },
+    { label: "B", text: "检查日序严格连续" },
+    { label: "C", text: "查看文件名" }
+  ]}
+  correctIndex={1}
+  explanation="相邻编号重复或跳过都会违背约定。"
+/>

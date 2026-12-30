@@ -783,6 +783,21 @@ export const CURRICULUM: CurriculumLesson[] = [
     rustChapterTitle: 'R17：策略接口：信号、目标仓位与订单',
     status: 'live',
   },
+  {
+    lessonNumber: 23,
+    lessonCode: '23',
+    slug: '23-data-audit',
+    stage: 6,
+    stageName: '综合实践：交付策略研究报告',
+    title: '准备数据：让坏行情在入口停下',
+    subtitle: '毕业项目 2/6：复核 24 行数据的顺序和价格',
+    readMinutes: 15,
+    quantCore: '数据契约、断档、非法值',
+    labName: '行情缺陷注入器',
+    rustChapterSlug: 'r15-market-data',
+    rustChapterTitle: 'R15：把历史行情变成有约束的输入',
+    status: 'live',
+  },
 ];
 
 export const LIVE_LESSONS = CURRICULUM.filter((l) => l.status === 'live');
