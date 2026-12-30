@@ -17,3 +17,7 @@ criterion = "0.7"
 [[bench]]
 name = "parse_level"
 harness = false
+
+[[bench]]
+name = "trend"
+harness = false
