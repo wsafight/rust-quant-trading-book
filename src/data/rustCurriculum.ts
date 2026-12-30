@@ -363,4 +363,18 @@ export const RUST_CURRICULUM: RustChapterMeta[] = [
     quantLessonSlug: '15-backpressure-p99-latency',
     quantLessonTitle: '15：平时网速很快，为什么暴跌那天软件直接卡死？',
   },
+  {
+    chapterNumber: 22,
+    chapterCode: 'R22',
+    slug: 'r22-research-report',
+    part: 5,
+    partName: '从历史数据到研究报告',
+    title: '毕业项目：交付一份可复算的研究报告',
+    subtitle: '复查数据版本、策略参数、逐笔成本与结论',
+    readMinutes: 12,
+    rustConcepts: ['验收断言', '可复现报告', '样本外'],
+    engineeringGoal: '把结果变成可以交叉核对的断言',
+    quantLessonSlug: '09-multiple-testing-overfitting',
+    quantLessonTitle: '09：挑了 100 套参数选出最赚的，是真规律还是碰运气？',
+  },
 ];

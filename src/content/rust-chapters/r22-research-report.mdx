@@ -1,0 +1,75 @@
+---
+chapterNumber: 22
+chapterCode: "R22"
+part: 5
+partName: "从历史数据到研究报告"
+title: "毕业项目：交付一份可复算的研究报告"
+subtitle: "复查数据版本、策略参数、逐笔成本与结论"
+readMinutes: 12
+rustConcepts: ["验收断言", "可复现报告", "样本外"]
+engineeringGoal: "把结果变成可以交叉核对的断言"
+quantLessonSlug: "09-multiple-testing-overfitting"
+quantLessonTitle: "09：挑了 100 套参数选出最赚的，是真规律还是碰运气？"
+---
+
+import AnnotatedCode from '../../components/ui/AnnotatedCode';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 这份研究可以被否决吗？
+
+事前写明规则：2 日均线超过 5 日均线时持有一手，否则空仓；延迟一日，单边 10 bps；初始现金 1,000。以持有现金为基准，冻结参数后只观察第 13 至 24 日，不能看过后再宣布另一组窗口才是原始假设。
+
+## 交付清单
+
+1. 数据版本 `trend.csv v1`、代码版本、窗口、费用和执行时点。
+2. 24 行日志、首笔手算、零费对照、最大回撤和基准差。
+3. 第 12 日权益 994.791，第 24 日 976.383。后半段净变动 −18.408，相对期初约 −1.85%，没有战胜零收益现金。只能说这次演练没有支持假设，不能推断长期无效。
+4. 追加一个反例，例如增加一日延迟，列出会改变的成交和决策。新假设需另留独立样本。
+
+下面的断言只检查基准运行的会计恒等式，不能代替逐条日志核对。
+
+## 代码点读：验收断言
+
+<AnnotatedCode
+  client:visible
+  title="把结果变成可以交叉核对的断言"
+  filePath="独立教学示例 · R22"
+  code={`#[test]
+fn report_reconciles() {
+    let gross = -230_000_i128;
+    let fees = 6_170_i128;
+    let ending = 9_763_830_i128;
+    assert_eq!(10_000_000 + gross - fees, ending);
+}`}
+  annotations={[{
+    id: "r22-practice",
+    match: 'assert_eq!',
+    label: "验收断言",
+    plain: "断言以万分之一现金单位核对终值。",
+    guard: "报告四舍五入只发生在展示层。",
+    firstAppearance: false,
+  }]}
+/>
+
+## 本地实践
+
+在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)、[code/examples/trend_report.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/trend_report.rs)。
+
+```bash
+cargo test --locked --manifest-path code/Cargo.toml --lib trend
+cargo run --locked --manifest-path code/Cargo.toml --example trend_report
+```
+
+与主书毕业项目对照同一组数值。最终报告应能让另一位读者从未取整的日志复算，且明确区分模拟和实盘。
+
+<PredictQuiz
+  client:visible
+  question="验证段亏损后，哪种记录正确？"
+  options={[
+    { label: "A", text: "换个盈利参数覆盖结果" },
+    { label: "B", text: "保留失败记录并为新假设准备新样本" },
+    { label: "C", text: "删掉亏损日" }
+  ]}
+  correctIndex={1}
+  explanation="验证集参与决策后便不再独立。"
+/>
