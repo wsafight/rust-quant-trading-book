@@ -23,12 +23,12 @@ export const RUST_PARTS: RustPartMeta[] = [
   {
     part: 1,
     name: '零误差数据底座',
-    tagline: '用 Newtype、BTreeMap 与 i128 整数刻度彻底消灭浮点误差、单位混用与脏盘口。',
+    tagline: '用 Newtype、BTreeMap 与 i128 整数刻度约束单位、表示精度和盘口更新顺序。',
   },
   {
     part: 2,
     name: '撮合、执行与风控核心',
-    tagline: '用带数据枚举和穷尽 match 把拆单容量、撮合队列、OMS 乱序状态机与最坏风控焊死在编译期。',
+    tagline: '用枚举和穷尽匹配约束状态转换，通过运行时校验与边界测试核对数量和风险敞口。',
   },
   {
     part: 3,

@@ -9,7 +9,7 @@ const totalChapters = RUST_CURRICULUM.length;
 
 <BaseLayout
   title="Rust 量化系统代码实战"
-  description="14 章浏览器在线点读的 Rust 量化交易引擎实战书：无需本地安装环境，直接通过高亮语法点读与设计测验掌握高可靠交易架构"
+  description="浏览器在线点读的 Rust 量化交易引擎实战书：无需本地安装环境，直接通过高亮语法点读与设计测验掌握高可靠交易架构"
 >
   <!-- Top Bar -->
   <header class="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/85 dark:bg-[#0b1017]/85 backdrop-blur-md">
@@ -73,23 +73,23 @@ const totalChapters = RUST_CURRICULUM.length;
         </div>
 
         <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.15]">
-          用 Rust 把实盘交易的致命 Bug，<br class="hidden sm:inline" />
-          直接焊死在编译期。
+          用 Rust 建模一笔交易，<br class="hidden sm:inline" />
+          从类型检查到故障回放。
         </h1>
 
         <p class="mt-5 text-base sm:text-lg text-slate-600 dark:text-slate-400 leading-relaxed">
-          这是《零基础量化交易交互指南》的独立代码实战伴生书。全书 4 大篇、{totalChapters} 章全部采用<strong>自包含在线交互代码卡</strong>——
+          这是《零基础量化交易交互指南》的独立代码实战伴生书。全书 {RUST_PARTS.length} 大篇、{totalChapters} 章全部采用<strong>自包含在线交互代码卡</strong>——
           直接在网页里点击高亮语法（如 Newtype、BTreeMap、穷尽 match、i128、BinaryHeap、Const Generics）看它究竟挡住了哪一类实盘事故，不需要配置本地环境。
         </p>
 
         <div class="mt-7 flex flex-wrap items-center gap-3">
           <a
             id="rust-home-primary-cta"
-            href={withBase('/rust/r01-domain-modeling')}
+            href={withBase(`/rust/${RUST_CURRICULUM[0].slug}`)}
             data-base={withBase('/')}
             class="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-500 px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors"
           >
-            开始 R01：强类型领域建模与零浮点刻度 →
+            开始 {RUST_CURRICULUM[0].chapterCode}：{RUST_CURRICULUM[0].title} →
           </a>
           <a
             href={withBase('/')}
@@ -126,11 +126,11 @@ const totalChapters = RUST_CURRICULUM.length;
       </div>
     </section>
 
-    <!-- 14-Chapter Roadmap -->
+    <!-- Chapter Roadmap -->
     <section class="space-y-8">
       <div>
         <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          全书 4 大篇 · {totalChapters} 章工程架构路线
+          全书 {RUST_PARTS.length} 大篇 · {totalChapters} 章工程架构路线
         </h2>
         <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
           从零浮点领域类型、L2 订单簿、双式账本，到撮合队列、OMS 状态机、独立风控、Tokio 背压与期权算法库。

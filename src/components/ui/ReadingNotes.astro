@@ -1,0 +1,44 @@
+---
+interface Props { code: string }
+const { code } = Astro.props;
+const papers = {
+  market: ['上交所：交易规则与适用范围', 'https://www.sse.com.cn/lawandrules/sselawsrules/trade/universal/'],
+  us: ['FINRA：美股日内交易和账户限制', 'https://www.finra.org/investors/insights/frequent-intraday-trading'],
+  etf: ['上交所：ETF 专栏，按产品核对申赎与公告', 'https://www.sse.com.cn/assortment/fund/etf/home/'],
+  leveraged: ['FINRA：杠杆与反向产品的每日重置', 'https://www.finra.org/investors/insights/lowdown-leveraged-and-inverse-exchange-traded-products'],
+  funding: ['Bybit：资金费用计算（单一场所示例）', 'https://www.bybit.com/en/help-center/article/Funding-fee-calculation'],
+  margin: ['Bybit：USDT 合约强平价与保证金模式', 'https://www.bybit.com/en/help-center/article/Liquidation-Price-USDT-Contract'],
+  depth: ['Binance Spot：增量深度消息与本地订单簿', 'https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#diff-depth-stream'],
+  kelly: ['Kelly (1956) · A New Interpretation of Information Rate', 'https://doi.org/10.1002/j.1538-7305.1956.tb03809.x'],
+  sharpe: ['Sharpe (1966) · Mutual Fund Performance', 'https://doi.org/10.1086/294846'],
+  fdr: ['Benjamini & Hochberg (1995) · Controlling the False Discovery Rate', 'https://doi.org/10.1111/j.2517-6161.1995.tb02031.x'],
+  research: ['Bailey 等 · The Probability of Backtest Overfitting', 'https://doi.org/10.21314/JCF.2016.322'],
+  ofi: ['Cont、Kukanov、Stoikov · The Price Impact of Order Book Events', 'https://doi.org/10.1093/jjfinec/nbt003'],
+  pairs: ['Engle & Granger (1987) · Co-Integration and Error Correction', 'https://doi.org/10.2307/1913236'],
+  allocation: ['Markowitz (1952) · Portfolio Selection', 'https://doi.org/10.1111/j.1540-6261.1952.tb01525.x'],
+  erc: ['Maillard、Roncalli、Teïletche · The Properties of Equally Weighted Risk Contribution Portfolios', 'https://doi.org/10.3905/jpm.2010.36.4.060'],
+  options: ['Black & Scholes (1973) · The Pricing of Options and Corporate Liabilities', 'https://doi.org/10.1086/260062'],
+  momentum: ['Jegadeesh & Titman (1993) · Returns to Buying Winners and Selling Losers', 'https://doi.org/10.1111/j.1540-6261.1993.tb04702.x'],
+  rust: ['The Rust Programming Language · 测试、类型与所有权', 'https://doc.rust-lang.org/book/'],
+  tokio: ['Tokio · Channels 与背压', 'https://tokio.rs/tokio/tutorial/channels'],
+  fix: ['FIX Trading Community · 协议规范', 'https://www.fixtrading.org/standards/'],
+} as const;
+const topics: Record<string, (keyof typeof papers)[]> = {
+  '00A': ['market'], '00B': ['market', 'margin'], '00C': ['etf', 'allocation'], '00D': ['market'], '00E': ['market', 'us', 'etf'],
+  '01': ['market', 'ofi'], '02': ['ofi'], '03': ['market', 'fix'], '04': ['depth'],
+  '05': ['funding', 'margin'], '05B': ['leveraged'], '05C': ['etf'], '05D': ['allocation'],
+  '06': ['kelly', 'sharpe'], '06B': ['kelly'], '06C': ['kelly'], '06D': ['sharpe'], '07': ['fix'],
+  '09': ['research', 'fdr'], '10': ['ofi'], '11': ['fix'], '12': ['fix'], '13': ['depth', 'fix'], '14': ['rust'], '15': ['tokio'], '16': ['fix'],
+  '17': ['ofi'], '17B': ['ofi', 'research'], '18': ['pairs'], '18B': ['momentum'], '18C': ['momentum', 'research'], '18E': ['momentum'],
+  '19': ['allocation', 'erc'], '19B': ['allocation'], '19C': ['allocation'], '20': ['options'], '20B': ['research', 'fdr'],
+  R02: ['depth'], R08: ['depth'], R10: ['tokio'], R11: ['fdr'], R12: ['ofi', 'pairs'], R13: ['options', 'erc'],
+};
+const links = topics[code] ?? [code.startsWith('R') ? 'rust' : 'research'];
+---
+<details class="my-6 rounded-xl border border-slate-300/60 p-4 text-sm dark:border-slate-700">
+  <summary class="cursor-pointer font-semibold">参考资料与延伸阅读</summary>
+  <ul class="mt-3 space-y-2">
+    {links.map(key => <li><a class="underline underline-offset-4" href={papers[key][1]}>{papers[key][0]}</a></li>)}
+  </ul>
+  <p class="mt-3 text-xs">原文用于核对方法或查阅场所规则，不是实验收益的数据来源。涉及交易规则请按品种和生效日期核对最新公告。</p>
+</details>

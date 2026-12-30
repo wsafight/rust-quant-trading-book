@@ -384,7 +384,7 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
                       : 'border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
-                  全部 4 篇
+                  全部 {RUST_PARTS.length} 篇
                 </button>
                 {RUST_PARTS.map((pt) => (
                   <button
