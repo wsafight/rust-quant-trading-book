@@ -180,6 +180,7 @@ pub fn parse_fixed_ticks(raw: &str, scale: u8) -> Result<i64, ParseTickError> {
 ## 3. 找 Bug / 架构设计小测验
 
 <PredictQuiz
+  quizId="R08"
   client:visible
   question={'标的最小变动价位为 0.01（scale = 2）。某天交易所推送了一档卖价字符串 "68420.500" 和另一档异常字符串 "68420.505"。上面的 parse_fixed_ticks(raw, 2) 会如何处理？'}
   options={[

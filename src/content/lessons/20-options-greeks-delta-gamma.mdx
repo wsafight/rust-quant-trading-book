@@ -70,6 +70,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 Black–Scholes 假设连续交易和恒定波动率等条件。给定市场期权价，反求让模型价格相等的波动率就是隐含波动率，并非未来波动保证。实验初始状态为现价 100、年化 IV 45%、14 天到期、利率为零。卖一份看涨期权，先买约 0.518 份现货；若期权 Delta 增至 0.70，还需买约 0.182 份。实验只展示一次初始对冲和理论补仓量，不模拟连续调仓。离散对冲还会遇到跳空与成本。
 
 <PredictQuiz
+  quizId="20"
   client:visible
   question="如果你卖出期权收保费，并且一开始就做好了方向对冲（不赌单边涨跌），你真正在赌的是什么？"
   options={[

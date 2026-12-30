@@ -138,6 +138,7 @@ impl<B, S, R, O, L> TradingKernel<B, S, R, O, L> {
 ## 3. 找 Bug / 架构设计小测验
 
 <PredictQuiz
+  quizId="R14"
   client:visible
   question="交易程序在暴跌行情中意外闪退，30 秒后由守护进程自动拉起重启。重启瞬间，交易所里其实还有一笔 5 手的买单正在挂着。如果系统没有采用默认的 Reconciling 对账闸门，最可能发生什么？"
   options={[

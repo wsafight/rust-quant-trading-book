@@ -4,6 +4,7 @@ export interface LearningProgress {
   exploredTerms: string[];
   completedRustChapters: string[];
   exploredRustConcepts: string[];
+  attempts: Record<string, { first: boolean; latest: boolean }>;
 }
 
 export interface LastVisited {
@@ -21,6 +22,7 @@ const EMPTY_PROGRESS: LearningProgress = {
   exploredTerms: [],
   completedRustChapters: [],
   exploredRustConcepts: [],
+  attempts: {},
 };
 
 export function loadProgress(): LearningProgress {
@@ -30,6 +32,11 @@ export function loadProgress(): LearningProgress {
     if (!raw) return EMPTY_PROGRESS;
     const parsed = JSON.parse(raw) as Partial<LearningProgress>;
     return {
+      attempts: Object.fromEntries(
+        Object.entries(parsed.attempts ?? {}).filter(([id, result]) =>
+          /^(stage-)?R?\d{2}[A-Z]?$/.test(id) && typeof result?.first === 'boolean' && typeof result?.latest === 'boolean',
+        ),
+      ),
       completedLessons: Array.isArray(parsed.completedLessons) ? parsed.completedLessons : [],
       completedLabs: Array.isArray(parsed.completedLabs) ? parsed.completedLabs : [],
       exploredTerms: Array.isArray(parsed.exploredTerms) ? parsed.exploredTerms : [],
@@ -53,6 +60,12 @@ function saveProgress(next: LearningProgress): void {
   } catch {
     // Ignore storage quota errors in restricted environments
   }
+}
+
+export function recordAnswer(id: string, correct: boolean): void {
+  const current = loadProgress();
+  const first = current.attempts[id]?.first ?? correct;
+  saveProgress({ ...current, attempts: { ...current.attempts, [id]: { first, latest: correct } } });
 }
 
 export function toggleLessonComplete(slug: string): LearningProgress {

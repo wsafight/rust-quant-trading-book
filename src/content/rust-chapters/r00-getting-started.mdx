@@ -62,6 +62,7 @@ cargo run --locked --manifest-path code/Cargo.toml --bin demo
 第一条应命中一个领域测试；若显示 0 tests，检查过滤词。第二条末尾应出现 `equity_closed=true`。找到 `Reject(StaleMarketData)`，它是预期的故障演练，不是构建失败。
 
 <PredictQuiz
+  quizId="R00"
   client:visible
   question="为什么 latest 接收切片？"
   options={[

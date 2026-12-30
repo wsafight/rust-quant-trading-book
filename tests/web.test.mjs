@@ -117,6 +117,7 @@ test('Progress persistence handles toggles, deduplication, reset, and malformed 
       exploredTerms: [],
       completedRustChapters: [],
       exploredRustConcepts: [],
+      attempts: {},
     });
 
     dom.window.localStorage.setItem('quant-interactive-progress-v1', '{not valid json');
@@ -151,6 +152,9 @@ test('Progress persistence handles toggles, deduplication, reset, and malformed 
     assert.deepEqual(progress.loadProgress().exploredRustConcepts, ['btreemap']);
 
     assert.equal(eventCount, 6);
+    progress.recordAnswer('01', false);
+    progress.recordAnswer('01', true);
+    assert.deepEqual(progress.loadProgress().attempts['01'], { first: false, latest: true });
 
     assert.deepEqual(progress.loadLastVisited(), {});
     progress.recordLastVisited('lesson', '00d-candlestick-kline-basics');
@@ -171,6 +175,7 @@ test('Progress persistence handles toggles, deduplication, reset, and malformed 
       exploredTerms: [],
       completedRustChapters: [],
       exploredRustConcepts: [],
+      attempts: {},
     });
     assert.deepEqual(progress.loadLastVisited(), {});
     assert.equal(eventCount, 7);

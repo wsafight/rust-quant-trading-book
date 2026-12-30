@@ -170,6 +170,7 @@ impl OrderBook {
 ## 3. 找 Bug / 架构设计小测验
 
 <PredictQuiz
+  quizId="R02"
   client:visible
   question="在上面的 `apply_delta` 中，当收到 `seq = 106`（期望 `105`）导致 `SequenceGap` 错误后，紧接着网络恢复又发来了 `seq = 107`。此时系统会怎么处理？"
   options={[

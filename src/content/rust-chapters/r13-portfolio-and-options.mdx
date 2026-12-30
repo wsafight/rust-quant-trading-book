@@ -177,6 +177,7 @@ pub fn call_greeks(spot: f64, strike: f64, rate: f64, vol: f64, time_yr: f64) ->
 ## 3. 找 Bug / 架构设计小测验
 
 <PredictQuiz
+  quizId="R13"
   client:visible
   question="如果把 inverse_vol_weights 的第 19 行写成 `(sum > 0.0).then_some(compute_weights())`，而不写成惰性闭包 `.then(|| ...)`，当 sum == 0.0 时会发生什么？"
   options={[

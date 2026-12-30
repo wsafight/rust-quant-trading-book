@@ -54,6 +54,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 4. **费用结构决定策略生死**：A 股个股单边卖出 `5 bps` 印花税天然劝退散户高频刷单；加密市场免印花税，但普通账户吃单费率往往高达 `10 bps` 一边（一买一卖 `20 bps`），高频短线必须靠 <Term client:visible id="maker-taker">Maker 挂单</Term> 或高量级 VIP 费率才可能盈利。更多交易所接口精度与字段坑点，我们会在 <LessonLink slug="13-venue-protocols-fixtures">第 13 课</LessonLink> 深入拆解。
 
 <PredictQuiz
+  quizId="00E"
   client:visible
   question="你在某个 T+1 且有 ±10% 涨跌停的市场，上午 10:00 满仓买入一只股票并设好「跌 5% 就止损」。下午公司突发重大造假公告，股价一分钟内跌停封死。此时最真实会发生什么？"
   options={[

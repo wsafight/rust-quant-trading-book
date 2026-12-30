@@ -159,6 +159,7 @@ pub fn pre_trade_check(
 ## 3. 找 Bug / 架构设计小测验
 
 <PredictQuiz
+  quizId="R07"
   client:visible
   question="假设账户最大绝对持仓限制 `max_abs_position = 100`。当前净持仓 `net_position = +80`，场上挂着 1 笔 40 手的在途卖单（`open_sell_qty = 40`），没有在途买单。现在策略想再发一笔 `+30` 手的买单。按照最坏敞口公式，硬风控会放行还是拒单？"
   options={[

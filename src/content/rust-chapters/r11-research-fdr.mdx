@@ -122,6 +122,7 @@ pub fn benjamini_hochberg(p_values: &[f64], alpha: f64) -> Result<Vec<bool>, Fdr
 ## 3. 找 Bug / 架构设计小测验
 
 <PredictQuiz
+  quizId="R11"
   client:visible
   question="假如某位同事把入口校验简写成了 `if p < 0.0 || p > 1.0 { return Err(...); }`，漏掉了 `!p.is_finite()`。当上游不小心传入 `f64::NAN` 时，这行校验会发生什么？"
   options={[

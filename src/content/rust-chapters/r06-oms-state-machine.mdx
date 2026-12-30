@@ -139,6 +139,7 @@ impl OrderState {
 ## 3. 找 Bug / 架构设计小测验
 
 <PredictQuiz
+  quizId="R06"
   client:visible
   question="一笔 100 股的买单刚发出处于 `PendingNew`，3 秒未收到 Ack 触发 `Timeout` 进入了 `Uncertain`。200 毫秒后网络恢复，交易所推来一笔 40 股的 `Fill` 回报。按照上面的状态机，这笔订单会变成什么状态？"
   options={[

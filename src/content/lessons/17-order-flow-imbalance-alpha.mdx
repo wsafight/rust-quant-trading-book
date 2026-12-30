@@ -70,6 +70,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 验证时，先记录接收时刻 t 能看到的盘口，再以 `mid(t+h)/mid(t) − 1` 作标签。把每个交易日按时间分组，比较不同 h 的相关系数 IC、成交率和扣费后收益。重叠标签不是独立样本。实验里的指数衰减和 IC 是预设函数，不是用数据估计出的半衰期；真实检验还要扣掉下单延迟，过滤断档行情。
 
 <PredictQuiz
+  quizId="17"
   client:visible
   question="当前买一和卖一的价格都还没变，但你突然看到「卖一挂着的单子有一大半瞬间撤走了」。这对短期价格意味着什么？"
   options={[

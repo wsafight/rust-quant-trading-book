@@ -128,6 +128,7 @@ impl<E: Ord> SingleWriterReplayer<E> {
 ## 3. 找 Bug / 架构设计小测验
 
 <PredictQuiz
+  quizId="R09"
   client:visible
   question="在回放引擎中，某条成交回报和某条盘口行情的 ts_ns 完全相同，但我们希望在同纳秒下永远先处理成交回报（source_rank = 1），再处理盘口行情（source_rank = 2）。如果忘记在 EventKey 里放 source_rank 和 seq，只用 ts_ns 排序，会发生什么？"
   options={[
