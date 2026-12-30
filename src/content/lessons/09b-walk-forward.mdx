@@ -1,0 +1,44 @@
+---
+lessonNumber: 9
+lessonCode: "09B"
+stage: 3
+stageName: "策略回测防骗与报价思维"
+title: "为什么时间序列不能随便打乱？"
+subtitle: "在训练与验证之间给未来标签留出空档"
+readMinutes: 10
+quantFocus: ["滚动验证", "标签重叠", "隔离区"]
+labName: "滚动时间窗切分"
+rustChapterSlug: "r18-daily-backtest"
+rustChapterTitle: "R18：从信号到净值的日频回测"
+---
+
+import WalkForwardLab from '../../components/labs/WalkForwardLab';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 标签比特征结束得更晚
+
+第 10 日的特征只用了前十天价格，但它的目标是接下来三日的收益，直到第 13 日收盘才知道。如果第 11 日就开始验证，却把第 10 日放进训练，模型已经间接读到验证期。随机打散样本会隐藏这种交叉。
+
+## 画出可用边界
+
+本例训练决策日从第 1 日开始。若验证从 V 开始，预测跨度为 h，要求训练样本的标签终点严格早于 V，所以最后一个训练日为 `V − h − 1`。中间 h 个决策日不参加训练。实验固定每段验证 5 日，移动起点查看空档。
+
+<WalkForwardLab client:visible />
+
+## 滚动而不偷看
+
+第一轮只在训练集拟合缺失值、标准化和参数，然后冻结，输出验证订单。第二轮向前移动五日，允许吸收已经成熟的标签。把不重叠的验证收益按时间拼接，明确跨段持仓是否延续。若依据这些结果继续选模型，需要另留一次最终测试。
+
+## 检查你的判断
+
+<PredictQuiz
+  client:visible
+  question="验证从第 15 日开始，标签看未来 3 日，最晚训练决策日？"
+  options={[
+    { label: "A", text: "12" },
+    { label: "B", text: "11" },
+    { label: "C", text: "14" }
+  ]}
+  correctIndex={1}
+  explanation="第 11 日的标签在第 14 日结束，未触及验证段。"
+/>
