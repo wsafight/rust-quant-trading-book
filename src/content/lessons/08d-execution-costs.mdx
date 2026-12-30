@@ -1,0 +1,44 @@
+---
+lessonNumber: 8
+lessonCode: "08D"
+stage: 3
+stageName: "策略回测防骗与报价思维"
+title: "从毛收益到净收益：一次换仓有多贵？"
+subtitle: "按成交金额核算价差、滑点、费用与换手"
+readMinutes: 10
+quantFocus: ["单边成本", "换手率", "盈亏平衡点"]
+labName: "换手与成本预算"
+rustChapterSlug: "r18-daily-backtest"
+rustChapterTitle: "R18：从信号到净值的日频回测"
+---
+
+import TurnoverLab from '../../components/labs/TurnoverLab';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 先约定分母
+
+净资产 10 万元，卖出 2 万元旧仓，再买入 2 万元新仓。按买卖绝对成交额之和计算，换手为 40%；某些报告采用这个数的一半。若单边总成本为 10 bps，本次花 `40,000 × 0.001 = 40` 元，即净资产的 4 bps。
+
+## 同一笔成本只扣一次
+
+若信号收益用盘口中间价估计，执行价偏离中间价已包含跨价差和冲击。可以用成交均价替代中间价再扣佣金，也可以从中间价收益扣执行落差与佣金，不能同时做。撤单未成交没有成交佣金，但仍可能产生机会成本。
+
+<TurnoverLab client:visible />
+
+## 反推可接受的成本
+
+毛优势 8 bps，绝对换手 40%，每单位成交额最多消耗 `8 / 0.4 = 20 bps`。把换手调成 100%，阈值降到 8 bps。这个线性实验没有模拟交易规模增大时冲击变陡；若真实净收益只在最乐观费率下为正，应重新检查容量。
+
+## 检查你的判断
+
+<PredictQuiz
+  client:visible
+  question="买卖各 2 万元，单边总成本 10 bps，合计多少？"
+  options={[
+    { label: "A", text: "40 元" },
+    { label: "B", text: "20 元" },
+    { label: "C", text: "400 元" }
+  ]}
+  correctIndex={0}
+  explanation="按绝对成交额 4 万元计费。"
+/>
