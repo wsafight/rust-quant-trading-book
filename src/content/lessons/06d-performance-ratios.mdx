@@ -1,0 +1,46 @@
+---
+lessonNumber: 6
+lessonCode: "06D"
+stage: 2
+stageName: "合约规则、仓位数学与资金账本"
+title: "读懂绩效报告：夏普、Sortino 与 Calmar"
+subtitle: "用同一组月收益比较总波动、下行风险和最大回撤"
+readMinutes: 10
+quantFocus: ["夏普比率", "下行偏差", "Calmar"]
+labName: "十二个月的绩效对照"
+rustChapterSlug: "r19-performance"
+rustChapterTitle: "R19：绩效归因：成本、回撤和样本长度"
+---
+
+import PerformanceRatiosLab from '../../components/labs/PerformanceRatiosLab';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 三种分母，三种问题
+
+假设没有出入金，月度收益已扣费用，无风险利率和最低可接受收益均取零。夏普用月均超额收益除以月度样本标准差，再乘 `√12`。Sortino 只惩罚低于目标的月份：将正收益替换成零，平方求均值后开根号。此处的分母包括所有月份，不只亏损月。
+
+Calmar 用年化复合收益除以最大回撤绝对值。本例刚好一年，直接连乘 12 个月的增长倍数。最大回撤按月末观察，会漏掉月内低谷。
+
+## 把一次亏损集中到一个月
+
+设 11 个月正收益相同，第 6 月下跌。加大跌幅，比较净值回到峰值所需时间和三个指标的变化。把跌幅设为零，观察哪些比率不再定义。
+
+<PerformanceRatiosLab client:visible />
+
+## 如何审阅一张绩效表
+
+先核对区间、频率、基准和费用，再核对标准差分母、目标收益与回撤采样频率。月收益若有明显自相关，平方根年化可能偏离实际持有风险。没有负收益时，下行偏差为零，不能据此宣称风险为零。
+
+## 检查你的判断
+
+<PredictQuiz
+  client:visible
+  question="一年复合收益 12%，最大回撤 8%，Calmar 是多少？"
+  options={[
+    { label: "A", text: "0.67" },
+    { label: "B", text: "1.5" },
+    { label: "C", text: "4" }
+  ]}
+  correctIndex={1}
+  explanation="同一观察区间下 12% ÷ 8% = 1.5。"
+/>
