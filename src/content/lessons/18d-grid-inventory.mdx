@@ -1,0 +1,44 @@
+---
+lessonNumber: 18
+lessonCode: "18D"
+stage: 5
+stageName: "进阶策略直觉与期权入门"
+title: "网格卖出赚了钱，账户为什么还在亏？"
+subtitle: "把配对利润与未卖库存放回同一张账单"
+readMinutes: 10
+quantFocus: ["网格交易", "库存风险", "浮动盈亏"]
+labName: "网格库存压力表"
+rustChapterSlug: "r03-double-entry-ledger"
+rustChapterTitle: "R03：双式记账、均价反手与幂等对账"
+---
+
+import GridInventoryLab from '../../components/labs/GridInventoryLab';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 实现利润只是半张账单
+
+设网格每隔 2 元买一份，反弹 2 元卖掉。先完成一次 98 买、100 卖，赚 2 元；随后市场单边下行，依次在 98、96、94 买入。收盘 90 时未平仓损失 `8 + 6 + 4 = 18` 元，合计亏 16 元。只统计卖过的那一对，胜率是 100%。
+
+## 给网格设置资金边界
+
+实验固定先完成一次盈利交易，然后从 100 单边下跌，每跨一档买一份，达到库存上限就停止买入。不计手续费和跳空。先调低终价，再改变库存上限，对比占用本金和总盈亏。
+
+<GridInventoryLab client:visible />
+
+## 价格没有回来的情景
+
+把最大持仓设为五份，最差情况并不止跌到第五档。即使不再买入，已有库存仍会继续亏损。若遇跳空，多档委托的成交顺序和价格还可能与逐格回放不同。报告至少应包含累计卖出利润、剩余库存市值、已用资金、费用和退出假设。
+
+## 检查你的判断
+
+<PredictQuiz
+  client:visible
+  question="完成一对赚 2 元，三份库存共浮亏 18 元，总盈亏？"
+  options={[
+    { label: "A", text: "+2" },
+    { label: "B", text: "−16" },
+    { label: "C", text: "−18" }
+  ]}
+  correctIndex={1}
+  explanation="两部分相加为 −16 元，尚未扣费。"
+/>
