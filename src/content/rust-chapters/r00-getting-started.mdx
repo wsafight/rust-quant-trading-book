@@ -1,0 +1,74 @@
+---
+chapterNumber: 0
+chapterCode: "R00"
+part: 1
+partName: "零误差数据底座"
+title: "第一次运行 Rust 量化工程"
+subtitle: "从仓库根目录跑通测试，识别所有权和错误边界"
+readMinutes: 12
+rustConcepts: ["借用切片", "Result", "Cargo", "单元测试"]
+engineeringGoal: "让错误输入返回可解释的结果"
+quantLessonSlug: "00b-trading-language-basics"
+quantLessonTitle: "00B：看懂交易账单的 5 个基本词"
+---
+
+import AnnotatedCode from '../../components/ui/AnnotatedCode';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 从一次报错认识 Cargo
+
+阅读网页不要求安装软件。动手时先安装 [rustup](https://rustup.rs/)，进入仓库根目录，运行 `rustup show`。项目工具链由 `rust-toolchain.toml` 固定；第一次运行需要联网下载工具链和依赖。`code/Cargo.toml` 是包清单，`code/Cargo.lock` 锁定依赖，`--locked` 防止运行时改写解算结果。没有交易所账户也可以完成全部练习。
+
+## 一段行情由谁持有？
+
+假设采集器持有 `Vec<i64>`，研究函数只需看最后一个价格。传 `Vec` 会移动所有权，传 `&[i64]` 只借用，函数返回后采集器还可以追加。对空输入，直接索引会 panic；返回 Result 能让调用方选择等待、记录或停机。这里把坏价格与暂时缺数据分开，后续 R01 再把合法性放进类型。
+
+## 代码点读：借用切片
+
+<AnnotatedCode
+  client:visible
+  title="让错误输入返回可解释的结果"
+  filePath="独立教学示例 · R00"
+  code={`pub fn latest(prices: &[i64]) -> Result<i64, &'static str> {
+    let price = prices.last().copied().ok_or("empty feed")?;
+    if price <= 0 { return Err("invalid price"); }
+    Ok(price)
+}
+
+#[test]
+fn rejects_missing_quote() {
+    assert_eq!(latest(&[]), Err("empty feed"));
+    assert_eq!(latest(&[99, 100]), Ok(100));
+}`}
+  annotations={[{
+    id: "r00-practice",
+    match: 'prices: &[i64]',
+    label: "借用切片",
+    plain: "只借用连续的整数，不复制整段历史。",
+    guard: "返回复制出的单个价格，避免保存对临时缓冲区的引用。",
+    firstAppearance: false,
+  }]}
+/>
+
+## 本地实践
+
+在仓库根目录执行。完整工程：[code/src/domain.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/domain.rs)、[code/Cargo.toml](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/Cargo.toml)。
+
+```bash
+cargo test --locked --manifest-path code/Cargo.toml rejects_invalid_units
+cargo run --locked --manifest-path code/Cargo.toml --bin demo
+```
+
+第一条应命中一个领域测试；若显示 0 tests，检查过滤词。第二条末尾应出现 `equity_closed=true`。找到 `Reject(StaleMarketData)`，它是预期的故障演练，不是构建失败。
+
+<PredictQuiz
+  client:visible
+  question="为什么 latest 接收切片？"
+  options={[
+    { label: "A", text: "调用后仍能使用原来的 Vec" },
+    { label: "B", text: "切片能自动检查价格是否合法" },
+    { label: "C", text: "一定能避免所有分配" }
+  ]}
+  correctIndex={0}
+  explanation="借用约束访问权限，数据有效性仍需单独检查。"
+/>

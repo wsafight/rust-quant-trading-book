@@ -45,6 +45,20 @@ export const RUST_PARTS: RustPartMeta[] = [
 export const RUST_CURRICULUM: RustChapterMeta[] = [
   // Part 1
   {
+    chapterNumber: 0,
+    chapterCode: 'R00',
+    slug: 'r00-getting-started',
+    part: 1,
+    partName: '零误差数据底座',
+    title: '第一次运行 Rust 量化工程',
+    subtitle: '从仓库根目录跑通测试，识别所有权和错误边界',
+    readMinutes: 12,
+    rustConcepts: ['借用切片', 'Result', 'Cargo', '单元测试'],
+    engineeringGoal: '让错误输入返回可解释的结果',
+    quantLessonSlug: '00b-trading-language-basics',
+    quantLessonTitle: '00B：看懂交易账单的 5 个基本词',
+  },
+  {
     chapterNumber: 1,
     chapterCode: 'R01',
     slug: 'r01-domain-modeling',
