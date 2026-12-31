@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { test, after, beforeEach } from 'node:test';
+import { JSDOM } from 'jsdom';
+import ts from 'typescript';
+
+const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/' });
+const { window } = dom;
+const { document, CustomEvent } = window;
+Object.assign(globalThis, { window, document, CustomEvent, IS_REACT_ACT_ENVIRONMENT: true });
+const require = createRequire(import.meta.url);
+const { act, createElement } = require('react');
+const root = require('react-dom/client').createRoot(document.querySelector('#root'));
+const cache = new Map();
+
+// Follow the project's TypeScript test convention, with TSX and Vite's ?raw fixtures.
+function load(file) {
+  if (file.endsWith('?raw')) return { default: fs.readFileSync(file.slice(0, -4), 'utf8'), __esModule: true };
+  if (!path.extname(file)) file += fs.existsSync(`${file}.ts`) ? '.ts' : '.tsx';
+  if (cache.has(file)) return cache.get(file);
+  const { outputText } = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+    fileName: file,
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
+      jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
+  });
+  const exports = {};
+  cache.set(file, exports);
+  const localRequire = id => id.startsWith('.') ? load(path.join(path.dirname(file), id)) : require(id);
+  new Function('require', 'exports', outputText)(localRequire, exports);
+  return exports;
+}
+
+const progress = load('src/lib/progress.ts');
+const text = () => document.body.textContent;
+const mount = (name, props = {}) => act(() => {
+  root.render(createElement(load(`src/components/${name}.tsx`).default, props));
+});
+const click = (label, parent = document) => {
+  const button = [...parent.querySelectorAll('button')].find(b => b.textContent.includes(label));
+  assert.ok(button, `Missing ${label}`);
+  act(() => button.click());
+};
+function setInput(index, value, type = 'input') {
+  const input = document.querySelectorAll(type)[index];
+  act(() => {
+    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set;
+    setter.call(input, String(value));
+    input.dispatchEvent(new window.Event(type === 'select' ? 'change' : 'input', { bubbles: true }));
+  });
+}
+beforeEach(() => {
+  act(() => root.render(null));
+  window.localStorage.clear();
+});
+after(() => { act(() => root.unmount()); window.close(); });
+
+test('labs never auto-complete and remain finite at slider boundaries', () => {
+  for (const file of fs.readdirSync('src/components/labs').filter(f => f.endsWith('.tsx'))) {
+    window.localStorage.clear();
+    mount(`labs/${file.slice(0, -4)}`);
+    assert.deepEqual(progress.loadProgress().completedLabs, [], file);
+    document.querySelectorAll('input').forEach((input, i) => {
+      if (input.type !== 'range') return;
+      for (const v of [input.min, input.max]) {
+        setInput(i, v);
+        assert.doesNotMatch(document.body.innerHTML, /\b(NaN|Infinity)\b/, file);
+      }
+    });
+  }
+});
+
+test('order-book walkthrough uses executed quantity and requires all tasks', () => {
+  mount('labs/OrderBookLab');
+  click('小单 5');
+  click('大单 60');
+  assert.match(text(), /100\.303/);
+  assert.match(text(), /15\.20 元/);
+  assert.deepEqual(progress.loadProgress().completedLabs, []);
+  click('极端行情');
+  assert.match(text(), /102\.220/);
+  assert.match(text(), /9 手 未成交/);
+  assert.deepEqual(progress.loadProgress().completedLabs, ['lab-order-book']);
+});
+
+test('ledger walkthrough conserves equity under replay and repricing', () => {
+  mount('labs/LedgerReconcileLab');
+  click('买 10 @ 100'); click('买 10 @ 102'); click('卖 15'); click('重放');
+  assert.match(text(), /100033\.00 == Init \+ Realized \+ Unrealized − Fees = 100033\.00/);
+  click('切换 Mark');
+  assert.match(text(), /100063\.00/);
+});
+
+test('example values and breach guidance match lesson instructions', () => {
+  mount('labs/KellyDrawdownLab');
+  assert.match(text(), /-62\.0%/); click('半凯利'); assert.match(text(), /-36\.2%/);
+  mount('labs/PortfolioRiskParityLab');
+  assert.match(text(), /77\.1%/); setInput(1, 36); setInput(0, 0); assert.match(text(), /86\.2%/);
+  mount('labs/PerpetualFundingLab');
+  setInput(2, 3); setInput(3, 10); assert.match(text(), /54814/);
+  mount('labs/AlphaDecayMonitorLab');
+  setInput(0, 16); assert.match(text(), /90\.4 vs 警报下沿 92\.2/);
+  assert.match(text(), /暂停新增风险/); assert.doesNotMatch(text(), /继续按原计划/);
+});
+
+test('graduation report and dated CSV agree with independent reference numbers', () => {
+  const { study, parseCloses } = load('src/lib/trend.ts');
+  for (const line of ['2,100', '1,0', '1,2,3', '1,1\n1,2']) assert.throws(() => parseCloses(`day,close\n${line}`));
+  const run = study();
+  assert.deepEqual(run.fills.map(r => r.day), [6, 10, 14, 17, 21, 23]);
+  assert.equal(run.fees, 0.617);
+  assert.equal(run.split, 994.791);
+  assert.equal(run.end, 976.383);
+  assert.equal(study(2, 5, 0).end, 977);
+  assert.equal((run.maxDrawdown * 100).toFixed(4), '2.6434');
+  mount('labs/StudyReportLab');
+  setInput(0, '扩大样本', 'textarea');
+  const report = decodeURIComponent(document.querySelector('a[download]').href);
+  assert.match(report, /扩大样本/);
+  assert.match(report, /\|24\|99\|0\|0\|976.383\|/);
+});
+
+test('shuffled quizzes retain scores, lock until retry and link mistakes under a subpath', () => {
+  mount('ui/ReviewDesk', { base: '/book/' });
+  const first = document.querySelector('#quiz-stage-00A');
+  click('必须等别人买', first);
+  click('可能立即成交', first);
+  assert.match(text(), /首答正确 0 · 最近正确 0/);
+  click('重新作答', first); click('可能立即成交', first);
+  assert.match(text(), /首答正确 0 · 最近正确 1/);
+  setInput(0, 'mistakes', 'select');
+  assert.match(text(), /已订正/);
+  assert.match(document.querySelector('a').href, /\/book\/lessons\/00a-exchange-market-basics#quiz-00A$/);
+  for (const option of [...document.querySelector('select').options].slice(1)) {
+    setInput(0, option.value, 'select');
+    assert.ok(document.querySelectorAll('[id^="quiz-stage-"]').length);
+  }
+});
