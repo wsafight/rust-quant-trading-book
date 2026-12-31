@@ -116,7 +116,7 @@ impl PositionLedger {
       match: 'if let Some(old) = self.applied_fills.get(&fill.fill_id)',
       label: 'HashMap 幂等记录',
       plain: '用成交唯一编号 fill_id 作为键查表；内容也相同才跳过；同键不同内容则报错。',
-      guard: '彻底免疫交易所断线重连后的重复推送，保证同一笔成交无论收到 1 次还是 10 次，账本结果完全一致。',
+      guard: '本实例保留成交记录期间，相同重传不会重复入账；重启后仍需恢复记录。',
       firstAppearance: true,
     },
     {
@@ -169,7 +169,7 @@ impl PositionLedger {
     { label: 'D', text: '归零，等全部平仓后再重新计算。' },
   ]}
   correctIndex={0}
-  explanation="在标准双式记账中，部分平仓（减仓但未反手）绝不能改变剩余持仓的开仓均价，否则会把“已实现盈亏”和“未实现盈亏”重复计算或互相污染。本例按剩余手数同比缩减总成本，平均成本不变。"
+  explanation="在本章的加权平均成本法下，部分平仓（减仓但未反手）绝不能改变剩余持仓的开仓均价，否则会把“已实现盈亏”和“未实现盈亏”重复计算或互相污染。本例按剩余手数同比缩减总成本，平均成本不变。"
 />
 
 ---

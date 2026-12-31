@@ -80,7 +80,7 @@ pub async fn submit_with_boundary(
       match: "mpsc::Sender<OrderReq>",
       label: "有界通道 mpsc::Sender",
       plain: "由 mpsc::channel(capacity) 创建的有界多生产者单消费者发送端，队列长度在初始化时固定上限。",
-      guard: "彻底消灭极端行情下的无限内存堆积，把过载变成可观测、可限流的显式背压信号。",
+      guard: "限制通道内积压的消息数量；发送任务和单条消息大小仍需另外约束，把过载变成可观测、可限流的显式背压信号。",
       firstAppearance: true,
     },
     {

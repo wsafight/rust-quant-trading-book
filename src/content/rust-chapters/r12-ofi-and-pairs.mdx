@@ -141,7 +141,7 @@ pub fn on_pair_tick(
       match: "SingleLegPending { filled_leg: u8, entered_ms: u64 }",
       label: "双腿状态枚举",
       plain: "只有当状态处于 SingleLegPending 时，才携带 filled_leg 和 entered_ms 时间戳；Flat 或 Hedged 状态下根本不存在多余字段。",
-      guard: "把“单腿裸露必须绑定入场时间戳”焊死在类型系统里，避免布尔标志位组合出“已对冲但只有一条腿”的非法幽灵状态。",
+      guard: "把“单腿裸露必须绑定入场时间戳”编码在枚举中，避免布尔标志位组合出“已对冲但只有一条腿”的非法幽灵状态。",
       firstAppearance: true,
     },
     {

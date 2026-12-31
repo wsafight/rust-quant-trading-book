@@ -27,11 +27,11 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 2. **返回匿名元组 `(f64, f64, f64, f64)` 导致 Greeks 拿反**：Black-Scholes 算完返回 `(price, delta, gamma, vega)`，调用方一不留神解构成 `(price, gamma, delta, vega)`，拿 Gamma 当 Delta 去对冲，一秒钟就把中性组合对冲成巨额方向敞口。
 3. **到期时间 `t <= 0` 或波动率 `sigma <= 0` 触发除零**：临近交割日算出的剩余时间可能是 `0.0` 甚至因时钟误差出现 `-1e-6`，直接丢进 `sigma * t.sqrt()` 立刻炸出 `NaN` 或 `Infinity`。
 
-Rust 的 **`const N: usize` 常量泛型** 能把“输入 N 个资产、输出严格 N 个权重”焊死在编译期；而 **`bool::then_some` + 具名 `Greeks` 结构体** 则能把数学奇点与字段混淆一次清零。
+Rust 的 **`const N: usize` 常量泛型** 能把“输入 N 个资产、输出严格 N 个权重”约束在编译期；而 **`bool::then_some` + 具名 `Greeks` 结构体** 分别用于拒绝非法输入和减少字段混淆，仍须检查中间结果。
 
 ## 2. 核心 Rust 设计与在线语法点读
 
-先看**逆波动率风险平价（Inverse-Volatility Risk Parity）**权重计算器：全程定长数组 `[f64; N]`，零堆分配且编译期维度严格对齐。点击高亮语法标签即可展开解析。
+先看**逆波动率权重**计算器（等相关假设下可实现相等风险贡献，一般情形需另算协方差）：全程定长数组 `[f64; N]`，零堆分配且编译期维度严格对齐。点击高亮语法标签即可展开解析。
 
 <AnnotatedCode
   client:visible

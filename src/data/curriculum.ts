@@ -730,7 +730,7 @@ export const CURRICULUM: CurriculumLesson[] = [
     stage: 5,
     stageName: '进阶策略直觉与期权入门',
     title: '期权入门：为什么卖期权像开保险公司？',
-    subtitle: '风平浪静天天稳收保费，一旦遇上特大地震就要赔穿底裤',
+    subtitle: '比较时间价值、市场波动和对冲成本如何改变期权损益',
     quantCore: '期权直觉、Delta 方向、Theta 时间流逝、Gamma 大波动加速风险',
     labName: '期权希腊字母与对冲模拟台',
     readMinutes: 16,
