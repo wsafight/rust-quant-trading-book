@@ -44,7 +44,7 @@ export default function Etf() {
   return (
     <>
       <h2>一、在上限内寻找低波动配置</h2>
-      <p>{settings} 下表最后一列保持配置不变，只提高相关性。最低波动不意味着最高收益。</p>
+      <p>{settings} 下表以百分数表示权重与年化波动，最后一列把相关性固定到 0.95。最低波动不意味着最高收益。</p>
       <div className="controls">
         <Choice label="共同相关系数" options={[-0.2, 0, 0.15, 0.6, 0.95]} value={rho} change={setRho} />
         <Choice label="单项上限 %" options={[40, 50, 60, 75, 100]} value={cap} change={setCap} />
@@ -89,7 +89,7 @@ export default function Etf() {
           </p>
           <Delivery
             project="etf"
-            settings={`${settings}\n\n${rules}`}
+            settings={`${settings}\n\n${rules} 交易费 ${result.fee.toFixed(4)} 元，冲击前余额 ${result.net.toFixed(4)} 元。`}
             sheets={[risk, sheet]}
             checks={[
               ['网格解中债券的目标权重（填百分数）', plans[1].weights[1], '读取最小方差行，不是固定配比行。'],

@@ -1,3 +1,5 @@
+@reference "./global.css";
+
 .workbook {
   @apply mx-auto max-w-4xl px-5 py-10 leading-7;
 }
@@ -17,3 +19,17 @@
 .workbook th { @apply sticky top-0 bg-slate-200 dark:bg-slate-800; }
 .workbook tbody tr:nth-child(odd) { @apply bg-white dark:bg-slate-900; }
 .workbook tbody tr:hover { @apply bg-teal-100 dark:bg-teal-950; }
+.workbook progress {
+  @apply h-2 w-full overflow-hidden rounded-full bg-slate-200 text-teal-700 dark:bg-slate-700 dark:text-teal-300;
+  appearance: none;
+}
+.workbook progress::-webkit-progress-bar { background: transparent; }
+.workbook progress::-webkit-progress-value { background: currentColor; }
+.workbook progress::-moz-progress-bar { background: currentColor; }
+@media (max-width: 40rem) {
+  .workbook .sheet { @apply mt-1; }
+  .workbook .sheet th:first-child { @apply sticky left-0 z-10; }
+  .workbook .sheet td:first-child { @apply sticky left-0 bg-slate-100 dark:bg-slate-900; }
+  .workbook .stages :is(th, td):first-child { @apply max-w-36 whitespace-normal; }
+  .workbook input, .workbook select { font-size: 16px; }
+}

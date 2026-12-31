@@ -70,7 +70,7 @@ export default function Trend() {
               ],
               ['后半段净变动（元，保留正负号）', delta, '用末值减开发段末权益，不是减初始现金。'],
             ]}
-            conclusion={`后半段收益 ${((100 * delta) / result.split).toFixed(4)}%，${delta > 0 ? '跑赢' : delta === 0 ? '持平于' : '跑输'}现金。全程最大回撤 ${(result.maxDrawdown * 100).toFixed(4)}%。合成样本不能证明未来有效，也没有模拟冲击或无法成交。`}
+            conclusion={`全程成交费 ${result.fees} 元。后半段收益 ${((100 * delta) / result.split).toFixed(4)}%，${delta > 0 ? '跑赢' : delta === 0 ? '持平于' : '跑输'}现金。全程最大回撤 ${(result.maxDrawdown * 100).toFixed(4)}%。合成样本不能证明未来有效，也没有模拟冲击或无法成交。`}
           />
         </>
       )}

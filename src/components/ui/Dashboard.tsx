@@ -49,7 +49,7 @@ export default function Dashboard({ base }: { base: string }) {
               </dd>
             </div>
             <progress
-              className="block h-2 w-full accent-teal-600 dark:accent-teal-300"
+              className="block"
               aria-label={label}
               value={n}
               max={total}
@@ -115,8 +115,9 @@ export default function Dashboard({ base }: { base: string }) {
       <p className="text-sm">
         选择阶段进入测验。下表包含章内题、阶段题和填空或纠错题。正确率取整，答题少时请先看覆盖量。
       </p>
-      <div className="sheet" tabIndex={0} role="region" aria-label="阶段统计">
+      <div className="sheet stages" tabIndex={0} role="region" aria-label="阶段统计">
         <table>
+          <caption className="py-1 pl-3 text-left text-xs sm:hidden">横向滑动查看全部统计</caption>
           <thead>
             <tr>
               {['阶段', '已读', '已答', '首答正确率', '最近正确率', '待订正'].map((s) => (

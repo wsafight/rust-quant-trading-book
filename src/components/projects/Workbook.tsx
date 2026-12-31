@@ -9,6 +9,7 @@ export function Table({ title, columns, rows }: Sheet) {
   return (
     <div className="sheet max-h-96" tabIndex={0} role="region" aria-label={title}>
       <table aria-label={title}>
+        <caption className="py-1 pl-3 text-left text-xs sm:hidden">{title} · 横向滑动查看各列</caption>
         <thead>
           <tr>
             {columns.map((c) => (
