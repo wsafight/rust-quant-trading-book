@@ -6,3 +6,9 @@ fn reference_quantiles_and_units() {
     assert!((g.vega - 37.52403).abs() < 1e-5);
     assert!(call_greeks(100., 100., 0., 0.2, 0.).is_none());
 }
+
+#[test]
+fn invalid_inverse_sum_is_rejected() {
+    assert_eq!(inverse_vol_weights([f64::from_bits(1)]), None);
+    assert_eq!(inverse_vol_weights([0.1, f64::NAN]), None);
+}

@@ -158,6 +158,21 @@ impl PositionLedger {
 
 ## 3. 找 Bug / 架构设计小测验
 
+## 工程作业：audit_matches_the_six_receipts
+
+用公开 API 回放项目的六条回报，买卖方向用 Side 表达，数量传正数。每次调用前保存 snapshot。先自己列出哪些调用会改变快照。
+
+```bash
+cargo test --locked --manifest-path code/Cargo.toml --test project_workbook audit_matches_the_six_receipts -- --exact
+```
+
+<details>
+<summary>参考实现与验收点</summary>
+
+在 [code/tests/project_workbook.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/tests/project_workbook.rs) 中查找同名函数。A、B、C、D 各成功一次。第四条返回 `Ok(ApplyOutcome::Duplicate)`，第五条返回 `Err(LedgerError::ConflictingExecution(_))`。两者快照均不应变化。最后持仓 −3，标记价从 100 移到 106，权益由 100047 降到 100029。只断言最终权益会漏掉中间的错误分类。 检查输出中的 `1 passed`，不是仅看进程是否成功。
+
+</details>
+
 <PredictQuiz
   quizId="R03"
   client:visible

@@ -50,6 +50,38 @@ fn rejects_missing_quote() {
   }]}
 />
 
+## 从空目录写到第一个集成测试
+
+如果还不熟悉工程结构，先在独立临时目录试一遍。以下命令适用于 POSIX shell，已安装的 Rust 工具链须支持 edition 2024；子 shell 结束后回到仓库根目录。
+
+```bash
+(
+  sandbox=$(mktemp -d) && cd "$sandbox" || exit 1
+  cargo new --lib --vcs none --edition 2024 quote_check
+  cd quote_check || exit 1
+  printf '练习目录：%s\n' "$PWD"
+  cargo test
+)
+```
+
+进入打印的练习目录，用上方代码卡替换新项目的 `src/lib.rs`，执行 `cargo test rejects_missing_quote`。确认命中 1 个测试。然后新建 `tests/feed.rs`，让测试像外部调用者一样只使用公开 API：
+
+```rust
+use quote_check::latest;
+
+#[test]
+fn bad_last_tick_is_not_a_missing_feed() {
+    let mut tape = vec![100, 0];
+    assert_eq!(latest(&tape), Err("invalid price"));
+    tape.push(101);
+    assert_eq!(latest(&tape), Ok(101));
+}
+```
+
+先故意把第一条期望改成 `Err("empty feed")`，执行 `cargo test --test feed`，核对实际值与期望值。恢复后再运行 `cargo test`。前一次调用只借用了向量，返回的是拥有所有权的整数或静态字符串，所以下一行可以继续追加。若删除 `pub`，外部集成测试无法导入；同模块内的单元测试仍可访问私有函数。
+
+回到书的仓库根目录，再按以下步骤接入已有引擎。包名是 `quant-engine`，Rust 导入路径写成 `quant_engine`。
+
 ## 本地实践
 
 在仓库根目录执行。完整工程：[code/src/domain.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/domain.rs)、[code/Cargo.toml](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/Cargo.toml)。

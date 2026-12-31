@@ -55,7 +55,7 @@ Rust 的 **`const N: usize` 常量泛型** 能把“输入 N 个资产、输出�
         sum += w;
     }
 
-    (sum.is_finite() && sum > 0.0).then_some({
+    (sum.is_finite() && sum > 0.0).then(|| {
         let mut weights = [0.0_f64; N];
         for i in 0..N {
             weights[i] = inv[i] / sum;
@@ -165,7 +165,7 @@ pub fn call_greeks(spot: f64, strike: f64, rate: f64, vol: f64, time_yr: f64) ->
       id: "r13-sqrt-t-safe",
       match: "let sqrt_t = time_yr.sqrt();",
       label: "安全开方与分母非零",
-      plain: "由于前置守卫已经证明 spot > 0、vol > 0、time_yr > 0，此处的 sqrt()、ln() 和分母 (spot * vol * sqrt_t) 在数学上全部安全有界。",
+      plain: "正数守卫只排除定义域错误；浮点乘除仍可能溢出或下溢，还要检查中间值与最终输出。",
       guard: "把边界检查与核心公式解耦，既保证数值零奇点，又让金融公式本身保持干净可读。",
       firstAppearance: true,
     },
@@ -176,10 +176,25 @@ pub fn call_greeks(spot: f64, strike: f64, rate: f64, vol: f64, time_yr: f64) ->
 
 ## 3. 找 Bug / 架构设计小测验
 
+## 工程作业：etf_grid_minimizes_volatility_under_cap
+
+给定三种 ETF 的波动率 `[0.20, 0.06, 0.15]`，共同相关 0.15。只允许 5 个百分点的整数步长，单项上限 60%，写两层循环寻找最低波动方案。
+
+```bash
+cargo test --locked --manifest-path code/Cargo.toml --test project_workbook etf_grid_minimizes_volatility_under_cap -- --exact
+```
+
+<details>
+<summary>参考实现与验收点</summary>
+
+在 [code/tests/project_workbook.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/tests/project_workbook.rs) 中查找同名函数。第三项由 `100−股票−债券` 决定，用有符号整数先检查是否在 0–60 内，再除以 100 转为权重。逐组调用 `portfolio_vol_uniform_corr`，按波动率比较，得到 `[15, 60, 25]`。逆波动率归一化不是同一个优化目标。 检查输出中的 `1 passed`，不是仅看进程是否成功。
+
+</details>
+
 <PredictQuiz
   quizId="R13"
   client:visible
-  question="如果把 inverse_vol_weights 的第 19 行写成 `(sum > 0.0).then_some(compute_weights())`，而不写成惰性闭包 `.then(|| ...)`，当 sum == 0.0 时会发生什么？"
+  question="如果把 inverse_vol_weights 的归一化分支写成 `(sum > 0.0).then_some(compute_weights())`，而不写成惰性闭包 `.then(|| ...)`，当 sum == 0.0 时会发生什么？"
   options={[
     { label: "A", text: "then_some 会跳过参数求值，所以非常安全" },
     { label: "B", text: "then_some 的参数是急切求值（eager）的，即便条件为 false，括号里的计算和除法依然会先执行！" },
