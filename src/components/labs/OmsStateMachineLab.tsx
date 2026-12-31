@@ -47,7 +47,7 @@ function isTerminal(s: OrderStatus): boolean {
   return s === 'Filled' || s === 'Cancelled' || s === 'Rejected';
 }
 
-/** Exact port of code/src/oms.rs::reduce */
+/** Teaching model based on code/src/oms.rs::reduce */
 function reduceOrder(
   order: SimOrder,
   event: SimEvent
@@ -142,6 +142,7 @@ function reduceOrder(
 
     case 'CancelAck': {
       if (
+        next.status === 'PendingNew' ||
         next.status === 'Open' ||
         next.status === 'PartiallyFilled' ||
         next.status === 'PendingCancel' ||
@@ -194,9 +195,8 @@ export default function OmsStateMachineLab() {
 
   const dispatch = (event: SimEvent, label: string) => {
     const res = reduceOrder(order, event);
-    markLabComplete('lab-oms-state-machine');
-
     if (res.ok) {
+      if (logs.some(log => log.outcome === 'ok')) markLabComplete('lab-oms-state-machine');
       setOrder(res.next);
       setLogs((prev) => [
         {
@@ -272,7 +272,7 @@ export default function OmsStateMachineLab() {
         <div className="flex items-center gap-2.5">
           <span className="inline-flex h-2.5 w-2.5 rounded-full bg-sky-500 animate-pulse" />
           <span className="font-bold text-sm text-slate-900 dark:text-white">
-            交互实验室 · OMS 乱序状态机（与 code/src/oms.rs 100% 同规则）
+            交互实验室 · OMS 乱序状态机（对应 code/src/oms.rs 的简化演练）
           </span>
         </div>
         <button

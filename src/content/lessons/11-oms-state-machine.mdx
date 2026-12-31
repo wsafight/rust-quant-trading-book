@@ -45,7 +45,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 1. 先点上面的 **4 个实战故障预设**（尤其是「超时进入未知态」和「重连重复成交」），盯着画面里的**当前状态**和**在途风险敞口**是怎么变化的。
 2. 点完「超时」后，观察这笔单子并没有变成“已取消”，而是被锁进了 <Term client:visible id="uncertain-order">未知态（Uncertain）</Term>，而且风险额度依然按满额 10 份占着，绝不松口。
-3. 试着自己乱点底下的事件按钮：比如先点成交、再点挂单确认，或者连续两次点同一笔成交，看大管家如何识别重复通知、绝不把已经结束的订单往回改。
+3. 重置后先点「+ CancelAck」，再点「+ NewAck」。撤单确认可能早于下单确认，迟到的确认不能把已撤销的订单重新打开。
 
 <OmsStateMachineLab client:visible />
 
