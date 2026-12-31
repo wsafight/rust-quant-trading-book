@@ -3,16 +3,16 @@ import { markLabComplete } from '../../lib/progress';
 
 const STEPS = {
   rwlock: [
-    { t: 't=100ns', actor: '策略线程', action: '加读锁读 Position：当前持仓 0（随后释放读锁）', bug: false },
-    { t: 't=105ns', actor: '回报/行情线程', action: '先后抢占写锁：成交回报把 Position 改为 +5，行情线程把 Book 更新为 best_bid=100.00', bug: false },
-    { t: 't=108ns', actor: '策略线程', action: '再次加读锁读到新 Book(100.00)，与刚才缓存的旧仓位(0)拼在一起决策：再次买入 +5！', bug: true },
-    { t: 't=110ns', actor: '结果', action: '💥 撕裂快照事故：拼出了现实中从未同时存在的「新行情 + 旧仓位」，实际持仓变成 +10 且无法 100% 复现！', bug: true },
+    { t: 't=100ns', actor: '策略线程（分锁读）', action: '先加读锁读 Position：当前持仓 0（随后释放仓位读锁，准备接着去读盘口）', bug: false },
+    { t: 't=101ns', actor: '回报 + 行情线程', action: '同一毫秒内并发写入：成交回报把 Position 改为 +5，行情线程把 Book 更新为买一 100.00', bug: false },
+    { t: 't=102ns', actor: '策略线程（继续决策）', action: '加另一把读锁读到新盘口 100.00，与 2ns 前缓存的旧仓位 0 拼在一起决策：误判未开仓，再次买入 +5！', bug: true },
+    { t: 't=103ns', actor: '事故结果', action: '💥 撕裂快照事故：跨对象分锁拼出了现实中从未同时存在过的「新盘口 + 旧仓位」，实仓翻倍至 +10 且调度交错不可复现！', bug: true },
   ],
   single: [
-    { t: 'seq=1 (100ns)', actor: '单写者队列', action: '出队事件 #1：BookDelta(best_bid=100.00)，更新本地 Book', bug: false },
-    { t: 'seq=2 (105ns)', actor: '单写者队列', action: '出队事件 #2：Fill(+5)，原子更新本地 Position=5', bug: false },
-    { t: 'seq=3 (108ns)', actor: '单写者队列', action: '出队事件 #3：StrategyTick，在同一线程看到一致的 (Book, Pos=5)，跳过加仓', bug: false },
-    { t: 'seq=4 (回放)', actor: 'Replay 引擎', action: '✓ 实盘按消费序日志（离线多源仿真按「时间戳 + 事件优先级 + 日志序号」全序键）与相同初态 100% 复现派发顺序。', bug: false },
+    { t: 'seq=1 (100ns)', actor: '单写者事件循环', action: '串行处理同一笔到达事件 #1：Fill(+5)，独占修改本地 Position = +5（处理完前绝不切出线程）', bug: false },
+    { t: 'seq=2 (101ns)', actor: '单写者事件循环', action: '串行处理同一笔到达事件 #2：BookDelta(100.00)，独占更新本地 Book = 100.00', bug: false },
+    { t: 'seq=3 (102ns)', actor: '单写者策略评估', action: '在同一线程原子读取完整状态 (Book=100.00, Pos=+5)：绝不会出现「新盘口 + 旧仓位」撕裂快照，跳过重复加仓', bug: false },
+    { t: 'seq=4 (确定性回放)', actor: 'Replay 引擎', action: '✓ 实盘按消费序日志（离线多源仿真按「时间戳 + 事件优先级 + 日志序号」全序键）与相同初态 100% 复现派发顺序。', bug: false },
   ],
 };
 

@@ -21,6 +21,7 @@ interface Props {
   labName: string;
   rustChapterSlug?: string;
   rustChapterTitle?: string;
+  rustLinkKind?: 'direct' | 'related';
   optional?: boolean;
   headings?: Array<{ depth: number; slug: string; text: string }>;
 }
@@ -406,7 +407,9 @@ const nextLesson =
         {props.rustChapterSlug && (
           <div class="rounded-xl border border-slate-200/70 dark:border-slate-800/80 bg-slate-100/50 dark:bg-slate-900/30 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
             <span>
-              对程序员延伸阅读：想看这套交易机制在 Rust 里怎么写？
+              {props.rustLinkKind === 'related'
+                ? '对程序员延伸阅读：本课以金融与策略原理为主，可延伸查看相关工程底座模块：'
+                : '对程序员延伸阅读：想看这套交易机制在 Rust 里的对应源码实现？'}
             </span>
             <a
               href={withBase(`/rust/${props.rustChapterSlug}`)}

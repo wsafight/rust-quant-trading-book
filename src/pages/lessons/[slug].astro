@@ -29,6 +29,7 @@ const meta = CURRICULUM.find((c) => c.slug === lesson.id);
   labName={lesson.data.labName}
   rustChapterSlug={lesson.data.rustChapterSlug ?? meta?.rustChapterSlug}
   rustChapterTitle={lesson.data.rustChapterTitle ?? meta?.rustChapterTitle}
+  rustLinkKind={meta?.rustLinkKind ?? 'direct'}
   optional={lesson.data.optional ?? meta?.optional}
   headings={headings}
 >

@@ -2,7 +2,7 @@
 lessonNumber: 18
 lessonCode: "18F"
 stage: 5
-stageName: "进阶策略直觉与期权入门"
+stageName: "主流策略流派与截面选股"
 title: "机器学习选修：预测概率多高才值得交易？"
 subtitle: "用校准表把分类分数、盈亏与成本连起来"
 readMinutes: 6
@@ -47,8 +47,8 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
   question="在验证期复盘时，模型给出 80% 上涨概率预测的那一桶里，实际只有约一半（50%）真的上涨。此时最应该优先排查什么？"
   options={[
     { label: "A", text: "概率校准是否失真，以及该高分桶样本是否过少" },
-    { label: "B", text: "将单笔仓位调大一倍，等待模型高胜率向均值回归" },
-    { label: "C", text: "只复核训练集上的分类准确率是否稳定在 90% 以上" }
+    { label: "B", text: "将下单概率门槛调低到 50%，借提高成交频次摊平误差" },
+    { label: "C", text: "仅复核训练集上的分类准确率是否稳定在 90% 以上" }
   ]}
   correctIndex={0}
   explanation="分类器输出的分数并不天然等于真实事件概率。预测 80% 却只命中 50%，典型指向概率未校准、分布漂移或高分桶样本量稀少导致的过拟合。"

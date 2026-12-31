@@ -75,7 +75,7 @@ pub fn sample_std(last: &[i64], n: usize) -> Option<f64> {
       label: "平滑系数边界守卫",
       plain: "在迭代前用 is_finite() 拦截 IEEE-754 的 NaN 与无穷大（普通大小比较对 NaN 全返回 false，极易漏网），并限制平滑因子 alpha 严格落在 (0, 1] 区间；文末 .then(|| var.sqrt()) 仅在条件成立时惰性开方。",
       guard: "防止脏配置让 EMA 或标准差静默扩散为 NaN，污染整段后续信号。",
-      firstAppearance: true,
+      firstAppearance: false,
     },
     {
       id: "r16-two-pass-std",
@@ -96,7 +96,7 @@ pub fn sample_std(last: &[i64], n: usize) -> Option<f64> {
 
 ## 本地实践
 
-在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)。
+在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)。对照签名差异：上方网页教学示例 `ema(prices: &[i64], alpha: f64)` 直接接收平滑系数 `alpha`，而完整工程 `code/src/trend.rs` 中的 `ema(history: &[PriceTicks], window: usize)` 接收整数窗口并内部换算 `alpha = 2.0 / (window + 1.0)`。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml rolling_indicators_match_hand_checks
@@ -121,13 +121,13 @@ cargo test --locked --manifest-path code/Cargo.toml signal_warmup_and_ties
 <PredictQuiz
   quizId="R16"
   client:visible
-  question="计算 5 日简单移动平均线（SMA-5）时，至少需要多少条已完成的日收盘价才能产出第一个有效数值？"
+  question="在上方 `sma(last: &[i64], n: usize)` 函数中，为什么必须先写 `if n == 0 || last.len() < n { return None; }`，才能执行切片 `&last[last.len() - n..]`？"
   options={[
-    { label: "A", text: "4 条收盘价" },
-    { label: "B", text: "5 条收盘价" },
-    { label: "C", text: "6 条收盘价" },
-    { label: "D", text: "1 条收盘价" }
+    { label: "A", text: "否则编译器拒绝在切片索引里使用运行时减法表达式" },
+    { label: "B", text: "否则短历史下切片会自动截断并按剩余天数算局部均值" },
+    { label: "C", text: "防 usize 减法下溢 panic 并挡住 n = 0" },
+    { label: "D", text: "因为 Rust 迭代器在遇到空切片求和时会直接触发运行期崩溃" }
   ]}
-  correctIndex={1}
-  explanation="5 日均线严格需要 5 条完整收盘价；预热期内（前 4 日）返回 None 保持空仓，切忌填 0 或用短窗口替代。若信号在第 5 日收盘确认、按次日执行约定，则最早第 6 日收盘才成交。"
+  correctIndex={2}
+  explanation="Rust 的切片长度和索引都是无符号整数 `usize`：如果历史条数少于窗口 `n`，直接算 `last.len() - n` 在 debug 模式下会立即下溢 panic，在 release 模式下则会回绕成极大下标触发越界 panic；同时拦截 `n == 0` 可以避免把 0 放进分母算出 `NaN`。前置守卫把这两类运行期事故统一收口为预热期的 `None`。"
 />

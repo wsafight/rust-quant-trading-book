@@ -1,8 +1,8 @@
 ---
 chapterNumber: 0
 chapterCode: "R00"
-part: 1
-partName: "零误差数据底座"
+part: 0
+partName: "环境起步与路线选择"
 title: "第一次运行 Rust 量化工程"
 subtitle: "从仓库根目录跑通测试，识别所有权和错误边界"
 readMinutes: 8
@@ -23,7 +23,9 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 一段行情由谁持有？
 
-假设采集器持有 `Vec<i64>`，研究函数只需看最后一个价格。传 `Vec` 会移动所有权，传 `&[i64]` 只借用，函数返回后采集器还可以追加。对空输入，直接索引会 panic；返回 Result 能让调用方选择等待、记录或停机。这里把坏价格与暂时缺数据分开，后续 R01 再把合法性放进类型。
+Rust 编译期零成本安全的核心就三条：**每个值同一时刻只有一个所有者（Owner）；把非 `Copy` 类型（如堆上的 `Vec<i64>`）按值传给函数会触发所有权移动（Move），调用者之后再使用就会直接编译报错；而传入不可变借用切片 `&[i64]` 只交出只读视图，函数返回后原所有者可以继续修改或追加**（基本整数 `i64` 实现了 `Copy`，按值返回时直接栈拷贝，不涉及悬垂引用）。
+
+假设采集器持有 `Vec<i64>`，研究函数只需看最后一个价格。传 `&[i64]` 只借用不移动，返回后采集器仍能 `tape.push(...)`。对空输入，直接下标索引会 panic；返回 `Result` 能让调用方选择等待、记录或停机。这里把坏价格与暂时缺数据分开，后续 R01 再把合法性放进类型。
 
 ## 代码点读：借用切片
 
@@ -119,12 +121,13 @@ cargo run --locked --manifest-path code/Cargo.toml --bin demo
 <PredictQuiz
   quizId="R00"
   client:visible
-  question="为什么 latest 接收切片？"
+  question="在集成测试中先调用 `latest(&tape)`，下一行立即执行 `tape.push(101)`。如果把 `latest` 的参数错写成拥有所有权的 `prices: Vec<i64>` 并传入 `latest(tape)`，会发生什么？"
   options={[
-    { label: "A", text: "调用后仍能使用原 Vec" },
-    { label: "B", text: "切片能自动检查价格是否合法" },
-    { label: "C", text: "一定能避免全部堆分配" }
+    { label: "A", text: "编译报错：tape 的所有权已移入 latest，下一行无法再 push" },
+    { label: "B", text: "正常运行：Rust 会自动深拷贝一份新的 Vec 供函数内部使用" },
+    { label: "C", text: "运行时 panic：因为函数内部只读了最后一个元素却没有归还" },
+    { label: "D", text: "编译通过但丢数据：push 写入的 101 会被写进已经被释放的副本" }
   ]}
   correctIndex={0}
-  explanation="借用约束访问权限，数据有效性仍需单独检查。"
+  explanation="Vec<i64> 拥有堆内存且未实现 Copy，按值传参会触发所有权 Move；函数返回时内存被释放，编译器直接拒绝后续对 tape 的再次访问。改用借用切片 &[i64] 后，借用期随函数结束而终止，原所有者可以安全继续 push。"
 />

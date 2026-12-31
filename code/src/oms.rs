@@ -141,6 +141,26 @@ impl Order {
                 self.cancel_pending = true;
                 self.status = OrderStatus::PendingCancel;
             }
+            OrderEvent::CancelRequested if self.status == OrderStatus::Uncertain => {
+                // Defensive cancel on an uncertain order keeps it locked in Uncertain until venue terminal truth arrives.
+                self.cancel_pending = true;
+            }
+            OrderEvent::CancelReject if self.status == OrderStatus::PendingCancel => {
+                self.cancel_pending = false;
+                self.status = if self.filled_qty == 0 {
+                    OrderStatus::Open
+                } else {
+                    OrderStatus::PartiallyFilled
+                };
+            }
+            OrderEvent::CancelReject
+                if self.status == OrderStatus::Uncertain
+                    && self.uncertain_origin == Some(UncertainOrigin::PendingCancel) =>
+            {
+                // A cancel reject cannot prove the order was cancelled; keep Uncertain until explicit query/reconcile confirms state.
+                self.cancel_pending = false;
+            }
+            OrderEvent::CancelReject if self.status.is_terminal() => {}
             OrderEvent::CancelAck
                 if matches!(
                     self.status,
@@ -204,6 +224,7 @@ pub enum OrderEvent {
     Reject,
     CancelRequested,
     CancelAck,
+    CancelReject,
     Fill { key: ExecutionKey, qty: QtyLots },
     Timeout,
 }
@@ -300,5 +321,36 @@ mod tests {
         // Explicit terminal CancelAck resolves the lock.
         order.apply_event(OrderEvent::CancelAck).unwrap();
         assert_eq!(order.status(), OrderStatus::Cancelled);
+    }
+
+    #[test]
+    fn cancel_reject_restores_working_state_and_uncertain_allows_defensive_cancel() {
+        let mut order = Order::pending(
+            ClientOrderId::new("cxl-rej-1").unwrap(),
+            QtyLots::new(5).unwrap(),
+        );
+        order.apply_event(OrderEvent::NewAck).unwrap();
+        order.apply_event(OrderEvent::CancelRequested).unwrap();
+        assert_eq!(order.status(), OrderStatus::PendingCancel);
+        assert!(order.cancel_pending());
+
+        order.apply_event(OrderEvent::CancelReject).unwrap();
+        assert_eq!(order.status(), OrderStatus::Open);
+        assert!(!order.cancel_pending());
+
+        // Defensive cancel on PendingNew timeout keeps Uncertain locked until terminal confirmation.
+        let mut uncertain = Order::pending(
+            ClientOrderId::new("def-cxl-1").unwrap(),
+            QtyLots::new(5).unwrap(),
+        );
+        uncertain.apply_event(OrderEvent::Timeout).unwrap();
+        uncertain.apply_event(OrderEvent::CancelRequested).unwrap();
+        assert_eq!(uncertain.status(), OrderStatus::Uncertain);
+        assert!(uncertain.cancel_pending());
+        // After defensive cancel, stale NewAck must NOT unlock Uncertain.
+        uncertain.apply_event(OrderEvent::NewAck).unwrap();
+        assert_eq!(uncertain.status(), OrderStatus::Uncertain);
+        uncertain.apply_event(OrderEvent::CancelAck).unwrap();
+        assert_eq!(uncertain.status(), OrderStatus::Cancelled);
     }
 }

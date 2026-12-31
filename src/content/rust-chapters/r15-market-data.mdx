@@ -74,7 +74,7 @@ pub fn parse_series(csv: &str) -> Result<Vec<PriceTick>, &'static str> {
       label: "PriceTicks 强类型入口（Newtype）",
       plain: "若你走入门路线 A 跳过 R01 直达本章：这种单字段元组结构体叫 Newtype，顶部 #[derive(...)] 自动生成调试打印、拷贝与相等比较能力；内部 i64 字段私有，只能通过 PriceTick::new(raw) 构造（(raw > 0).then_some(...) 仅在条件为真时返回 Some，const fn get 表示该方法可在编译期与运行期零开销取值，对应完整工程 code/src/domain.rs 的 PriceTicks）。",
       guard: "row() 只负责格式与日序解析，正价格校验独立交给 PriceTick::new，让零价与负价精准返回 Err(\"nonpositive price\")；一旦过关，下游拿到的每个价格天然严格大于 0。",
-      firstAppearance: true,
+      firstAppearance: false,
     },
     {
       id: "r15-iter-enum",
@@ -95,7 +95,7 @@ pub fn parse_series(csv: &str) -> Result<Vec<PriceTick>, &'static str> {
 
 ## 本地实践
 
-在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)、[code/fixtures/trend.csv](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/fixtures/trend.csv)。对照细节：完整工程直接复用 `code/src/domain.rs` 的 `PriceTicks::new`，它返回带原因枚举的 `Result<PriceTicks, DomainError>`（而非上方简化示例的 `Option<PriceTick>`）。
+在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)、[code/fixtures/trend.csv](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/fixtures/trend.csv)。对照细节：完整工程直接复用 `code/src/domain.rs` 的 `PriceTicks::new`，它返回带原因枚举的 `Result<PriceTicks, DomainError>`（而非上方简化示例的 `Option<PriceTick>`），并采用无逐行堆分配的严格正整数解析来校验连续会话日序。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml input_contract

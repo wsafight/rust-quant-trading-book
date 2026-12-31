@@ -83,7 +83,7 @@ pub fn run_daily_backtest(
       label: "整数放大尺度与受检成本",
       plain: "资金按 10,000 倍（万分之一元）记账，价格直接乘 bps 恰好就是同单位精确费用，全程零浮点。",
       guard: "所有乘法和加减均使用 checked_*，极端大额下绝不静默整数回绕。",
-      firstAppearance: true,
+      firstAppearance: false,
     },
     {
       id: "r18-cash-guard",
@@ -121,20 +121,20 @@ cargo test --locked --manifest-path code/Cargo.toml delayed_fills_and_prefix_inv
 <details>
 <summary>参考答案与核查方法</summary>
 
-两次都应输出 `[false, false, false]`，第三天可见的最后一个价格是 100。若改为包含 i 的切片，第一组第三天会变成 true。交易价格变化可以影响当日成交金额，但不得改变该日早已决定的目标。在仓库根目录运行 `pnpm run check:snippets` 时，自动代码卡检查会编译并执行 `tests/snippets/r18.rs` 覆盖这组反例。
+两次都应输出 `[false, false, false]`，第三天可见的最后一个价格是 100。若改为包含 i 的切片，第一组第三天会变成 true。交易价格变化可以影响当日成交金额，但不得改变该日早已决定的目标。建议在同模块单元测试中同时断言这两组输入均返回 `[false, false, false]`，作为回归防线。
 
 </details>
 
 <PredictQuiz
   quizId="R18"
   client:visible
-  question="在日频收盘回测中，若第 5 日收盘后快线首次严格高于慢线确认买入信号，按照本课前缀切片 `&prices[..i]` 的因果律约定，买入订单应在何时成交？"
+  question="为了检测前视偏差，某同学把 24 日数据截成前 12 日重跑，发现前 12 天的每日目标与净值完全一致，于是宣布代码绝对没有未来函数。这种验证为什么仍然会漏掉 `&prices[..=i]` 偷看当日收盘的 Bug？"
   options={[
-    { label: "A", text: "第 5 日开盘" },
-    { label: "B", text: "第 5 日收盘" },
-    { label: "C", text: "第 6 日收盘" },
-    { label: "D", text: "第 7 日收盘" }
+    { label: "A", text: "因为 12 天样本太短，至少要截断到前 20 天才能观察到未来函数偏差" },
+    { label: "B", text: "因为前缀截断只对 EMA 有效，对简单移动平均线 SMA 无法触发任何差异" },
+    { label: "C", text: "因为只有把手续费调成 0 bps，前缀截断对比才能暴露出隐藏的时序错误" },
+    { label: "D", text: "两次运行都能看到同一个当日收盘价，需单改第 i 日价格验证目标不变" }
   ]}
-  correctIndex={2}
-  explanation="第 5 日收盘价出炉后才能确认信号；用当日收盘成交构成前视偏差。在半开区间 &prices[..i] 契约下，索引 i = 5（第 6 个交易日）首次完整看到前 5 日收盘，因此在第 6 日收盘执行成交。"
+  correctIndex={3}
+  explanation="截短后缀只能揪出“偷看第 13–24 日未来数据”的越界错误；对于偷看当日收盘的 `&prices[..=i]`，前 12 日版本与 24 日版本在第 `i` 天拿到的 `prices[i]` 完全相同，所以前缀比对仍然 100% 一致。要抓住同日偷看，必须做反事实单测：单独篡改 `prices[i]`，断言第 `i` 天的决策目标纹丝不动。"
 />

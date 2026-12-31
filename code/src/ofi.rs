@@ -9,24 +9,26 @@ pub struct TopOfBook {
 }
 
 /// Computes single-level Order Flow Imbalance (Cont-Kukanov-Stoikov) with strict
-/// positive top-of-book quantity, non-crossed book, and checked arithmetic guards.
+/// positive top-of-book prices and quantities, non-crossed book, and `i128` overflow guards.
 pub fn try_compute_ofi(prev: TopOfBook, curr: TopOfBook) -> Option<i64> {
-    let valid_book = |b: TopOfBook| b.bid_qty > 0 && b.ask_qty > 0 && b.bid_px < b.ask_px;
+    let valid_book = |b: TopOfBook| {
+        b.bid_px > 0 && b.ask_px > 0 && b.bid_qty > 0 && b.ask_qty > 0 && b.bid_px < b.ask_px
+    };
     if !valid_book(prev) || !valid_book(curr) {
         return None;
     }
 
     let delta_bid = match curr.bid_px.cmp(&prev.bid_px) {
-        Ordering::Greater => curr.bid_qty,
-        Ordering::Equal => curr.bid_qty.checked_sub(prev.bid_qty)?,
-        Ordering::Less => prev.bid_qty.checked_neg()?,
+        Ordering::Greater => i128::from(curr.bid_qty),
+        Ordering::Equal => i128::from(curr.bid_qty) - i128::from(prev.bid_qty),
+        Ordering::Less => -i128::from(prev.bid_qty),
     };
     let delta_ask = match curr.ask_px.cmp(&prev.ask_px) {
-        Ordering::Less => curr.ask_qty,
-        Ordering::Equal => curr.ask_qty.checked_sub(prev.ask_qty)?,
-        Ordering::Greater => prev.ask_qty.checked_neg()?,
+        Ordering::Less => i128::from(curr.ask_qty),
+        Ordering::Equal => i128::from(curr.ask_qty) - i128::from(prev.ask_qty),
+        Ordering::Greater => -i128::from(prev.ask_qty),
     };
-    delta_bid.checked_sub(delta_ask)
+    i64::try_from(delta_bid - delta_ask).ok()
 }
 
 /// Computes single-level Order Flow Imbalance (Cont-Kukanov-Stoikov) using saturating arithmetic.
@@ -109,6 +111,14 @@ mod tests {
             ask_qty: 10,
         };
         assert_eq!(try_compute_ofi(empty_top, valid), None);
+
+        let negative_price = TopOfBook {
+            bid_px: -10,
+            bid_qty: 10,
+            ask_px: -5,
+            ask_qty: 10,
+        };
+        assert_eq!(try_compute_ofi(negative_price, valid), None);
 
         let huge_prev = TopOfBook {
             bid_px: 10000,

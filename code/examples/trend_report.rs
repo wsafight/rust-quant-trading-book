@@ -4,11 +4,15 @@ use std::error::Error;
 use std::io::{self, BufRead, Write};
 
 fn format_scaled_money(scaled: i128) -> String {
-    let value = scaled as f64 / SCALE as f64;
-    if scaled % 10 == 0 {
-        format!("{value:.3}")
+    let sign = if scaled < 0 { "-" } else { "" };
+    let abs = scaled.unsigned_abs();
+    let scale = SCALE as u128;
+    let whole = abs / scale;
+    let frac = abs % scale;
+    if frac % 10 == 0 {
+        format!("{sign}{whole}.{:03}", frac / 10)
     } else {
-        format!("{value:.4}")
+        format!("{sign}{whole}.{frac:04}")
     }
 }
 

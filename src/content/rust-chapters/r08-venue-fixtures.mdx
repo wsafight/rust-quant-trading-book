@@ -19,7 +19,7 @@ quantLessonTitle: "13：不同交易所规则五花八门，新手最容易在�
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
-## 1. 工程痛点：普通写法为什么会在实盘翻车？
+## 1. 工程痛点：手写浮点解码与缺场回测为何一上实盘就崩？
 
 不同交易所的 WebSocket 增量推送长得五花八门：有的用 `"b"` / `"a"` 表示买卖盘，有的用 `"bids"` / `"asks"`；而且为了避开 JSON 数值精度丢失，主流交易所都会把价格和数量编码成**字符串**，例如 `["68420.50", "1.250"]`。
 
@@ -45,6 +45,8 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 // 严格字段漂移检测应放在离线样本 schema 审计脚本中，避免交易所加一个统计字段就导致线上断流。
 #[derive(Debug, Deserialize)]
 pub struct VenueDepthFrame {
+    #[serde(rename = "U")]
+    pub first_update_id: u64,
     #[serde(rename = "u")]
     pub update_id: u64,
     #[serde(rename = "b")]
@@ -69,7 +71,7 @@ pub fn decode_depth_frame(raw_json: &str) -> Result<VenueDepthFrame, serde_json:
       id: "r08-serde-rename",
       match: "#[serde(rename = \"u\")]",
       label: "#[serde(rename)]",
-      plain: "在外部 JSON 缩写字段 \"u\" 和内部语义清晰的字段名 update_id 之间建立映射。",
+      plain: "在外部 JSON 缩写字段 \"U\" / \"u\" 和内部语义清晰的区间序号 first_update_id / update_id 之间建立映射（正好喂给 R02 的区间断档校验）。",
       guard: "把交易所五花八门的短字段名隔绝在协议边界，内部引擎永远只面对统一、可读的领域字段，换交易所只需重写这一层。",
       firstAppearance: true,
     },

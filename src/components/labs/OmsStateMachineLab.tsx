@@ -186,9 +186,17 @@ function reduceOrder(
       if (next.status === 'Open' || next.status === 'PartiallyFilled') {
         next.status = 'PendingCancel';
         next.cancelPending = true;
-        return { ok: true, next, note: '发出撤单请求，等待交易所 CancelAck（期间仍可能成交）' };
+        return { ok: true, next, note: '发出撤单请求，等待交易所撤单确认（期间仍可能成交）' };
       }
-      return { ok: false, error: `ReduceError::IllegalTransition（${next.status} 不能发起撤单）` };
+      if (next.status === 'Uncertain') {
+        next.cancelPending = true;
+        return {
+          ok: true,
+          next,
+          note: '对未知单发起防御性撤单：仍保持 Uncertain 锁定，绝不因迟到确认自动解锁，必须等交易所明确终态或对账！',
+        };
+      }
+      return { ok: false, error: `非法状态跳转（${next.status} 不能发起撤单）` };
     }
 
     case 'CancelAck': {
@@ -332,7 +340,7 @@ export default function OmsStateMachineLab() {
         <div className="flex items-center gap-2.5">
           <span className="inline-flex h-2.5 w-2.5 rounded-full bg-sky-500 animate-pulse" />
           <span className="font-bold text-sm text-slate-900 dark:text-white">
-            交互实验室 · OMS 乱序状态机（对应 code/src/oms.rs 的简化演练）
+            交互实验室 · 订单乱序状态机演练台
           </span>
         </div>
         <button
@@ -420,10 +428,16 @@ export default function OmsStateMachineLab() {
             <line x1="473" y1="175" x2="505" y2="175" />
             <path d="M 135 88 Q 182 126 205 149" strokeDasharray="3 3" />
             <line x1="357" y1="175" x2="305" y2="175" strokeDasharray="3 3" />
-            {/* Out-of-order PendingNew -> Filled & Uncertain recovery edges */}
+            {/* Out-of-order PendingNew -> Filled / PartiallyFilled / Cancelled & Uncertain recovery edges */}
             <path d="M 110 41 Q 325 2 545 41" strokeDasharray="4 3" />
+            <path d="M 128 41 Q 260 18 395 41" strokeDasharray="4 3" />
+            <path d="M 120 89 Q 335 215 520 190" strokeDasharray="4 3" />
+            <path d="M 290 82 Q 440 120 520 156" strokeDasharray="3 3" />
+            <path d="M 455 88 L 526 151" strokeDasharray="3 3" />
             <path d="M 228 151 Q 214 120 228 89" strokeDasharray="3 3" />
+            <line x1="187" y1="175" x2="145" y2="175" strokeDasharray="3 3" />
             <path d="M 275 199 Q 415 224 545 199" strokeDasharray="3 3" />
+            <line x1="565" y1="151" x2="565" y2="91" strokeDasharray="4 3" />
           </g>
 
           {(Object.keys(NODE_POS) as OrderStatus[]).map((st) => {

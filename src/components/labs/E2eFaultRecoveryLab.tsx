@@ -97,6 +97,10 @@ export default function E2eFaultRecoveryLab() {
       append('③ 重建盘口快照', true, '当前盘口已是健康状态，请先注入故障后再演练快照重建。');
       return;
     }
+    if (!ordersSynced || !ledgerClosed) {
+      append('③ 重建盘口快照', false, '顺序拦截：请先完成第 ① 步（查单补记终态）和第 ② 步（核对账户权益），确认旧敞口与账实闭合后再续接实时行情！');
+      return;
+    }
     setBookValid(true);
     append('③ 重建盘口快照', true, '已拉取最新全量 Snapshot 并校验买卖价差正常，行情新鲜度恢复绿灯。');
   };

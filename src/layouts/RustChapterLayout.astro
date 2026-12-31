@@ -25,9 +25,10 @@ interface Props {
 const props = Astro.props;
 const tocHeadings = (props.headings ?? []).filter((h) => h.depth === 2 || h.depth === 3);
 const currentIndex = RUST_CURRICULUM.findIndex((c) => c.slug === props.slug);
-// Respect dual-track navigation: Track A starts at R00 -> R15..R22 -> R01; Track B runs R00 -> R01..R14.
+// Dual-track acyclic navigation:
+// - Track A (beginner study loop): R00 -> R15..R22 (terminates cleanly at R22 with optional jump to R01)
+// - Track B (production engine):   R00 -> R01..R14 (terminates cleanly at R14 with optional jump to R15)
 const r00Chapter = RUST_CURRICULUM.find((c) => c.chapterCode === 'R00') ?? null;
-const r01Chapter = RUST_CURRICULUM.find((c) => c.chapterCode === 'R01') ?? null;
 const prevChapter =
   props.chapterCode === 'R15'
     ? r00Chapter
@@ -35,19 +36,14 @@ const prevChapter =
       ? RUST_CURRICULUM[currentIndex - 1]
       : null;
 const nextChapter =
-  props.chapterCode === 'R22'
-    ? r01Chapter
+  props.chapterCode === 'R14' || props.chapterCode === 'R22'
+    ? null
     : currentIndex >= 0 && currentIndex < RUST_CURRICULUM.length - 1
       ? RUST_CURRICULUM[currentIndex + 1]
       : null;
 const prevLabel =
-  props.chapterCode === 'R15' ? '← 入门路线 A 上一站' : '← 上一章';
-const nextLabel =
-  props.chapterCode === 'R22'
-    ? '开启进阶路线 B →'
-    : props.chapterCode === 'R14'
-      ? '可选续读：入门路线 A 起点 →'
-      : '下一章 →';
+  props.chapterCode === 'R15' ? '← 入门路线 A 起点' : '← 上一章';
+const nextLabel = '下一章 →';
 ---
 
 <BaseLayout title={`${props.chapterCode}：${props.title} · Rust 实战书`} description={props.subtitle}>
@@ -355,11 +351,25 @@ const nextLabel =
         {props.chapterCode === 'R14' && (
           <div class="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 text-xs space-y-2">
             <div class="font-bold text-slate-900 dark:text-white">
-              进阶路线 B（Part 1–4 交易引擎内核）已完结！
+              恭喜完成进阶路线 B（Part 1–4 交易引擎内核）！
             </div>
             <p class="text-slate-600 dark:text-slate-400 leading-relaxed m-0">
-              下一篇 Part 5（R15–R22）是独立且门槛更低的「日频研究闭环」，专为对接交易主书毕业项目设计。你可以继续顺读体验端到端可复算研究报告，或直接前往实践项目中心综合演练。
+              如果你想用更轻量的 24 日收盘数据走完回测、日志校验与微基准闭环，可以另开独立入门路线 A；也可以直接前往综合实践项目中心检验引擎能力。
             </p>
+            <div class="flex flex-wrap gap-3 pt-1">
+              <a
+                href={withBase('/rust/r15-market-data')}
+                class="font-semibold text-amber-700 dark:text-amber-300 underline underline-offset-4"
+              >
+                可选续读：入门路线 A 起点（R15–R22） →
+              </a>
+              <a
+                href={withBase('/projects/recovery/')}
+                class="font-semibold text-emerald-700 dark:text-emerald-300 underline underline-offset-4"
+              >
+                前往实践项目：交易系统故障恢复 →
+              </a>
+            </div>
           </div>
         )}
 
@@ -468,7 +478,9 @@ const nextLabel =
                 href={withBase('/')}
                 class="group rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 text-right hover:border-emerald-500/60 transition-colors"
               >
-                <div class="text-xs text-emerald-600 dark:text-emerald-400 mb-1">实战书完结 · 回到交易主书 →</div>
+                <div class="text-xs text-emerald-600 dark:text-emerald-400 mb-1">
+                  {props.chapterCode === 'R14' ? '进阶路线 B 完结 · 回到交易主书 →' : '入门路线 A 完结 · 回到交易主书 →'}
+                </div>
                 <div class="font-semibold text-slate-900 dark:text-slate-100">
                   返回《零基础量化交易交互指南》
                 </div>

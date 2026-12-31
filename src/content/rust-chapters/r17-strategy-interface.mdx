@@ -119,13 +119,13 @@ cargo test --locked --manifest-path code/Cargo.toml --test project_workbook comp
 <PredictQuiz
   quizId="R17"
   client:visible
-  question="策略接口输出的是“目标仓位”。如果昨日收盘账户已持有 1 手多仓，今日策略依据最新历史再次输出“目标持有 1 手”，且当前没有任何在途挂单，执行层应该下多少手新买单？"
+  question="上方 `MaCross::long` 用 `i128` 交叉相乘 `sum(fast) * slow > sum(slow) * fast`，而没有把两段和除以窗口转成 `f64` 再比较，最核心的工程原因是什么？"
   options={[
-    { label: "A", text: "0 手" },
-    { label: "B", text: "1 手" },
-    { label: "C", text: "2 手" },
-    { label: "D", text: "−1 手" }
+    { label: "A", text: "因为 Rust trait 方法内无法对整数切片直接做浮点除法" },
+    { label: "B", text: "消除均线相等处的浮点舍入尾差并防整数溢出" },
+    { label: "C", text: "因为交叉相乘能自动处理预热期并省去窗口检查" },
+    { label: "D", text: "因为 i128 乘法比 f64 除法少占一半内存带宽" }
   ]}
-  correctIndex={0}
-  explanation="策略层只表达“目标持仓”，执行层用“目标 − 实际持有 − 带符号在途量”计算增量委托。昨日已持 1 手且今日目标仍为 1 手时，差额为 0，绝不重复加仓。"
+  correctIndex={1}
+  explanation="当快慢线在数学上恰好相等（例如都等于 99.0 或 100/3）时，`f64` 除法可能因二进制舍入尾差把相等误判成严格大于，从而凭空多开一手仓位；把分数比较改写为 `i128` 交叉相乘既能保证严格精确，又避免多日价格求和再乘窗口时超出 `i64` 范围。"
 />

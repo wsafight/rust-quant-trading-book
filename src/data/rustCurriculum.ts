@@ -21,6 +21,11 @@ export interface RustPartMeta {
 
 export const RUST_PARTS: RustPartMeta[] = [
   {
+    part: 0,
+    name: '环境起步与路线选择',
+    tagline: '跑通本地 Cargo 测试与最小所有权/借用边界，按自身基础选择入门路线 A 或进阶路线 B。',
+  },
+  {
     part: 1,
     name: '零误差数据底座',
     tagline: '用 Newtype、BTreeMap 与 i128 整数刻度约束单位、表示精度和盘口更新顺序。',
@@ -48,13 +53,13 @@ export const RUST_PARTS: RustPartMeta[] = [
 ];
 
 export const RUST_CURRICULUM: RustChapterMeta[] = [
-  // Part 1
+  // Part 0
   {
     chapterNumber: 0,
     chapterCode: 'R00',
     slug: 'r00-getting-started',
-    part: 1,
-    partName: '零误差数据底座',
+    part: 0,
+    partName: '环境起步与路线选择',
     title: '第一次运行 Rust 量化工程',
     subtitle: '从仓库根目录跑通测试，识别所有权和错误边界',
     readMinutes: 8,

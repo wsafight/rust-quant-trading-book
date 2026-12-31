@@ -3,6 +3,14 @@ use crate::domain::PriceTicks;
 
 pub const SAMPLE: &str = include_str!("../fixtures/trend.csv");
 
+/// Parses a canonical positive base-10 integer without leading zeros or heap allocation.
+fn parse_strict_positive_usize(raw: &str) -> Option<usize> {
+    if raw.is_empty() || raw.starts_with('0') || !raw.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    raw.parse().ok()
+}
+
 /// Only the two unquoted integer columns of the teaching fixture are accepted.
 pub fn prices(csv: &str) -> Result<Vec<PriceTicks>, &'static str> {
     let mut lines = csv.lines();
@@ -12,8 +20,7 @@ pub fn prices(csv: &str) -> Result<Vec<PriceTicks>, &'static str> {
     let mut out = Vec::new();
     for (i, line) in lines.enumerate() {
         let (day, price) = line.split_once(',').ok_or("missing close")?;
-        let expected_day = (i + 1).to_string();
-        if day != expected_day {
+        if parse_strict_positive_usize(day) != Some(i + 1) {
             return Err("nonconsecutive day");
         }
         if price.is_empty()

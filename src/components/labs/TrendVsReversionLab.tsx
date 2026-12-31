@@ -17,7 +17,7 @@ const SCRIPTS: Array<{ id: MarketScript; label: string; desc: string }> = [
   {
     id: 'multi-wave',
     label: '大牛大熊多轮趋势',
-    desc: '先单边暴涨约 +48%，再深度回调约 -34%：趋势策略吃满两轮大波段；此处的双向均值回归含逆势做空（最多 1.5x）与逢跌加仓（最多 2.0x），在单边主升浪中逆势摸顶做空惨遭腰斩。',
+    desc: '先单边暴涨约 +48%，再深度回调约 -34%：双方均按同等 1.0x 上限敞口公平对决，趋势策略吃满两轮大波段，逆势双向均值回归在单边主升浪中屡次摸顶做空大幅回撤。',
   },
 ];
 
@@ -70,45 +70,50 @@ export default function TrendVsReversionLab() {
     for (let i = 1; i < prices.length; i += 1) {
       const ret = (prices[i] - prices[i - 1]) / prices[i - 1];
 
-      // Simple 5-bar momentum trend signal (from i-1), charged on turnover only
+      // Simple 5-bar momentum trend signal (from i-1), charged on turnover only (1.0x exposure cap)
       let trendPos = 0;
       if (i >= 5) {
         const ma = (prices[i - 1] + prices[i - 2] + prices[i - 3] + prices[i - 4] + prices[i - 5]) / 5;
         if (prices[i - 1] > ma * 1.008) trendPos = 1;
         else if (prices[i - 1] < ma * 0.992) trendPos = -1;
       }
-      // Close completed trend round-trip whenever direction flips or goes flat
-      if (prevTrendPos !== 0 && Math.sign(trendPos) !== Math.sign(prevTrendPos)) {
+      const trendClosed = prevTrendPos !== 0 && Math.sign(trendPos) !== Math.sign(prevTrendPos);
+      const tCloseFee = trendClosed ? Math.abs(prevTrendPos) * 0.0005 : 0;
+      const tOpenFee = Math.abs(trendPos - (trendClosed ? 0 : prevTrendPos)) * 0.0005;
+      if (trendClosed) {
         trendTrades += 1;
-        if (trendNav[i - 1] > trendTradeNavStart) trendTradeWins += 1;
+        if (trendNav[i - 1] * (1 - tCloseFee) > trendTradeNavStart) trendTradeWins += 1;
       }
+      const tAfterClose = trendNav[i - 1] * (1 - tCloseFee);
       if (trendPos !== 0 && Math.sign(trendPos) !== Math.sign(prevTrendPos)) {
-        trendTradeNavStart = trendNav[i - 1];
+        trendTradeNavStart = tAfterClose;
       }
-      const tFee = Math.abs(trendPos - prevTrendPos) * 0.0005;
-      const tPnl = trendPos * ret - tFee;
-      trendNav.push(Math.max(15, trendNav[i - 1] * (1 + tPnl)));
+      const tNextNav = Math.max(0.01, tAfterClose * (1 + trendPos * ret - tOpenFee));
+      trendNav.push(tNextNav);
       prevTrendPos = trendPos;
 
-      // Mean reversion / grid: buy when below 10-bar mean, hold heavier as price drops further
+      // Mean reversion / grid under the SAME 1.0x exposure cap for apples-to-apples risk comparison
       const winStart = Math.max(0, i - 10);
       let sum = 0;
       for (let j = winStart; j < i; j += 1) sum += prices[j];
       const mean10 = sum / (i - winStart);
       const dev = (prices[i - 1] - mean10) / mean10;
       let revPos = 0;
-      if (dev < -0.01) revPos = Math.min(2.0, Math.abs(dev) * 20); // scale in on dips
-      else if (dev > 0.01) revPos = -Math.min(1.5, dev * 18);
-      if (prevRevPos !== 0 && Math.sign(revPos) !== Math.sign(prevRevPos)) {
+      if (dev < -0.01) revPos = Math.min(1.0, Math.abs(dev) * 16);
+      else if (dev > 0.01) revPos = -Math.min(1.0, dev * 16);
+      const revClosed = prevRevPos !== 0 && Math.sign(revPos) !== Math.sign(prevRevPos);
+      const rCloseFee = revClosed ? Math.abs(prevRevPos) * 0.0005 : 0;
+      const rOpenFee = Math.abs(revPos - (revClosed ? 0 : prevRevPos)) * 0.0005;
+      if (revClosed) {
         revTrades += 1;
-        if (revNav[i - 1] > revTradeNavStart) revTradeWins += 1;
+        if (revNav[i - 1] * (1 - rCloseFee) > revTradeNavStart) revTradeWins += 1;
       }
+      const rAfterClose = revNav[i - 1] * (1 - rCloseFee);
       if (revPos !== 0 && Math.sign(revPos) !== Math.sign(prevRevPos)) {
-        revTradeNavStart = revNav[i - 1];
+        revTradeNavStart = rAfterClose;
       }
-      const rFee = Math.abs(revPos - prevRevPos) * 0.0005;
-      const rPnl = revPos * ret - rFee;
-      revNav.push(Math.max(15, revNav[i - 1] * (1 + rPnl)));
+      const rNextNav = Math.max(0.01, rAfterClose * (1 + revPos * ret - rOpenFee));
+      revNav.push(rNextNav);
       prevRevPos = revPos;
     }
 

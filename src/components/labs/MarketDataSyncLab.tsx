@@ -148,9 +148,13 @@ export default function MarketDataSyncLab() {
             </div>
           </div>
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">
-            <div className="text-[11px] text-slate-500">best_bid / best_ask</div>
-            <div className="mt-1 font-mono text-sm font-bold text-slate-900 dark:text-white">
-              {book.valid ? `${book.bestBid.toFixed(2)} / ${book.bestAsk.toFixed(2)}` : 'None / None'}
+            <div className="text-[11px] text-slate-500">买一 / 卖一报价</div>
+            <div className={`mt-1 font-mono text-sm font-bold ${book.valid ? 'text-slate-900 dark:text-white' : 'text-rose-500'}`}>
+              {book.valid
+                ? `${book.bestBid.toFixed(2)} / ${book.bestAsk.toFixed(2)}`
+                : book.bestBid >= book.bestAsk
+                  ? `作废（拦截倒挂 ${book.bestBid.toFixed(2)} ≥ ${book.bestAsk.toFixed(2)}）`
+                  : '已作废（None / None）'}
             </div>
           </div>
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">

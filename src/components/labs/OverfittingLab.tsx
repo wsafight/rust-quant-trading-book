@@ -8,8 +8,15 @@ export default function OverfittingLab() {
   const [touched, setTouched] = useState(false);
 
   const metrics = useMemo(() => {
-    // Extreme value approximation for max of N standard normals over a 2-year in-sample backtest (SE ≈ 1/sqrt(2) ≈ 0.71).
-    const noiseBoost = trials <= 1 ? 0 : Math.sqrt(2 * Math.log(trials)) * 0.71;
+    // Expected maximum of N independent standard normals via calibrated Blum/Bailey-López-de-Prado approximation
+    // (avoids the +21%..+39% overestimation of the crude sqrt(2 ln N) asymptotic upper bound at small/moderate N).
+    const expectedMaxZ =
+      trials <= 1
+        ? 0
+        : Math.sqrt(2 * Math.log(trials)) -
+          (Math.log(Math.log(trials) + Math.E) + Math.log(4 * Math.PI) - 2 * 0.5772) /
+            (2 * Math.sqrt(2 * Math.log(trials) + 1));
+    const noiseBoost = Math.max(0, expectedMaxZ) * 0.71;
     // In a genuine plateau, neighboring parameter sets are strongly correlated so effective independent trials
     // are much smaller; keep the KPI card and the 5x5 grid peak strictly synchronized.
     const plateauPeak =
@@ -111,13 +118,13 @@ export default function OverfittingLab() {
           </div>
 
           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed m-0!">
-            本台按<strong>2 年样本内回测（年化 Sharpe 标准误 ≈ 0.71）</strong>与极值分布演示原理（未计额外交易成本）：<strong>参数孤岛</strong>模拟脆弱窄峰（随试参次数增多样本外向真实 Alpha 收缩衰减，零 Alpha 纯噪声样本外均值回归至 0.00），<strong>参数高原</strong>模拟邻域稳健。把「真实 Alpha」拖到 <strong>0.00</strong>、调参次数拉到 <strong>200 组</strong>，哪怕策略纯属抛硬币，挑出来的“最优参数”样本内夏普也会飙到 <strong>2.3+</strong>！
+            本台按<strong>2 年样本内回测（年化 Sharpe 标准误 ≈ 0.71）</strong>与正态极值期望演示原理（未计额外交易成本）：<strong>参数孤岛</strong>模拟大量噪声参数中挑出的脆弱窄峰（随试参次数增多样本外向真实 Alpha 收缩衰减，零 Alpha 纯噪声样本外均值回归至 0.00），<strong>参数高原</strong>模拟邻域稳健。把「真实 Alpha」拖到 <strong>0.00</strong>、调参次数拉到 <strong>200 组</strong>，哪怕策略纯属抛硬币，挑出来的“最优参数”样本内夏普也会飙到 <strong>2.0+</strong>！
           </p>
         </div>
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0b1017] p-4">
           <div className="text-xs font-semibold text-slate-500 mb-3">
-            5×5 参数热力图：{regime === 'plateau' ? '邻域全部稳定盈利（高原）' : '只有中心单点爆表（孤岛）'}
+            5×5 参数热力图：{regime === 'plateau' ? (trueEdge <= 0 ? '零 Alpha 邻域整体平淡（无虚假单点尖峰）' : '邻域整体稳定盈利（高原）') : '只有中心单点爆表（孤岛）'}
           </div>
           <div className="grid grid-cols-5 gap-1.5 font-mono text-[11px]">
             {metrics.grid.flat().map((val, idx) => (

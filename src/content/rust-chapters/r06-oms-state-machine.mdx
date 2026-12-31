@@ -19,7 +19,7 @@ quantLessonTitle: "11：点了下单转圈圈，千万别连点两次！"
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
-## 1. 工程痛点：普通写法为什么会在实盘翻车？
+## 1. 工程痛点：乱序回报与超时重发为何让订单失控？
 
 订单管理系统（OMS）面对的不是教科书里规规矩矩的线性流程，而是充满乱序、重传和超时的真实网络：
 
@@ -43,7 +43,7 @@ Rust 的带数据枚举（Algebraic Data Types）加上编译器强制的 `match
 pub enum OrderState {
     PendingNew { orig_qty: u64 },
     Live { orig_qty: u64, filled_qty: u64 },
-    Uncertain { orig_qty: u64, filled_qty: u64 },
+    Uncertain { orig_qty: u64, filled_qty: u64, from_pending_new: bool },
     Filled { orig_qty: u64 },
     Canceled { filled_qty: u64 },
 }
@@ -90,9 +90,9 @@ impl OrderState {
                     Ok(OrderState::Live { orig_qty, filled_qty: qty })
                 }
             }
-            // 超时锁死为 Uncertain，绝不当成 Canceled
+            // 超时锁死为 Uncertain，绝不当成 Canceled（标记来源为 PendingNew）
             (OrderState::PendingNew { orig_qty }, OrderEvent::Timeout) => {
-                Ok(OrderState::Uncertain { orig_qty, filled_qty: 0 })
+                Ok(OrderState::Uncertain { orig_qty, filled_qty: 0, from_pending_new: true })
             }
             // 乱序吸收：撤单确认先于新单确认到达
             (OrderState::PendingNew { .. }, OrderEvent::Canceled) => {
@@ -100,9 +100,16 @@ impl OrderState {
             }
 
             // Live / Uncertain 的全部 4 种事件显式穷尽（不写兜底通配符，保持编译器穷尽检查）
-            (OrderState::Live { orig_qty, filled_qty }, OrderEvent::Ack)
-            | (OrderState::Uncertain { orig_qty, filled_qty }, OrderEvent::Ack) => {
+            (OrderState::Live { orig_qty, filled_qty }, OrderEvent::Ack) => {
                 Ok(OrderState::Live { orig_qty, filled_qty })
+            }
+            // 仅下单超时来源的 Uncertain 可由迟到 Ack 确认存活解锁；工作态失联/撤单超时来源的 Uncertain 绝不因重传 Ack 解锁
+            (OrderState::Uncertain { orig_qty, filled_qty, from_pending_new }, OrderEvent::Ack) => {
+                if from_pending_new {
+                    Ok(OrderState::Live { orig_qty, filled_qty })
+                } else {
+                    Ok(OrderState::Uncertain { orig_qty, filled_qty, from_pending_new })
+                }
             }
             (OrderState::Live { orig_qty, filled_qty }, OrderEvent::Fill { qty }) => {
                 if qty == 0 {
@@ -119,7 +126,7 @@ impl OrderState {
                 }
             }
             // 保守风控：Uncertain 收到部分成交只记账，不提前解锁风险锁（与 code/src/oms.rs 一致）
-            (OrderState::Uncertain { orig_qty, filled_qty }, OrderEvent::Fill { qty }) => {
+            (OrderState::Uncertain { orig_qty, filled_qty, from_pending_new }, OrderEvent::Fill { qty }) => {
                 if qty == 0 {
                     return Err("zero fill");
                 }
@@ -130,12 +137,14 @@ impl OrderState {
                 if total == orig_qty {
                     Ok(OrderState::Filled { orig_qty })
                 } else {
-                    Ok(OrderState::Uncertain { orig_qty, filled_qty: total })
+                    Ok(OrderState::Uncertain { orig_qty, filled_qty: total, from_pending_new })
                 }
             }
-            (OrderState::Live { orig_qty, filled_qty }, OrderEvent::Timeout)
-            | (OrderState::Uncertain { orig_qty, filled_qty }, OrderEvent::Timeout) => {
-                Ok(OrderState::Uncertain { orig_qty, filled_qty })
+            (OrderState::Live { orig_qty, filled_qty }, OrderEvent::Timeout) => {
+                Ok(OrderState::Uncertain { orig_qty, filled_qty, from_pending_new: false })
+            }
+            (OrderState::Uncertain { orig_qty, filled_qty, from_pending_new }, OrderEvent::Timeout) => {
+                Ok(OrderState::Uncertain { orig_qty, filled_qty, from_pending_new })
             }
             (OrderState::Live { filled_qty, .. }, OrderEvent::Canceled)
             | (OrderState::Uncertain { filled_qty, .. }, OrderEvent::Canceled) => {
@@ -147,7 +156,7 @@ impl OrderState {
   annotations={[
     {
       id: 'r06-data-enum',
-      match: 'Uncertain { orig_qty: u64, filled_qty: u64 }',
+      match: 'Uncertain { orig_qty: u64, filled_qty: u64, from_pending_new: bool }',
       label: '带数据 enum',
       plain: '每个订单状态只携带当前阶段真正有意义的字段。例如 PendingNew 还没有成交量，Filled 的成交量必然等于 orig_qty。',
       guard: '消除“状态是 Canceled 但剩余量还非零”的非法组合，把未知单（Uncertain）变成一等公民，逼迫下游风控必须显式处理。',
@@ -208,9 +217,10 @@ impl OrderState {
 
 ## 5. 本地实践：乱序回报
 
-配套源码：[code/src/oms.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/oms.rs)、[code/examples/oms_out_of_order.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/oms_out_of_order.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。`oms_out_of_order` 示例仅通过断言验收，运行成功时以退出码 0 静默结束。
+配套源码：[code/src/oms.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/oms.rs)、[code/examples/oms_out_of_order.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/oms_out_of_order.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。完整工程 `code/src/oms.rs` 额外支持 `OrderEvent::CancelReject`（撤单被拒时从 `PendingCancel` 恢复 `Open`/`PartiallyFilled`）以及对 `Uncertain` 发起防御性 `CancelRequested`（置 `cancel_pending = true` 且继续锁定，防止被重传 `NewAck` 误解锁）；对应 `code/src/execution.rs` 也提供了 `reconcile_late_fill` 显式承接撤单后迟到成交的对账补记。`oms_out_of_order` 示例仅通过断言验收，运行成功时以退出码 0 静默结束。
 
 ```bash
+cargo test --locked --manifest-path code/Cargo.toml oms::tests
 cargo test --locked --manifest-path code/Cargo.toml --test trading_boundaries cancel_ack
 cargo run --locked --manifest-path code/Cargo.toml --example oms_out_of_order
 ```

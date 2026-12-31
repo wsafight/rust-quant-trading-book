@@ -108,7 +108,7 @@ pub fn simple_returns(initial: f64, nav: &[f64]) -> Option<Vec<f64>> {
       label: "非法净值拒收",
       plain: "在遍历每条净值记录前显式拦截 NaN、无穷大与负值。在 IEEE-754 与 Rust 中，f64::max(peak, NaN) 会静默返回非 NaN 的一侧从而吞掉坏数据，必须先做入口守卫。",
       guard: "防止单个脏数据被 f64::max 静默吞掉或把最大回撤与收益序列污染成虚假数字。",
-      firstAppearance: true,
+      firstAppearance: false,
     },
     {
       id: "r19-initial-peak",

@@ -19,7 +19,7 @@ quantLessonTitle: "15：平时网速很快，为什么暴跌那天软件直接�
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
-## 1. 工程痛点：普通写法为什么会在实盘翻车？
+## 1. 工程痛点：无界通道与缺省超时为何在暴跌中拖垮内存？
 
 行情平稳时，每秒只有几十条推送，随便用一个无界通道（`unbounded_channel`）和普通的 `async/await` 请求就能跑得飞快。但只要遇上 CPI 数据发布或瞬间插针暴跌，每秒涌来数万条推送，普通异步代码会立刻暴露三个致命短板：
 

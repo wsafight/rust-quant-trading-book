@@ -19,7 +19,7 @@ quantLessonTitle: "16：断网、停电、软件闪退后，重启前必须做�
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
-## 1. 工程痛点：普通写法为什么会在实盘翻车？
+## 1. 工程痛点：循环耦合与开机裸奔为何在重启瞬间翻车？
 
 前面 13 章，我们把整数刻度、L2 订单簿、双式账本、OMS 状态机、独立硬风控、单写者回放、有界背压与算法守卫逐一拆解打磨完毕。但很多团队在把各个模块拼成完整系统时，依然会在最后一步功亏一篑：
 
@@ -142,7 +142,7 @@ impl<B, S, R, O, L> TradingKernel<B, S, R, O, L> {
   ]}
 />
 
-把全书 R01–R14 串起来，一套经得起实盘考验的量化系统，必须离线回归覆盖以下 **17 类核心不变量**（分布在全仓单元测试、集成测试与 `demo` 中；其中 `code/tests/trading_boundaries.rs` 聚焦盘口、OMS 与硬风控三大核心防线，包含 **25 项自动化边界回归测试**；而第 ⑯ 类进程重启 `Reconciling` 对账状态机由本章教学骨架与 `tests/snippets/r14.rs` 独立演示，未并入最小核心 crate）：
+把全书 R01–R14 串起来，一套经得起实盘考验的量化系统，必须离线回归覆盖以下 **17 类核心不变量**（分布在全仓单元测试、集成测试与 `demo` 中；其中 `code/tests/trading_boundaries.rs` 聚焦盘口、OMS 与硬风控三大核心防线，包含 **25 项自动化边界回归测试**；而第 ⑯ 类进程重启 `Reconciling` 对账状态机由本章教学骨架独立演示，未并入最小核心 crate）：
 
 - **数据与账本防线（5 类）**：① 价格/数量零浮点精度漂移 ② 非零多余小数拒收 ③ L2 序列断档与交叉盘口整本失效 ④ 多空反手均价与已实现盈亏精确守恒 ⑤ 重复成交回报幂等去重。
 - **执行与风控防线（5 类）**：⑥ 拆单 `PendingCancel` 持续占住父单容量 ⑦ 成交早于确认的 OMS 乱序吸收 ⑧ 终态绝不回退 ⑨ 本地 `timeout` 强制转 `Uncertain` 并计入最坏敞口 ⑩ 行情过期或 Kill Switch 触发时全量 Fail-Closed 拒单。
@@ -158,7 +158,7 @@ impl<B, S, R, O, L> TradingKernel<B, S, R, O, L> {
   options={[
     { label: "A", text: "不会有影响，交易所会在断线后自动撤销全部历史挂单" },
     { label: "B", text: "新进程低估在途挂单敞口，风控误放补单导致账户超限双倍持仓" },
-    { label: "C", text: "Rust 的所有权机制会自动恢复闪退前的内存持仓和挂单状态" },
+    { label: "C", text: "只要重启后第一时间重新订阅行情，交易所推送会自动补齐历史持仓" },
     { label: "D", text: "只要重启后重新读取一遍本地文本日志，持仓就会自动对齐" }
   ]}
   correctIndex={1}
@@ -173,7 +173,7 @@ impl<B, S, R, O, L> TradingKernel<B, S, R, O, L> {
 
 ## 5. 本地实践：核对离线日志
 
-配套源码：[code/src/bin/demo.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/bin/demo.rs)、[code/tests/offline_trading_loop.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/tests/offline_trading_loop.rs)、[code/tests/trading_boundaries.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/tests/trading_boundaries.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照范围：`offline_trading_loop.rs` 串接 `SimulatedVenue + OMS + Ledger` 校验幂等对账闭环（不引入 `Replay` 调度器），`demo.rs` 使用固定 `OrderIntent` 演示完整协议→盘口→风控→撮合→OMS→账本流程（不含独立策略模块，文末另行演示 `Replay` 排序）。如果你是按进阶路线 B 读完本篇，可以就此前往实践项目中心，或继续阅读门槛更低的 Part 5（R15–R22 日频研究闭环）。
+配套源码：[code/src/bin/demo.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/bin/demo.rs)、[code/tests/offline_trading_loop.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/tests/offline_trading_loop.rs)、[code/tests/trading_boundaries.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/tests/trading_boundaries.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照范围：`offline_trading_loop.rs` 串接 `SimulatedVenue + OMS + Ledger` 校验幂等对账闭环（不引入 `Replay` 调度器），`demo.rs` 使用固定 `OrderIntent` 演示完整协议→盘口→风控→撮合→OMS→账本流程（不含独立策略模块），文末并用 `Replay` 驱动第二套独立的 `Order` 与 `Ledger` 重放同一组关键事件，断言两遍运行的 `state_checksum()` 按位一致且资金守恒闭环。如果你是按进阶路线 B 读完本篇，可以就此前往实践项目中心，或继续阅读门槛更低的 Part 5（R15–R22 日频研究闭环）。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml --test offline_trading_loop

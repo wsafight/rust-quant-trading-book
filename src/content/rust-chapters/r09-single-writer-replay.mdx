@@ -19,7 +19,7 @@ quantLessonTitle: "14：两个记账员同时改一本账，为什么一定会�
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
-## 1. 工程痛点：普通写法为什么会在实盘翻车？
+## 1. 工程痛点：多线程抢锁与乱序消费为何让事故无法复现？
 
 许多初学者设计交易系统时，会自然而然地把订单簿、持仓和 OMS 包进 `Arc<RwLock<EngineState>>`，让行情线程、成交回报线程和风控定时器线程一起抢锁修改。这套做法在实盘和复盘中会带来双重灾难：
 

@@ -1,8 +1,8 @@
 ---
 lessonNumber: 19
 lessonCode: "19D"
-stage: 5
-stageName: "进阶策略直觉与期权入门"
+stage: 6
+stageName: "组合风险、期权与实盘监控"
 title: "组合优化选修：最小方差和风险平价差在哪？"
 subtitle: "两资产约束下推导权重，检查相关性敏感度"
 readMinutes: 7
@@ -56,9 +56,9 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
   client:visible
   question="在两资产、禁止卖空（权重限制在 0%–100%）的最小方差优化中，若无约束闭式解算得资产 A 权重为 120%（即同时卖空 20% 的资产 B），禁止卖空后的最优解是多少？"
   options={[
-    { label: "A", text: "120%（沿用无约束闭式解并融资买入）" },
-    { label: "B", text: "100%（可行区间内最接近顶点的端点）" },
-    { label: "C", text: "50%（放弃方差优化退回等权配置）" }
+    { label: "A", text: "资产 A 配 120%，同时融资补足缺口" },
+    { label: "B", text: "资产 A 配 100%，资产 B 配 0%" },
+    { label: "C", text: "资产 A 与资产 B 各配 50% 等权" }
   ]}
   correctIndex={1}
   explanation="两资产方差是关于单变量 w 的严格凸二次函数，无约束最优解 120% 落在可行区间右侧之外，因此区间 [0%, 100%] 上函数值最小的点必为右端点 100%。"

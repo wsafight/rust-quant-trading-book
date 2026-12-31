@@ -19,7 +19,7 @@ quantLessonTitle: "09：挑了 100 套参数选出最赚的，是真规律还是
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
-## 1. 工程痛点：普通写法为什么会在实盘翻车？
+## 1. 工程痛点：裸 p 值筛选与 NaN 污染为何造出假夏普？
 
 做因子挖掘或参数扫描时，团队常常一口气回测 200 个策略变体，然后挑出 p 值小于 `0.05` 的几个上线。但就算所有策略全是纯随机噪音，测试 200 次也会凭运气冒出大约 10 个“显著”假阳性。因此研究管线必须引入**多重检验校正（如 Benjamini-Hochberg FDR）**来控制假发现率。
 

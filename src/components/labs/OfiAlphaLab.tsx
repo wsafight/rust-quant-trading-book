@@ -4,7 +4,7 @@ import { markLabComplete } from '../../lib/progress';
 const PRESET_SCENARIOS: Record<string, { name: string; desc: string; bidAdd: number; bidCancel: number; askAdd: number; askCancel: number; horizonMs: number; feeBps: number }> = {
   buyingPressure: {
     name: '买盘持续加单 + 卖一撤单',
-    desc: '典型的多头订单流不平衡（强正 OFI），未来 200ms 上涨概率高',
+    desc: '典型的多头订单流不平衡（强正 OFI），未来 250ms 上涨概率高',
     bidAdd: 42,
     bidCancel: 5,
     askAdd: 6,
@@ -62,10 +62,10 @@ export default function OfiAlphaLab() {
     const totalActivity = Math.max(1, bidAdd + bidCancel + askAdd + askCancel);
     const normalizedOfi = ofi / totalActivity; // [-1, 1]
 
-    // Latency decay of remaining captureable edge: arriving late by `horizonMs` misses the initial price impact,
-    // while noise variance grows with holding horizon and dilutes cross-sectional IC.
+    // Latency decay of remaining captureable edge: arriving late by `horizonMs` misses the initial price impact.
+    // When net OFI is zero, effective directional signal IC is 0 (no directional edge to capture).
     const decay = Math.exp(-horizonMs / 650);
-    const windowIc = 0.24 * decay;
+    const windowIc = ofi === 0 ? 0 : 0.24 * decay;
     const remainingEdgeBps = normalizedOfi * 9.5 * decay;
     const netEdgeBps = Math.abs(remainingEdgeBps) - feeBps;
 

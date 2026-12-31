@@ -5,6 +5,7 @@ export default function PortfolioRiskParityLab() {
   const [corr, setCorr] = useState(0.15);
   const [volHigh, setVolHigh] = useState(32); // Strategy C high volatility %
   const [crisisMode, setCrisisMode] = useState(false);
+  const [tailShock, setTailShock] = useState(false);
   const [asymmetricCorr, setAsymmetricCorr] = useState(false);
 
   const touch = () => markLabComplete('lab-19-portfolio-risk-parity');
@@ -33,7 +34,8 @@ export default function PortfolioRiskParityLab() {
       const vol = Math.sqrt(variance);
       const ret = weights[0] * rets[0] + weights[1] * rets[1] + weights[2] * rets[2];
       const sharpe = vol > 0 ? ret / vol : 0;
-      const tailDd = vol * (crisisMode ? 2.8 : 1.7) * 100;
+      const shockSigma = tailShock ? 2.8 : 1.7;
+      const tailDd = vol * shockSigma * 100;
       const rcs = [0, 1, 2].map((i) => {
         let covI = 0;
         for (let j = 0; j < 3; j++) covI += weights[j] * vols[j] * vols[i] * getRho(i, j);
@@ -68,7 +70,7 @@ export default function PortfolioRiskParityLab() {
     const trueErc = solveErc();
 
     return { effectiveCorr, equal, invVol, trueErc };
-  }, [corr, volHigh, crisisMode, asymmetricCorr]);
+  }, [corr, volHigh, crisisMode, tailShock, asymmetricCorr]);
 
   return (
     <div className="my-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1621] p-5 sm:p-6 shadow-sm">
@@ -102,7 +104,18 @@ export default function PortfolioRiskParityLab() {
                 : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-rose-500/60'
             }`}
           >
-            {crisisMode ? '⚠ 危机模式：ρ = 0.92 + 2.8σ 尾部冲击' : '模拟黑天鹅相关性崩塌 (ρ → 0.92，2.8σ 尾部冲击)'}
+            {crisisMode ? '⚠ 相关性崩塌已开启：ρ = 0.92' : '模拟黑天鹅相关性崩塌 (ρ → 0.92)'}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setTailShock((v) => !v); touch(); }}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold border cursor-pointer transition-colors ${
+              tailShock
+                ? 'bg-amber-500/15 border-amber-500 text-amber-700 dark:text-amber-300'
+                : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-amber-500/60'
+            }`}
+          >
+            {tailShock ? '✓ 压力倍数：2.8σ 肥尾冲击' : '切换尾部倍数：1.7σ → 2.8σ'}
           </button>
         </div>
       </div>
@@ -164,7 +177,7 @@ export default function PortfolioRiskParityLab() {
               </div>
               <div>
                 <div className="text-slate-500 text-[11px]">
-                  年化波动 / 假设压力损失（{crisisMode ? '2.8σ 危机系数' : '1.7σ 常态系数'}）
+                  年化波动 / 假设压力损失（{tailShock ? '2.8σ 肥尾系数' : '1.7σ 常态系数'}）
                 </div>
                 <div className="font-mono text-lg font-bold text-rose-500">
                   {card.data.vol.toFixed(1)}% / -{card.data.tailDd.toFixed(1)}%

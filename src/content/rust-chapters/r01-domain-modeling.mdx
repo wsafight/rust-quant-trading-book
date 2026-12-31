@@ -19,7 +19,7 @@ quantLessonTitle: "00B：看懂交易账单的 5 个基本词"
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
-## 1. 工程痛点：普通写法为什么会在实盘翻车？
+## 1. 工程痛点：价格与数量全用 f64 为何会在实盘炸账？
 
 在绝大多数原型脚本或弱类型系统里，下单函数往往长这样：`submit_order(price: f64, qty: f64)`。只要系统跑上几周，两个经典事故迟早会找上门：
 

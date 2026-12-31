@@ -156,7 +156,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             max_order_lots: 2,
         },
     );
-    assert_eq!(blocked, RiskDecision::Reject(RiskRejectReason::UntradableBook));
+    assert_eq!(
+        blocked,
+        RiskDecision::Reject(RiskRejectReason::UntradableBook)
+    );
     println!("00:04 {gap} -> hard risk {blocked:?}");
 
     book.apply_snapshot(Snapshot {
@@ -197,19 +200,87 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         reconciled.status
     );
 
-    let mut replay = Replay::default();
-    for (at_ns, priority, sequence, event) in [
-        (1_000, 1, 0, "submit"),
-        (1_008, 0, 0, "fill"),
-        (1_025, 1, 0, "new_ack"),
-        (2_040, 0, 0, "cancel_timeout"),
-        (2_060, 0, 0, "cancel_ack"),
-    ] {
-        replay.schedule(at_ns, priority, sequence, event)?;
+    enum ReplayStep {
+        VenueReport {
+            label: &'static str,
+            report: VenueReport,
+            for_first_order: bool,
+        },
+        CancelTimeout,
     }
-    let timeline: Vec<_> = std::iter::from_fn(|| replay.next_event())
-        .map(|event| event.payload)
-        .collect();
+
+    // Drive a second clean OMS + Ledger through the total-order Replay heap to prove determinism.
+    let mut replay = Replay::default();
+    replay.schedule(
+        fill_report.at_ns,
+        0,
+        0,
+        ReplayStep::VenueReport {
+            label: "fill",
+            report: fill_report.report.clone(),
+            for_first_order: true,
+        },
+    )?;
+    replay.schedule(
+        late_ack.at_ns,
+        1,
+        0,
+        ReplayStep::VenueReport {
+            label: "new_ack",
+            report: late_ack.report.clone(),
+            for_first_order: true,
+        },
+    )?;
+    replay.schedule(
+        new_ack.at_ns,
+        1,
+        0,
+        ReplayStep::VenueReport {
+            label: "cancel_leg_new_ack",
+            report: new_ack.report.clone(),
+            for_first_order: false,
+        },
+    )?;
+    replay.schedule(2_040, 0, 0, ReplayStep::CancelTimeout)?;
+    replay.schedule(
+        cancel_ack.at_ns,
+        0,
+        0,
+        ReplayStep::VenueReport {
+            label: "cancel_ack",
+            report: cancel_ack.report.clone(),
+            for_first_order: false,
+        },
+    )?;
+
+    let mut replayed_ledger = Ledger::new(100_000);
+    let mut replayed_first = Order::pending(ClientOrderId::new("book-demo-1")?, intent.qty);
+    let mut replayed_cancel = Order::pending(ClientOrderId::new("book-demo-cancel")?, qty(1));
+    let mut timeline = Vec::new();
+    while let Some(event) = replay.next_event() {
+        match event.payload {
+            ReplayStep::VenueReport {
+                label,
+                report,
+                for_first_order,
+            } => {
+                timeline.push(label);
+                if for_first_order {
+                    replayed_first = apply_report(replayed_first, &mut replayed_ledger, &report)?;
+                } else {
+                    replayed_cancel = apply_report(replayed_cancel, &mut replayed_ledger, &report)?;
+                }
+            }
+            ReplayStep::CancelTimeout => {
+                timeline.push("cancel_timeout");
+                replayed_cancel = reduce(replayed_cancel, OrderEvent::CancelRequested)?;
+                replayed_cancel = reduce(replayed_cancel, OrderEvent::Timeout)?;
+            }
+        }
+    }
+    assert_eq!(replayed_first.status(), first_order.status());
+    assert_eq!(replayed_cancel.status(), cancel_order.status());
+    assert_eq!(replayed_ledger.state_checksum(), ledger.state_checksum());
     assert!(ledger.verify_equity_identity(price(10_000))?);
     println!(
         "00:07 replay complete -> events={timeline:?}, ledger_checksum={:016x}, equity_closed=true",

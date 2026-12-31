@@ -113,7 +113,7 @@ fn report_reconciles() {
       label: "全链路受检算术核账",
       plain: "连验收函数内部的所有加减法也全部使用 checked_add / checked_sub，避免超大资金下核账溢出。",
       guard: "保持整条研究管线从输入解析到最终报告的工程严谨度一致。",
-      firstAppearance: true,
+      firstAppearance: false,
     },
   ]}
 />
@@ -126,7 +126,7 @@ fn report_reconciles() {
 
 ## 本地实践
 
-在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)、[code/examples/trend_report.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/trend_report.rs)。
+在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)、[code/examples/trend_report.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/trend_report.rs)（报告输出使用纯整数商余格式化金额，全程避免 `f64` 展示舍入误差）。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml --lib trend
@@ -139,13 +139,13 @@ cargo run --locked --manifest-path code/Cargo.toml --example trend_report
 <PredictQuiz
   quizId="R22"
   client:visible
-  question="在固定窗口 `2/5` 与 10 bps 费率冻结揭晓后，保留验证段出现 −18.408 元亏损。为了守住科研可复现性与统计纪律，正确的处理方式是？"
+  question="在固定窗口 `2/5` 与 10 bps 费率冻结揭晓后，第 13–24 日保留验证段出现 −18.408 元亏损。为了守住样本外统计纪律与研究可复现性，下一步最严谨的做法是？"
   options={[
-    { label: "A", text: "立即在原 24 日数据上重新扫描参数，选出盈利窗口覆盖原报告" },
-    { label: "B", text: "保留本次负结果与原始日志，新假设另备独立样本重新验证" },
-    { label: "C", text: "把验证段里亏损最大的两笔交易标注为“极端异常日”后从报告中剔除" },
-    { label: "D", text: "将验证段起点重置为 1,000 元并调低费率直到总净值转正" }
+    { label: "A", text: "在原 24 日上做 2/5 到 5/20 网格搜索，挑最稳健组替换原结论" },
+    { label: "B", text: "完整归档本次负结果与日志，新假设另备独立样本重新验证" },
+    { label: "C", text: "保持参数不变，但把第 13–24 日里跌幅最大的两天作为异常值剔除" },
+    { label: "D", text: "先用本段结果微调一条波动率过滤，再在同一保留段复测确认转正" }
   ]}
   correctIndex={1}
-  explanation="保留验证集一旦被看过并参与调参决策，就立刻失去“样本外”的独立性。完整归档负结果既能防止团队重复踩坑，也能让同伴用同一份 JSONL 日志逐行复算验证。"
+  explanation="保留验证集一旦被看过并参与选参、加过滤或剔除异常日，就立刻失去“样本外”的独立性，变成隐蔽的数据窥探。完整归档负结果与未取整 JSONL 日志，新假设必须另备独立新样本重走全流程。"
 />

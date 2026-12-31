@@ -8,8 +8,8 @@ subtitle: "先定义可观察的信息，再规定下一笔订单"
 readMinutes: 7
 quantFocus: ["均线窗口", "预热期", "目标仓位"]
 labName: "快慢线决策台"
-rustChapterSlug: "r17-strategy-interface"
-rustChapterTitle: "R17：策略接口：信号、目标仓位与订单"
+rustChapterSlug: "r16-rolling-indicators"
+rustChapterTitle: "R16：滚动窗口：SMA、EMA 和标准差"
 ---
 
 import Term from '../../components/ui/Term';
@@ -38,7 +38,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 新手写第一套程序时最常犯的工程错是把“信号 = 看多”直接映射成“发一笔买单”——结果连续看多 3 天，稀里糊涂买成了 3 手！正确的分层结构是：
 
-`历史行情 → 策略层输出目标仓位（Target）→ 执行层计算差额（委托量 = 目标 − 当前持仓 − 带符号在途量，其中在途买为正、在途卖为负）`
+`历史行情 → 策略层输出目标仓位（Target）→ 执行层计算差额（无反向未撤旧单时，委托量 = 目标 − 当前持仓 − 带符号在途量，其中在途买为正、在途卖为负）`
 
 - 连续三天目标都是 `1 手`，第一天买完后差额为 `0`，后两天只需静静持有；
 - 若上一笔买单仍在途未确认，必须先预占其数量，防止重复发单；若目标反方向切换而盘口还挂着旧单，实盘必须**先撤旧单并确认终态后再按净差额补发**，避免双边同时成交或自成交（详见 <LessonLink slug="11-oms-state-machine">11 课 OMS</LessonLink>）。

@@ -219,7 +219,7 @@ export default function VolatilityDragLab() {
                 {levSim.final2.toFixed(1)}
               </div>
               <div className="text-[11px] text-sky-700 dark:text-sky-300 font-mono">
-                净亏 {(levSim.final2 - 100).toFixed(1)}%
+                累计变动 {(levSim.final2 - 100).toFixed(1)}%
               </div>
             </div>
             <div className="rounded-xl border border-rose-500/30 bg-rose-500/8 p-3">
@@ -228,7 +228,7 @@ export default function VolatilityDragLab() {
                 {levSim.final3.toFixed(1)}
               </div>
               <div className="text-[11px] text-rose-700 dark:text-rose-300 font-mono">
-                净亏 {(levSim.final3 - 100).toFixed(1)}%
+                累计变动 {(levSim.final3 - 100).toFixed(1)}%
               </div>
             </div>
           </div>

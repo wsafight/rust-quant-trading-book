@@ -13,8 +13,9 @@ fn parser_rejects_malformed_dots_and_tolerates_unknown_json_fields() {
         Err(ParseTickError::PrecisionExceeded)
     );
 
-    let binance_like = r#"{"e":"depthUpdate","u":42,"b":[["100.50","2.0"]],"a":[["100.60","1.5"]]}"#;
+    let binance_like = r#"{"e":"depthUpdate","U":41,"u":42,"b":[["100.50","2.0"]],"a":[["100.60","1.5"]]}"#;
     let frame = decode_depth_frame(binance_like).unwrap();
+    assert_eq!(frame.first_update_id, 41);
     assert_eq!(frame.update_id, 42);
     assert_eq!(frame.bids.len(), 1);
 }

@@ -287,18 +287,39 @@ export default function AlphaDecayMonitorLab() {
       </div>
 
       {/* Verdict Box */}
-      <div className={`rounded-xl border px-4 py-3 text-xs leading-relaxed space-y-1 ${sim.breached ? 'border-rose-500/45 bg-rose-500/12 text-rose-900 dark:text-rose-200' : active.verdictClass}`}>
-        <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
-          <span>
-            {sim.breached ? '警报：期末模拟净值跌穿 95% 预测带下沿' : active.verdict}
-            {sim.firstBreachIdx > 0 && `（首次触线：第 ${sim.firstBreachIdx} 天）`}
-          </span>
-          <span className="font-mono">
-            60 天模拟 {sim.finalLive.toFixed(1)} vs 警报下沿 {sim.finalLower.toFixed(1)}
-          </span>
-        </div>
-        <p className="m-0!">{sim.breached ? '暂停新增风险，先核对账本，再比较信号收益与扣费收益，检查滑点和换手。仅凭一次越界不能判定信号失效。' : active.action}</p>
-      </div>
+      {(() => {
+        const slippageOnlyBreach =
+          liveCase === 'slippage-drift' && sim.breached && sim.finalTheory >= sim.finalLower;
+        const boxClass = slippageOnlyBreach
+          ? active.verdictClass
+          : sim.breached
+            ? 'border-rose-500/45 bg-rose-500/12 text-rose-900 dark:text-rose-200'
+            : active.verdictClass;
+        const title = slippageOnlyBreach
+          ? `${active.verdict}（实盘已跌穿下沿，但理论账本 ${sim.finalTheory.toFixed(1)} 仍在预期带内）`
+          : sim.breached
+            ? '警报：期末模拟净值跌穿 95% 预测带下沿'
+            : active.verdict;
+        const body = slippageOnlyBreach
+          ? `先暂停新增风险并核对账本；${active.action}`
+          : sim.breached
+            ? '暂停新增风险，先核对账本，再比较信号收益与扣费收益，检查滑点和换手。仅凭一次越界不能判定信号失效。'
+            : active.action;
+        return (
+          <div className={`rounded-xl border px-4 py-3 text-xs leading-relaxed space-y-1 ${boxClass}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+              <span>
+                {title}
+                {sim.firstBreachIdx > 0 && `（首次触线：第 ${sim.firstBreachIdx} 天）`}
+              </span>
+              <span className="font-mono">
+                60 天模拟 {sim.finalLive.toFixed(1)} vs 警报下沿 {sim.finalLower.toFixed(1)}
+              </span>
+            </div>
+            <p className="m-0!">{body}</p>
+          </div>
+        );
+      })()}
     </div>
   );
 }

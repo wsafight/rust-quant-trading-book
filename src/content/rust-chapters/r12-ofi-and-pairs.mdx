@@ -19,7 +19,7 @@ quantLessonTitle: "17：怎么从排队人群的变化，猜出未来几秒涨�
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
-## 1. 工程痛点：普通写法为什么会在实盘翻车？
+## 1. 工程痛点：裸浮点算 OFI 与无锁双腿为何频繁卡单？
 
 短周期微观结构策略（如订单流不平衡 OFI）与统计套利配对交易，在实盘里最常死于两类截然不同的工程缺陷：
 
@@ -218,11 +218,11 @@ pub fn on_pair_tick(
 
 ## 5. 本地实践：单腿风险
 
-配套源码：[code/src/ofi.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/ofi.rs)、[code/src/pairs.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/pairs.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照口径差异：`code/src/ofi.rs` 提供未归一化整数版本——生产请优先使用与本章一致拒绝交叉盘口、非正顶档量与溢出的 `try_compute_ofi`（另有演示用的 `compute_ofi` 采用饱和算术且不做盘口校验）；`code/src/pairs.rs` 将信号判定与单腿超时拆分为纯函数：`evaluate_spread`（以及带迟滞平仓带 `exit_z < entry_z` 的 `evaluate_spread_with_exit`——注意触发 `StopLossRegimeBreak` 协整破裂止损后会保持冷却锁定，直到 `|z| <= exit_z` 回归均值带才解锁回 `Flat`，防止在 `stop_z` 边缘下一跳立刻重仓冲回），`check_legging_timeout` 同时覆盖 `LegAFilledWaitingHedge` 与 `LegBFilledWaitingHedge`，采用纳秒时间戳并以严格大于（`>`）判定单腿超时强平。
+配套源码：[code/src/ofi.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/ofi.rs)、[code/src/pairs.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/pairs.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照口径差异：`code/src/ofi.rs` 提供未归一化整数版本——生产请优先使用与本章一致拒绝非正价/交叉盘口、非正顶档量并内部升维 `i128` 防溢出的 `try_compute_ofi`（另有演示用的 `compute_ofi` 采用饱和算术且不做盘口校验）；`code/src/pairs.rs` 将信号判定与单腿超时拆分为纯函数：`evaluate_spread`（以及带迟滞平仓带 `exit_z < entry_z` 的 `evaluate_spread_with_exit`——注意触发 `StopLossRegimeBreak` 协整破裂止损后会保持冷却锁定，直到 `|z| <= exit_z` 回归均值带才解锁回 `Flat`，防止在 `stop_z` 边缘下一跳立刻重仓冲回），`check_legging_timeout` 同时覆盖 `LegAFilledWaitingHedge` 与 `LegBFilledWaitingHedge`，采用纳秒时间戳并以严格大于（`>`）判定单腿超时强平。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml ofi::tests
 cargo test --locked --manifest-path code/Cargo.toml pairs::tests
 ```
 
-练习：参考 `ofi::tests::ask_cancellation_produces_positive_ofi`（该用例同时把买一加 5 手、卖一撤 3 手，合计 `OFI = +8`），再自己构造一条“仅卖一撤 3 手、买一不变”的纯撤单用例判断 OFI 符号；并在 `pairs::tests` 中核对止损后防重入、标准差为零与单腿超时。
+练习：参考 `ofi::tests::ask_cancellation_produces_positive_ofi`（该用例同时把买一加 5 手、卖一撤 20 手，合计 `OFI = +25`），再自己构造一条“仅卖一撤 3 手、买一不变”的纯撤单用例判断 OFI 符号；并在 `pairs::tests` 中核对止损后防重入、标准差为零与单腿超时。

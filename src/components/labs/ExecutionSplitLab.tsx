@@ -9,8 +9,6 @@ export default function ExecutionSplitLab() {
   const [volumeMismatch, setVolumeMismatch] = useState(false);
   const [touched, setTouched] = useState(false);
 
-  const arrivalPrice = 100.0;
-
   const result = useMemo(() => {
     // 1) Single Market Sweep: immediate market impact, zero timing drift
     const singleImpactBps = 2.5 + 0.22 * parentQty;
@@ -41,16 +39,14 @@ export default function ExecutionSplitLab() {
     const twapQtys = allocateExact(parentQty, equalWeights);
     const vwapQtys = allocateExact(parentQty, vwapWeights);
 
-    // Slice execution grid on [0, (slices - 1) / slices], consistent with average midpoint (slices - 1) / (2 * slices)
-    const slicePlan = vwapWeights.map((_, idx) => {
-      const t = slices === 1 ? 0 : idx / slices;
-      const px = arrivalPrice * (1 + (driftBps * t) / 10000);
-      return { idx: idx + 1, twapQty: twapQtys[idx], vwapQty: vwapQtys[idx], px };
-    });
+    const slicePlan = vwapWeights.map((_, idx) => ({
+      idx: idx + 1,
+      twapQty: twapQtys[idx],
+      vwapQty: vwapQtys[idx],
+    }));
 
-    // Higher passive Maker ratio saves spread/impact, but raises non-fill & chase risk when price drifts away.
-    // Almgren-Chriss trade-off: each additional slice adds fixed market recovery time, so timing drift grows O(slices)
-    // while temporary slice impact decays O(1 / slices), yielding a genuine interior optimum N*.
+    // Almgren-Chriss trade-off: each additional slice adds fixed market recovery time (extending total execution horizon T),
+    // so timing drift grows O(slices) while temporary slice impact decays O(1 / slices), yielding a genuine interior optimum N*.
     const makerFrac = makerRatio / 100;
     const twapSliceQty = parentQty / slices;
     const permanentImpactBps = 0.04 * parentQty;
@@ -161,7 +157,7 @@ export default function ExecutionSplitLab() {
 
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
-              <span className="text-slate-500">拆分批次数</span>
+              <span className="text-slate-500">拆分批次数（固定间隔，越细总耗时越长）</span>
               <span className="font-mono font-bold text-slate-900 dark:text-white">{slices} 批</span>
             </div>
             <input

@@ -2,7 +2,7 @@
 lessonNumber: 18
 lessonCode: "18B"
 stage: 5
-stageName: "进阶策略直觉与期权入门"
+stageName: "主流策略流派与截面选股"
 title: "趋势跟踪 vs 均值回归：为什么「胜率 80%」反而更容易一夜亏光？"
 subtitle: "正偏态与负偏态的终极宿命：平时天天捡钢镚的快感，如何换来一次被火车撞飞"
 readMinutes: 8
@@ -34,7 +34,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 在下面的实验室里切换 3 种剧情，亲眼看看“高胜率”和“最终谁活下来”的惊人反差：
 1. 默认展示的 **「先震荡 → 突发单边大崩盘」** 就最具冲击力：前 35 期均值回归（红线）连赢十余笔、笔数胜率飙到 90%+，第 36 期大跌爆发后一次扛单腰斩；而趋势跟踪（绿线）前面屡屡假突破小亏，却靠一笔顺势做空反杀暴赚！
 2. 切到 **「长期宽幅震荡市」**——看均值回归一路稳步创新高、笔数胜率极高，而趋势跟踪反复假突破被打脸。
-3. 再对比 **「大牛大熊多轮趋势」**——思考一下：为什么均值回归在此处单边大牛市里也出现大回撤（实验中的简化反转策略包含逆势加倍抄底与顺势拉高逆向做空），以及如果把两者配在一个组合里（<LessonLink slug="19-multi-strategy-correlation-risk-parity">19 课</LessonLink>），是不是刚好互补？
+3. 再对比 **「大牛大熊多轮趋势」**——在双方都统一为 `1.0x` 最大敞口的公平口径下思考：为什么均值回归在此处单边大牛市里也出现大回撤（实验中的简化双向反转策略在顺势主升浪中逆向做空），以及如果把两者配在一个组合里（<LessonLink slug="19-multi-strategy-correlation-risk-parity">19 课</LessonLink>），是不是刚好互补？
 
 <TrendVsReversionLab client:visible />
 

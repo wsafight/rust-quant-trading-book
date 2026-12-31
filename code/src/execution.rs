@@ -211,11 +211,44 @@ impl ParentExecution {
         Ok(())
     }
 
-    /// Releases parent capacity when a working child with zero fills is rejected by the venue.
-    pub fn reject_child(
+    /// Reconciles an out-of-order fill that arrived after `confirm_cancel` when the venue's
+    /// authoritative execution feed catches up. Enforces child and parent overfill invariants.
+    pub fn reconcile_late_fill(
         &mut self,
         client_order_id: &ClientOrderId,
+        qty: QtyLots,
     ) -> Result<(), ExecutionError> {
+        let child = self
+            .children
+            .get_mut(client_order_id)
+            .ok_or_else(|| ExecutionError::UnknownChild(client_order_id.clone()))?;
+        if child.state != ChildState::Cancelled {
+            return Err(ExecutionError::ChildNotActive(client_order_id.clone()));
+        }
+        let child_attempted = i128::from(child.filled_lots) + i128::from(qty.get());
+        if child_attempted > i128::from(child.original_lots) {
+            return Err(ExecutionError::ChildOverfill {
+                original: child.original_lots,
+                attempted: child_attempted,
+            });
+        }
+        let parent_attempted = i128::from(self.confirmed_filled_lots) + i128::from(qty.get());
+        if parent_attempted > i128::from(self.target_lots) {
+            return Err(ExecutionError::ParentOverfill {
+                target: self.target_lots,
+                attempted: parent_attempted,
+            });
+        }
+        child.filled_lots = child_attempted as i64;
+        if child.filled_lots == child.original_lots {
+            child.state = ChildState::Filled;
+        }
+        self.confirmed_filled_lots = parent_attempted as i64;
+        Ok(())
+    }
+
+    /// Releases parent capacity when a working child with zero fills is rejected by the venue.
+    pub fn reject_child(&mut self, client_order_id: &ClientOrderId) -> Result<(), ExecutionError> {
         let child = self
             .children
             .get_mut(client_order_id)
@@ -269,5 +302,24 @@ mod tests {
         parent.reject_child(&child).unwrap();
         assert_eq!(parent.open_risk_lots(), 0);
         assert_eq!(parent.new_child_capacity_lots(), 10);
+    }
+
+    #[test]
+    fn late_fill_after_cancel_reconciles_explicitly_without_overfill() {
+        let mut parent = ParentExecution::new(Side::Buy, qty(10));
+        let child = ClientOrderId::new("child-late").unwrap();
+        parent.register_child(child.clone(), qty(4)).unwrap();
+        parent.request_cancel(&child).unwrap();
+        parent.confirm_cancel(&child).unwrap();
+
+        // Standard active fill path stays strict on Cancelled children.
+        assert_eq!(
+            parent.apply_confirmed_fill(&child, qty(2)),
+            Err(ExecutionError::ChildNotActive(child.clone()))
+        );
+        // Explicit reconciliation path accounts for the late fill and preserves parent capacity.
+        parent.reconcile_late_fill(&child, qty(2)).unwrap();
+        assert_eq!(parent.confirmed_filled_lots(), 2);
+        assert_eq!(parent.new_child_capacity_lots(), 8);
     }
 }

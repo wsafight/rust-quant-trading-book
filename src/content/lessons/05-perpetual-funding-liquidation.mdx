@@ -16,6 +16,7 @@ rustChapterTitle: "R01：强类型领域建模与零浮点刻度"
 ---
 
 import Term from '../../components/ui/Term';
+import LessonLink from '../../components/ui/LessonLink.astro';
 import PerpetualFundingLab from '../../components/labs/PerpetualFundingLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
@@ -50,16 +51,6 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ---
 
-### 从账户权益反推强平线
-
-这里用线性、<Term client:visible id="isolated">逐仓</Term>多单，数量 `q = 100,000 / 60,000`，假设资金费 F 按开仓 <Term client:visible id="notional">名义金额</Term> 累计，<Term client:visible id="maintenance">维持保证金</Term>率为 0.5%。<Term client:visible id="mark-price">标记价格</Term> P 用于评估风险，和最近成交价可能不同。令两边相等：
-
-- 账户权益：`10,000 + q × (P − 60,000) − F`；
-- 维持保证金：`0.005 × q × P`；
-- 理论强平线：`P = (60,000 − (10,000 − F) / q) / 0.995`。
-
-每期 3 bps、10 天后 F 为 900，强平线约 54,814 美元。切换天数只重算终点，不检查途中是否已被强平；负权益不代表实际清算账单。<Term client:visible id="cross-margin">全仓</Term>模式还依赖共享保证金和其他持仓，阶梯费率、清算费与实际资金费基数都可能改变结果。
-
 ## 3. 永续合约必须看懂的三条生死线
 
 永续合约之所以叫“永续”，是因为它不像传统期货那样有到期交割日，只要你不爆仓就能一直拿。但它用两套规则牢牢锁住了你的命运：
@@ -70,6 +61,16 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
    很多人以为 10 倍杠杆要跌满 `10%` 才会爆仓。其实不是！交易所为了防止行情暴跌时来不及帮你平仓、害自己倒贴钱，会提前划一条红线（按上例 0.5% 维持保证金率算，无资金费时跌约 `9.55%` 即触发强平；一旦叠加多日资金费、阶梯维持保证金率或清算费，强平跌幅往往进一步收窄到 `9%` 以内），一碰到就直接把你强制平仓，剩下那点零头还要扣一笔昂贵的强平清算费。
 3. **持仓时间拉长，费用和路径都要计入**
    哪怕你对大方向判断 100% 正确，只要中间震荡久了，高昂的资金费率加上一次正常的回调插针，就足以在黎明前把你清出牌桌。
+
+### 顺手算清：从账户权益反推理论强平线
+
+以本课线性、<Term client:visible id="isolated">逐仓</Term>多单为例，仓位数量 `q = 100,000 / 60,000`，假设资金费 `F` 按开仓 <Term client:visible id="notional">名义金额</Term> 累计，<Term client:visible id="maintenance">维持保证金</Term>率为 `0.5%`。交易所按 <Term client:visible id="mark-price">标记价格</Term> `P`（可能不同于最新成交价）评估风险，令账户权益等于维持保证金：
+
+- 账户权益：`10,000 + q × (P − 60,000) − F`；
+- 维持保证金：`0.005 × q × P`；
+- 解得理论强平线：`P = (60,000 − (10,000 − F) / q) / 0.995`。
+
+每期 `3 bps`、10 天后累计 `F = 900`，强平线约 `54,814` 美元。注意上方滑块切换天数只重算终点，不检查途中是否已触发强平；负权益也不代表实际清算账单。<Term client:visible id="cross-margin">全仓</Term>模式还依赖共享保证金和其他持仓，阶梯维持保证金率、清算费与动态资金费基数都会改变真实强平价。
 
 用这道题算一笔明白账，彻底告别“费率盲区”：
 
@@ -93,4 +94,4 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 - **开合约前先算“每天要交多少过夜费”**：别只看 8 小时费率那几个小数点，把它乘以 `3 × 杠杆倍数`，才是你每天本金的真实流血速度。
 - **长线看好优先买现货，低杠杆才配过夜**：如果你打算拿几周甚至几个月，高倍永续合约极不划算；杠杆只适合短线、且必须配合明确止损。
-- **永远给强平线留出“抗插针”的安全距离**：别把全部家当塞进一笔 20 倍合约里，哪怕你方向看对了，半夜 5% 的瞬间波动就足够让你在黎明前出局。
+- **永远给强平线留出“抗插针”的安全距离**：别把全部家当塞进一笔 20 倍合约里，哪怕你方向看对了，半夜 5% 的瞬间波动就足够让你在黎明前出局。下一篇 <LessonLink slug="05b-leveraged-etf-futures-roll">05B 课</LessonLink>，我们看看不爆仓的杠杆 ETF 和期货基金，为什么同样会在震荡市里悄悄缩水。

@@ -1,8 +1,8 @@
 ---
 lessonNumber: 20
 lessonCode: "20B"
-stage: 5
-stageName: "进阶策略直觉与期权入门"
+stage: 6
+stageName: "组合风险、期权与实盘监控"
 title: "策略上线只是开始：Alpha 衰减、实盘漂移与「什么时候该关掉策略」？"
 subtitle: "上线 3 个月亏了 8%，到底是正常坏运气，还是规律已经彻底报废？"
 readMinutes: 9
@@ -65,9 +65,9 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
   client:visible
   question="你的量化策略上线 3 个月亏了 6%。复盘对比发现：按当时市场中间价计算的「零成本理论收益」其实是 +8%，但扣掉实盘真实成交价差、冲击成本与手续费后变成了 -6%。下一步最应该做什么？"
   options={[
-    { label: "A", text: "说明预测信号已经彻底失效，应立刻下线并推倒重做" },
-    { label: "B", text: "先不动信号，重点排查换手、滑点与流动性等执行层问题" },
-    { label: "C", text: "维持原执行方式不变并把仓位翻倍，用更大利润摊薄手续费" }
+    { label: "A", text: "立刻判定预测信号失效，下线策略并重新挖掘新因子" },
+    { label: "B", text: "暂不动信号逻辑，优先排查换手、滑点与执行通道成本" },
+    { label: "C", text: "忽略执行差额，放大历史回测窗口以确认长期均值回归" }
   ]}
   correctIndex={1}
   explanation="理论零成本收益为正而实盘为负，提示应优先核查执行成本，不能排除信号也在衰减。盲目翻倍仓位只会让冲击成本进一步暴涨，正确解法是优化执行方式或降低换手频率。"

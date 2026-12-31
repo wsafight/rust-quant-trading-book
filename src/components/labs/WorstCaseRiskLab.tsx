@@ -32,7 +32,8 @@ export default function WorstCaseRiskLab() {
       if (!strictlyReducing) {
         return {
           status: 'REJECT',
-          reason: 'RiskRejectReason::TradingDisabled（Kill Switch 熔断中：禁止新增或可能反手敞口，仅放行严格减仓/撤单）',
+          plain: '拒绝下单：一键熔断开启中，禁止任何新增仓位或可能反手的委托，仅允许严格减仓或撤单。',
+          engCode: 'RiskRejectReason::TradingDisabled',
           worstLong,
           worstShort,
           projected,
@@ -41,7 +42,8 @@ export default function WorstCaseRiskLab() {
       if (!bookFresh) {
         return {
           status: 'REJECT',
-          reason: 'RiskRejectReason::StaleMarketData（行情已过期：即使在熔断减仓通道下也不允许凭陈旧行情发新单，仅放行撤单）',
+          plain: '拒绝下单：行情已过期，即使在熔断减仓通道下也不允许凭陈旧行情发新单，仅允许撤单。',
+          engCode: 'RiskRejectReason::StaleMarketData',
           worstLong,
           worstShort,
           projected,
@@ -49,7 +51,8 @@ export default function WorstCaseRiskLab() {
       }
       return {
         status: 'ALLOW',
-        reason: `RiskDecision::AllowReduceOnly（教学演示独立减仓通道：Kill Switch 熔断中且行情新鲜，仅放行不反手减仓单，最坏敞口 ${projected} 仍在零轴内；注：最小 Rust 引擎 code/src/risk.rs 在熔断时默认全量拒单）`,
+        plain: `放行（仅减仓通道）：熔断开启但行情新鲜，且最坏敞口 ${projected} 严格向零轴收敛不反手（注：配套最小 Rust 引擎熔断时默认全量拒单）。`,
+        engCode: 'TeachingReduceOnly / AllowReduceOnly',
         worstLong,
         worstShort,
         projected,
@@ -58,7 +61,8 @@ export default function WorstCaseRiskLab() {
     if (!bookFresh) {
       return {
         status: 'REJECT',
-        reason: 'RiskRejectReason::StaleMarketData（行情已过期：拒绝所有新单，仅放行撤单）',
+        plain: '拒绝下单：行情已过期，拒绝一切新单，仅放行撤单。',
+        engCode: 'RiskRejectReason::StaleMarketData',
         worstLong,
         worstShort,
         projected,
@@ -68,10 +72,11 @@ export default function WorstCaseRiskLab() {
       const avail = Math.max(0, MAX_ABS_POS - worstLong);
       return {
         status: avail > 0 ? 'RESIZE' : 'REJECT',
-        reason:
+        plain:
           avail > 0
-            ? `RiskDecision::Resize { max_qty_lots: ${avail} }（超仓自动缩量）`
-            : `RiskRejectReason::PositionLimit（worst_long=${worstLong} 已触顶 ${MAX_ABS_POS}）`,
+            ? `缩量放行：最坏多头敞口 ${worstLong} 叠加新单会突破 +${MAX_ABS_POS} 上限，自动缩量至最多 ${avail} 份。`
+            : `拒绝下单：最坏多头敞口 ${worstLong} 已触及 +${MAX_ABS_POS} 上限，无法再新增买单。`,
+        engCode: avail > 0 ? `RiskDecision::Resize { max_qty_lots: ${avail} }` : 'RiskRejectReason::PositionLimit',
         worstLong,
         worstShort,
         projected,
@@ -81,16 +86,24 @@ export default function WorstCaseRiskLab() {
       const avail = Math.max(0, MAX_ABS_POS + worstShort);
       return {
         status: avail > 0 ? 'RESIZE' : 'REJECT',
-        reason:
+        plain:
           avail > 0
-            ? `RiskDecision::Resize { max_qty_lots: ${avail} }（超空自动缩量）`
-            : `RiskRejectReason::PositionLimit（worst_short=${worstShort} 已触底 -${MAX_ABS_POS}）`,
+            ? `缩量放行：最坏空头敞口 ${worstShort} 叠加新单会突破 -${MAX_ABS_POS} 下限，自动缩量至最多 ${avail} 份。`
+            : `拒绝下单：最坏空头敞口 ${worstShort} 已触及 -${MAX_ABS_POS} 下限，无法再新增卖单。`,
+        engCode: avail > 0 ? `RiskDecision::Resize { max_qty_lots: ${avail} }` : 'RiskRejectReason::PositionLimit',
         worstLong,
         worstShort,
         projected,
       };
     }
-    return { status: 'ALLOW', reason: 'RiskDecision::Allow（最坏敞口在硬限额内）', worstLong, worstShort, projected };
+    return {
+      status: 'ALLOW',
+      plain: '放行下单：最坏多空敞口均在硬限额内且行情新鲜。',
+      engCode: 'RiskDecision::Allow',
+      worstLong,
+      worstShort,
+      projected,
+    };
   }, [position, activeBuy, activeSell, uncertainBuy, newSide, newQty, enabled, bookFresh]);
 
   useEffect(() => {
@@ -184,7 +197,7 @@ export default function WorstCaseRiskLab() {
         </div>
 
         <div
-          className={`rounded-xl border px-4 py-3 font-mono text-xs font-bold ${
+          className={`rounded-xl border px-4 py-3 text-xs space-y-1.5 ${
             verdict.status === 'ALLOW'
               ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
               : verdict.status === 'RESIZE'
@@ -192,7 +205,11 @@ export default function WorstCaseRiskLab() {
                 : 'border-rose-500/40 bg-rose-500/12 text-rose-700 dark:text-rose-300'
           }`}
         >
-          判定结果：{verdict.reason}
+          <div className="font-bold">风控安检判定：{verdict.plain}</div>
+          <details className="text-[11px] font-mono opacity-80">
+            <summary className="cursor-pointer select-none">对应工程枚举代码（可选）</summary>
+            <div className="mt-1">{verdict.engCode}</div>
+          </details>
         </div>
       </div>
     </div>

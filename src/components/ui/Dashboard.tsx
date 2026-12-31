@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { GLOSSARY } from '../../data/glossary';
 import { PROJECTS } from '../../data/projects';
-import { CURRICULUM } from '../../data/curriculum';
-import { RUST_CURRICULUM } from '../../data/rustCurriculum';
+import { CURRICULUM, STAGES } from '../../data/curriculum';
+import { RUST_CURRICULUM, RUST_PARTS } from '../../data/rustCurriculum';
 import { summarize } from '../../lib/learning';
 import { loadProgress, PROGRESS_EVENT, type LearningProgress } from '../../lib/progress';
 
@@ -122,8 +122,8 @@ export default function Dashboard({ base, validLabIds }: { base: string; validLa
         <div className="flex items-center gap-1.5 text-xs">
           {[
             ['all', `全部（${byGroup.length}）`],
-            ['quant', '仅交易主书（7）'],
-            ['rust', '仅 Rust 实战书（5）'],
+            ['quant', `仅交易主书（${STAGES.length}）`],
+            ['rust', `仅 Rust 实战书（${RUST_PARTS.length}）`],
           ].map(([key, label]) => (
             <button
               key={key}

@@ -16,6 +16,7 @@ rustChapterTitle: "R03：双式记账、均价反手与幂等对账"
 ---
 
 import Term from '../../components/ui/Term';
+import LessonLink from '../../components/ui/LessonLink.astro';
 import LedgerReconcileLab from '../../components/labs/LedgerReconcileLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
@@ -91,4 +92,4 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 - **永远不要把“浮盈”当成真正赚到的钱**：没平仓之前，账面盈利随时可能随着行情回吐。
 - **算收益必须扣除全部隐性成本**：手续费、买卖 <Term client:visible id="spread">价差</Term>、资金费率都要计入真实账单，才能知道策略到底赚不赚钱。
-- **定期核对资金流水**：养成把每次买卖记录、手续费和期末余额核对一致的习惯，是走向理性交易的第一步。
+- **定期核对资金流水**：养成把每次买卖记录、手续费和期末余额核对一致的习惯，是走向理性交易的第一步。至此你已打通 Stage 2 的合约规则、仓位数学与资金账本；下一篇 <LessonLink slug="07b-behavioral-bias-quant-discipline">07B 课</LessonLink> 将开启 Stage 3，从行为金融出发进入策略研发与回测防骗。

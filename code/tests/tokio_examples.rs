@@ -1,6 +1,7 @@
+use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{Notify, mpsc, oneshot};
 
 #[derive(Debug, PartialEq, Eq)]
 struct MarketEvent {
@@ -10,20 +11,25 @@ struct MarketEvent {
 #[tokio::test]
 async fn bounded_channel_delivers_before_close() {
     let (tx, mut rx) = mpsc::channel::<MarketEvent>(1);
+    let first_sent = Arc::new(Notify::new());
+    let first_sent_bg = Arc::clone(&first_sent);
     let (second_sent_tx, mut second_sent_rx) = oneshot::channel();
     let producer = tokio::spawn(async move {
         // First send fills the capacity-1 buffer immediately.
         tx.send(MarketEvent { sequence: 1 }).await?;
+        first_sent_bg.notify_one();
         // Second send must suspend under async backpressure until the consumer reads item 1.
         tx.send(MarketEvent { sequence: 2 }).await?;
         let _ = second_sent_tx.send(());
         Ok::<_, mpsc::error::SendError<MarketEvent>>(())
     });
 
-    // Yield so the producer reaches the second send and parks on the full channel.
-    tokio::task::yield_now().await;
+    // Wait deterministically for the first item to occupy the sole slot, then verify the second send stays parked.
+    first_sent.notified().await;
     assert!(
-        second_sent_rx.try_recv().is_err(),
+        tokio::time::timeout(Duration::from_millis(20), &mut second_sent_rx)
+            .await
+            .is_err(),
         "producer must suspend under backpressure while channel is full"
     );
 

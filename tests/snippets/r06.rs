@@ -18,11 +18,20 @@ fn oms_handles_cancel_before_ack_and_rejects_overfill() {
     let s = OrderState::PendingNew { orig_qty: 100 }
         .apply(OrderEvent::Timeout)
         .unwrap();
-    assert_eq!(s, OrderState::Uncertain { orig_qty: 100, filled_qty: 0 });
+    assert_eq!(s, OrderState::Uncertain { orig_qty: 100, filled_qty: 0, from_pending_new: true });
     // Partial fill while Uncertain records filled_qty without prematurely unlocking Uncertain
     let s = s.apply(OrderEvent::Fill { qty: 40 }).unwrap();
-    assert_eq!(s, OrderState::Uncertain { orig_qty: 100, filled_qty: 40 });
+    assert_eq!(s, OrderState::Uncertain { orig_qty: 100, filled_qty: 40, from_pending_new: true });
     assert!(s.clone().apply(OrderEvent::Fill { qty: 61 }).is_err());
+
+    // Timeout after Live must NOT unlock on retransmitted Ack
+    let live_uncertain = OrderState::Live { orig_qty: 100, filled_qty: 0 }
+        .apply(OrderEvent::Timeout)
+        .unwrap();
+    assert_eq!(
+        live_uncertain.clone().apply(OrderEvent::Ack),
+        Ok(OrderState::Uncertain { orig_qty: 100, filled_qty: 0, from_pending_new: false })
+    );
 
     let filled = s.apply(OrderEvent::Fill { qty: 60 }).unwrap();
     assert_eq!(filled, OrderState::Filled { orig_qty: 100 });

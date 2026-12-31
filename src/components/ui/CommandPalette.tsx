@@ -36,7 +36,7 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<TabMode>('search');
   const [glossaryCategory, setGlossaryCategory] = useState<string>('全部');
-  const [partFilter, setPartFilter] = useState<number>(0);
+  const [partFilter, setPartFilter] = useState<number>(-1);
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [completedLessons, setCompletedLessons] = useState<string[]>([]);
@@ -387,9 +387,9 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
               <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setPartFilter(0)}
+                  onClick={() => setPartFilter(-1)}
                   className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer border transition-colors ${
-                    partFilter === 0
+                    partFilter === -1
                       ? 'bg-amber-500/15 border-amber-500/40 text-amber-700 dark:text-amber-300'
                       : 'border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
@@ -416,7 +416,7 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
               </span>
             </div>
 
-            {RUST_PARTS.filter((pt) => partFilter === 0 || pt.part === partFilter).map((pt) => {
+            {RUST_PARTS.filter((pt) => partFilter === -1 || pt.part === partFilter).map((pt) => {
               const items = RUST_CURRICULUM.filter((c) => c.part === pt.part);
               return (
                 <div key={pt.part} className="space-y-2">

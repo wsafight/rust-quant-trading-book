@@ -1,9 +1,17 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::domain::PriceTicks;
+use crate::domain::{PriceTicks, QtyLots};
 
 pub type Level = (PriceTicks, i64);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SweepEstimate {
+    pub filled_lots: i64,
+    pub unfilled_lots: i64,
+    pub total_notional_ticks: i128,
+    pub levels_swept: usize,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Snapshot {
@@ -192,6 +200,62 @@ impl OrderBook {
             .flatten()
     }
 
+    /// Returns up to `depth` L2 bid levels from highest price to lowest price as strongly typed `QtyLots`.
+    pub fn top_bids(&self, depth: usize) -> Vec<(PriceTicks, QtyLots)> {
+        if !self.valid || depth == 0 {
+            return Vec::new();
+        }
+        self.bids
+            .iter()
+            .rev()
+            .take(depth)
+            .filter_map(|(&price, &qty)| QtyLots::new(qty).ok().map(|lots| (price, lots)))
+            .collect()
+    }
+
+    /// Returns up to `depth` L2 ask levels from lowest price to highest price as strongly typed `QtyLots`.
+    pub fn top_asks(&self, depth: usize) -> Vec<(PriceTicks, QtyLots)> {
+        if !self.valid || depth == 0 {
+            return Vec::new();
+        }
+        self.asks
+            .iter()
+            .take(depth)
+            .filter_map(|(&price, &qty)| QtyLots::new(qty).ok().map(|lots| (price, lots)))
+            .collect()
+    }
+
+    /// Simulates walking the ask side of the L2 book for a market buy order without mutating the book.
+    pub fn sweep_ask(&self, target: QtyLots) -> Option<SweepEstimate> {
+        if !self.valid {
+            return None;
+        }
+        let mut remaining = target.get();
+        let mut filled = 0_i64;
+        let mut notional = 0_i128;
+        let mut levels_swept = 0_usize;
+        for (&price, &qty) in &self.asks {
+            if remaining == 0 {
+                break;
+            }
+            if qty <= 0 {
+                continue;
+            }
+            let take = remaining.min(qty);
+            notional =
+                notional.checked_add(i128::from(price.get()).checked_mul(i128::from(take))?)?;
+            filled = filled.checked_add(take)?;
+            remaining -= take;
+            levels_swept += 1;
+        }
+        Some(SweepEstimate {
+            filled_lots: filled,
+            unfilled_lots: remaining,
+            total_notional_ticks: notional,
+            levels_swept,
+        })
+    }
+
     /// Reports that the latest snapshot/delta chain passed structural checks.
     pub const fn is_structurally_valid(&self) -> bool {
         self.valid
@@ -241,4 +305,47 @@ fn validate_spread(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn px(v: i64) -> PriceTicks {
+        PriceTicks::new(v).unwrap()
+    }
+
+    #[test]
+    fn l2_depth_and_sweep_walk_book_in_price_priority() {
+        let mut book = OrderBook::new();
+        book.apply_snapshot(Snapshot {
+            sequence: 1,
+            bids: vec![(px(99), 10), (px(100), 5)],
+            asks: vec![(px(101), 8), (px(102), 12), (px(105), 20)],
+        })
+        .unwrap();
+
+        let bids = book.top_bids(2);
+        assert_eq!(bids[0], (px(100), QtyLots::new(5).unwrap()));
+        assert_eq!(bids[1], (px(99), QtyLots::new(10).unwrap()));
+
+        let asks = book.top_asks(2);
+        assert_eq!(asks[0], (px(101), QtyLots::new(8).unwrap()));
+        assert_eq!(asks[1], (px(102), QtyLots::new(12).unwrap()));
+
+        let sweep = book.sweep_ask(QtyLots::new(25).unwrap()).unwrap();
+        assert_eq!(
+            sweep,
+            SweepEstimate {
+                filled_lots: 25,
+                unfilled_lots: 0,
+                total_notional_ticks: 8 * 101 + 12 * 102 + 5 * 105,
+                levels_swept: 3,
+            }
+        );
+
+        let partial = book.sweep_ask(QtyLots::new(50).unwrap()).unwrap();
+        assert_eq!(partial.filled_lots, 40);
+        assert_eq!(partial.unfilled_lots, 10);
+    }
 }

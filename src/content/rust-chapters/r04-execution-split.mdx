@@ -19,7 +19,7 @@ quantLessonTitle: "03：大单拆成小单慢慢买，真的省钱吗？"
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
-## 1. 工程痛点：普通写法为什么会在实盘翻车？
+## 1. 工程痛点：撤单在途误释放容量为何导致双倍超买？
 
 当基金要买入 100,000 股某股票时，执行算法（TWAP / VWAP）会把这笔**父单（Parent Order）**拆成几十笔**子单（Child Order）**分时段发出。实盘里最惊险的“超买事故”往往不是算法逻辑写错，而是下面两个细节没守住：
 

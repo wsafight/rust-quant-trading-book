@@ -96,8 +96,7 @@ pub fn black_scholes_call_with_rate(input: OptionInputWithRate) -> Option<Option
     if !vol_sqrt_t.is_finite() || vol_sqrt_t <= 0.0 {
         return None;
     }
-    let d1 = ((inp.spot / inp.strike).ln()
-        + (inp.rate + 0.5 * inp.iv * inp.iv) * inp.time_years)
+    let d1 = ((inp.spot / inp.strike).ln() + (inp.rate + 0.5 * inp.iv * inp.iv) * inp.time_years)
         / vol_sqrt_t;
     let d2 = d1 - vol_sqrt_t;
     if !d1.is_finite() || !d2.is_finite() {
@@ -117,9 +116,16 @@ pub fn black_scholes_call_with_rate(input: OptionInputWithRate) -> Option<Option
     let theta_per_day = theta_per_year / 365.0;
     let rho_per_pct = (inp.strike * inp.time_years * disc * nd2) / 100.0;
 
-    if ![price, delta, gamma, vega_per_pct, theta_per_day, rho_per_pct]
-        .into_iter()
-        .all(f64::is_finite)
+    if ![
+        price,
+        delta,
+        gamma,
+        vega_per_pct,
+        theta_per_day,
+        rho_per_pct,
+    ]
+    .into_iter()
+    .all(f64::is_finite)
     {
         return None;
     }
@@ -143,8 +149,7 @@ pub fn black_scholes_put_with_rate(input: OptionInputWithRate) -> Option<OptionG
     if !vol_sqrt_t.is_finite() || vol_sqrt_t <= 0.0 {
         return None;
     }
-    let d1 = ((inp.spot / inp.strike).ln()
-        + (inp.rate + 0.5 * inp.iv * inp.iv) * inp.time_years)
+    let d1 = ((inp.spot / inp.strike).ln() + (inp.rate + 0.5 * inp.iv * inp.iv) * inp.time_years)
         / vol_sqrt_t;
     let d2 = d1 - vol_sqrt_t;
     if !d1.is_finite() || !d2.is_finite() {
@@ -164,9 +169,16 @@ pub fn black_scholes_put_with_rate(input: OptionInputWithRate) -> Option<OptionG
     let theta_per_day = theta_per_year / 365.0;
     let rho_per_pct = -(inp.strike * inp.time_years * disc * n_neg_d2) / 100.0;
 
-    if ![price, delta, gamma, vega_per_pct, theta_per_day, rho_per_pct]
-        .into_iter()
-        .all(f64::is_finite)
+    if ![
+        price,
+        delta,
+        gamma,
+        vega_per_pct,
+        theta_per_day,
+        rho_per_pct,
+    ]
+    .into_iter()
+    .all(f64::is_finite)
     {
         return None;
     }

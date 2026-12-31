@@ -27,9 +27,9 @@ export default function BackpressureLatencyLab() {
       const subCritBacklog = util >= 0.5 ? Math.max(1, Math.round(subCritQueueItems)) : 0;
       const backlog = overload > 0 ? overload * 3 : subCritBacklog;
       const drainMs = overload > 0 ? (backlog / consumerRate) * 1000 : 0;
-      // Transition smoothly from sub-critical M/M/1 queueing to overload fluid drain without double-counting both terms.
-      const p50Ms = serviceMs + (overload > 0 ? Math.max(hockeyStickMs * 0.45, drainMs * 0.5) : hockeyStickMs * 0.45);
-      const p99Ms = serviceMs * 2 + (overload > 0 ? Math.max(hockeyStickMs * 2.2, drainMs * 0.99) : hockeyStickMs * 2.2);
+      // Transition smoothly from sub-critical M/M/1 queueing (P99 ≈ ln(100) ≈ 4.6x mean wait) to overload fluid drain.
+      const p50Ms = serviceMs + (overload > 0 ? Math.max(hockeyStickMs * 0.69, drainMs * 0.5) : hockeyStickMs * 0.69);
+      const p99Ms = serviceMs * 2 + (overload > 0 ? Math.max(hockeyStickMs * 4.6, drainMs * 0.99) : hockeyStickMs * 4.6);
       return {
         util,
         backlog,
@@ -55,8 +55,8 @@ export default function BackpressureLatencyLab() {
       const upstreamQueue = overload > 0 ? Math.max(0, totalExcess - BOUNDED_CAP) : 0;
       const totalDrainMs = overload > 0 ? (totalExcess / consumerRate) * 1000 : 0;
       // Same end-to-end conservation boundary as unbounded when zero packets are dropped: local bounded queue + upstream socket buffer.
-      const p50Ms = serviceMs + (overload > 0 ? Math.max(hockeyStickMs * 0.45, totalDrainMs * 0.5) : localQueueMs * 0.45);
-      const p99Ms = serviceMs * 2 + (overload > 0 ? Math.max(hockeyStickMs * 2.2, totalDrainMs * 0.99) : localQueueMs * 2.2);
+      const p50Ms = serviceMs + (overload > 0 ? Math.max(hockeyStickMs * 0.69, totalDrainMs * 0.5) : localQueueMs * 0.69);
+      const p99Ms = serviceMs * 2 + (overload > 0 ? Math.max(hockeyStickMs * 4.6, totalDrainMs * 0.99) : localQueueMs * 4.6);
       return {
         util,
         backlog,
@@ -73,13 +73,14 @@ export default function BackpressureLatencyLab() {
       };
     }
 
-    // Bounded drop-oldest (Latest-Only): strictly conserve netExcess = backlog + dropped under overload
+    // Bounded drop-oldest (Latest-Only): strictly conserve netExcess = backlog + dropped under overload.
+    // Under sustained overload, the ring buffer overwrites every `backlog / burstRate` seconds, capping the oldest surviving frame age.
     const netExcess = overload * 3;
     const backlog = overload > 0 ? Math.min(LATEST_CAP, netExcess) : util >= 0.5 ? Math.min(LATEST_CAP, Math.max(1, Math.round(subCritQueueItems))) : 0;
     const dropped = Math.max(0, netExcess - backlog);
-    const drainCapMs = (backlog / consumerRate) * 1000;
-    const p50Ms = serviceMs + drainCapMs * 0.35;
-    const p99Ms = serviceMs * 1.5 + drainCapMs;
+    const oldestFrameAgeMs = overload > 0 ? (backlog / burstRate) * 1000 : (backlog / consumerRate) * 1000;
+    const p50Ms = serviceMs + oldestFrameAgeMs * 0.5;
+    const p99Ms = serviceMs + oldestFrameAgeMs;
     return {
       util,
       backlog,
@@ -89,7 +90,7 @@ export default function BackpressureLatencyLab() {
       staleAlert: false,
       note:
         dropped > 0
-          ? `3 秒净超载 ${netExcess} 条：保留最新 ${backlog} 条、丢弃 ${dropped} 条陈旧帧（严格守恒），P99 稳在 ${p99Ms.toFixed(1)} ms（物理下界 = ${backlog} 条队列 / ${consumerRate} msg/s）。注意：仅 L1 顶档快照可直接覆盖（实盘 L1 conflation 常压至 1 槽）；若为 L2 增量深度流，丢包后必须作废盘口、暂停报价并重拉全量快照（Resync）。`
+          ? `3 秒净超载 ${netExcess} 条：保留最新 ${backlog} 条、丢弃 ${dropped} 条陈旧帧（严格守恒），P99 稳在 ${p99Ms.toFixed(1)} ms（物理下界 = ${backlog} 条环形槽 / 写入速率 ${burstRate} msg/s + 单帧处理 ${serviceMs.toFixed(2)} ms）。注意：仅 L1 顶档快照可直接覆盖（实盘 L1 conflation 常压至 1 槽）；若为 L2 增量深度流，丢包后必须作废盘口、暂停报价并重拉全量快照（Resync）。`
           : '当前无积压丢帧；丢旧保新策略会在洪峰来临时将队列封顶在 16 条内。',
     };
   }, [burstRate, consumerRate, policy]);
@@ -162,7 +163,9 @@ export default function BackpressureLatencyLab() {
             </div>
           </div>
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">
-            <div className="text-[11px] font-sans text-slate-500">队列积压量</div>
+            <div className="text-[11px] font-sans text-slate-500">
+              {policy === 'bounded-block' ? '进程内队列积压（上游反压）' : '队列积压量'}
+            </div>
             <div className="mt-1 text-base font-bold text-amber-500">{stats.backlog} 条</div>
           </div>
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">

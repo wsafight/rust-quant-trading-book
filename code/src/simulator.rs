@@ -145,6 +145,7 @@ struct WorkingOrder {
 #[derive(Debug)]
 pub struct SimulatedVenue {
     config: SimulatorConfig,
+    taker_fee_bps: u32,
     venue: String,
     account: String,
     instrument: String,
@@ -158,6 +159,7 @@ pub struct SimulatedVenue {
 impl SimulatedVenue {
     pub fn new(config: SimulatorConfig, venue: &str, account: &str, instrument: &str) -> Self {
         Self {
+            taker_fee_bps: config.maker_fee_bps,
             config,
             venue: venue.into(),
             account: account.into(),
@@ -168,6 +170,12 @@ impl SimulatedVenue {
             next_execution: 0,
             last_market_ns: 0,
         }
+    }
+
+    /// Configures an explicit taker fee rate for marketable fills that cross the spread.
+    pub fn with_taker_fee_bps(mut self, taker_fee_bps: u32) -> Self {
+        self.taker_fee_bps = taker_fee_bps;
+        self
     }
 
     pub fn submit(&mut self, request: SimOrderRequest, now_ns: u64) -> Result<(), SimulatorError> {
@@ -204,6 +212,7 @@ impl SimulatedVenue {
             },
         );
         self.push_report(sequence, ack_at_ns, client_order_id, VenueReport::NewAck);
+        self.last_market_ns = self.last_market_ns.max(now_ns);
         Ok(())
     }
 
@@ -255,6 +264,7 @@ impl SimulatedVenue {
             client_order_id.clone(),
             VenueReport::CancelAck,
         );
+        self.last_market_ns = self.last_market_ns.max(now_ns);
         Ok(())
     }
 
@@ -316,10 +326,24 @@ impl SimulatedVenue {
                 ));
             }
             if preview.fill_lots != 0 {
+                let (exec_price, is_taker) = match self.config.fill_model {
+                    FillModel::Touch => match order.request.side {
+                        Side::Buy => (
+                            order.request.price.min(observation.best_ask),
+                            order.request.price >= observation.best_ask,
+                        ),
+                        Side::Sell => (
+                            order.request.price.max(observation.best_bid),
+                            order.request.price <= observation.best_bid,
+                        ),
+                    },
+                    _ => (order.request.price, false),
+                };
                 fills.push((
                     client_order_id.clone(),
                     order.request.side,
-                    order.request.price,
+                    exec_price,
+                    is_taker,
                     QtyLots::new(preview.fill_lots).expect("fill quantity is positive"),
                 ));
             }
@@ -346,7 +370,8 @@ impl SimulatedVenue {
             )
         };
         let mut reports = Vec::with_capacity(fills.len());
-        for (offset, (client_order_id, side, price, qty)) in fills.into_iter().enumerate() {
+        for (offset, (client_order_id, side, price, is_taker, qty)) in fills.into_iter().enumerate()
+        {
             let offset = u64::try_from(offset).map_err(|_| SimulatorError::ArithmeticOverflow)?;
             let execution = self
                 .next_execution
@@ -357,9 +382,14 @@ impl SimulatedVenue {
                 .checked_add(offset)
                 .ok_or(SimulatorError::ArithmeticOverflow)?;
             let execution_id = format!("sim-{execution}");
+            let fee_bps = if is_taker {
+                self.taker_fee_bps
+            } else {
+                self.config.maker_fee_bps
+            };
             let fee_quote = i128::from(price.get())
                 .checked_mul(i128::from(qty.get()))
-                .and_then(|value| value.checked_mul(i128::from(self.config.maker_fee_bps)))
+                .and_then(|value| value.checked_mul(i128::from(fee_bps)))
                 .map(|value| value / 10_000)
                 .ok_or(SimulatorError::ArithmeticOverflow)?;
             reports.push(TimedVenueReport {
@@ -1004,5 +1034,37 @@ mod tests {
                 received_ns: 99,
             })
         );
+    }
+
+    #[test]
+    fn crossing_touch_order_receives_price_improvement_and_taker_fee() {
+        let mut venue = SimulatedVenue::new(config(FillModel::Touch), "SIM", "paper", "BTC")
+            .with_taker_fee_bps(10);
+        venue
+            .submit(request("cross-buy", Side::Buy, 10_500, 2), 10)
+            .unwrap();
+        // Submit advances monotonic clock so older submissions are rejected.
+        assert!(matches!(
+            venue.submit(request("back-in-time", Side::Buy, 10_000, 1), 9),
+            Err(SimulatorError::InvalidMarketTime { .. })
+        ));
+        venue
+            .on_market(MarketObservation {
+                at_ns: 20,
+                best_bid: price(9_900),
+                best_ask: price(10_000),
+                trade: None,
+            })
+            .unwrap();
+        let reports = venue.drain_reports(100);
+        let fill = reports
+            .into_iter()
+            .find_map(|r| match r.report {
+                VenueReport::Fill(f) => Some(f),
+                _ => None,
+            })
+            .expect("crossing buy must fill");
+        assert_eq!(fill.price, price(10_000));
+        assert_eq!(fill.fee_quote, 20);
     }
 }

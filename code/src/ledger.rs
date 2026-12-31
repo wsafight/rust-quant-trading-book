@@ -521,7 +521,10 @@ mod tests {
         let huge = Rational::new(1, huge_denom).unwrap();
         // Reducing before multiplication avoids overflowing `denom * 3`.
         assert_eq!(
-            Rational::new(6, huge_denom).unwrap().checked_div_integer(3).unwrap(),
+            Rational::new(6, huge_denom)
+                .unwrap()
+                .checked_div_integer(3)
+                .unwrap(),
             Rational::new(2, huge_denom).unwrap()
         );
         assert_eq!(

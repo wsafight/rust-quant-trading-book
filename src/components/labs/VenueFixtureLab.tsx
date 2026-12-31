@@ -6,6 +6,7 @@ interface FixtureCase {
   label: string;
   rawJson: string;
   ok: boolean;
+  plainResult: string;
   normalized: string;
   note: string;
 }
@@ -23,6 +24,7 @@ const FIXTURES: FixtureCase[] = [
   "a": [["60001.00", "0.750"]]
 }`,
     ok: true,
+    plainResult: '放行通过 · 标的 BTCUSDT · 序号区间 101→102 · 买一 60000.50 (1.250) / 卖一 60001.00 (0.750) 已无损转为整数刻度',
     normalized: `Ok(NormalizedDepthDelta {
   symbol: "BTCUSDT",
   event_time_ms: 1710000000123,
@@ -33,7 +35,7 @@ const FIXTURES: FixtureCase[] = [
     asks: [(PriceTicks(6000100), 750)],
   }
 })`,
-    note: '字符串小数按 DecimalScale(price=2, qty=3) 严格无损解析为整数 ticks/lots，全程零 f64 浮点误差。',
+    note: '字符串小数按既定步长（价格 2 位小数、数量 3 位小数）严格无损解析为整数刻度，全程零浮点舍入误差。',
   },
   {
     id: 'too-precise',
@@ -47,6 +49,7 @@ const FIXTURES: FixtureCase[] = [
   "a": []
 }`,
     ok: false,
+    plainResult: '入口拒收 · 价格 "60000.505" 超过 2 位最小价格步长，拒绝静默四舍五入并触发告警',
     normalized: `Err(FixtureError::TooPrecise {
   value: "60000.505",
   decimals: 2
@@ -65,8 +68,9 @@ const FIXTURES: FixtureCase[] = [
   "a": []
 }`,
     ok: false,
+    plainResult: '入口拒收 · 现货/正价合约报价出现 0.00，禁止进入本地订单簿',
     normalized: `Err(FixtureError::ZeroPrice)`,
-    note: 'PriceTicks::new(0) 在领域类型构造边界直接拦死，零价格永远进不了订单簿。',
+    note: '在现货及仅限正价合约中，零价格在入口边界直接拦死，永远进不了订单簿。',
   },
   {
     id: 'missing-field',
@@ -80,10 +84,11 @@ const FIXTURES: FixtureCase[] = [
   "a": []
 }`,
     ok: false,
+    plainResult: '入口拒收 · 缺少必填字段 "s"（上游改成了 "symbol"），拒绝静默读出空值',
     normalized: `Err(FixtureError::InvalidJson(
   "missing field \`s\` at line 8 column 1"
 ))`,
-    note: '交易所把字段 "s" 改名成 "symbol"：serde 强类型反序列化在入口立刻报错，不会像弱类型脚本那样读出 undefined。',
+    note: '交易所把字段 "s" 改名成 "symbol"：入口强契约解析立刻报错拦下，不会像弱类型脚本那样读出空值继续下单。',
   },
 ];
 
@@ -140,13 +145,21 @@ export default function VenueFixtureLab() {
             </pre>
           </div>
 
-          <div className={`rounded-xl bg-[#0d1117] border overflow-hidden ${active.ok ? 'border-emerald-500/40' : 'border-rose-500/40'}`}>
-            <div className={`px-3.5 py-2 text-[11px] font-mono border-b ${active.ok ? 'text-emerald-300 border-emerald-500/25' : 'text-rose-300 border-rose-500/25'}`}>
-              输出：venue_fixture::decode_delta()
+          <div className={`rounded-xl border overflow-hidden p-4 space-y-3 ${active.ok ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-rose-500/40 bg-rose-500/5'}`}>
+            <div className={`text-xs font-bold ${active.ok ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}`}>
+              海关翻译官裁决（白话摘要）
             </div>
-            <pre className={`m-0! p-3.5 text-xs overflow-x-auto bg-transparent! border-0! ${active.ok ? 'text-emerald-200' : 'text-rose-300'}`}>
-              <code>{active.normalized}</code>
-            </pre>
+            <p className="m-0! text-xs leading-relaxed text-slate-800 dark:text-slate-200 font-medium">
+              {active.plainResult}
+            </p>
+            <details className="rounded-lg bg-[#0d1117] border border-slate-800 overflow-hidden">
+              <summary className="cursor-pointer px-3 py-1.5 text-[11px] font-mono text-slate-400 hover:text-slate-200">
+                查看配套 Rust 工程结构化输出（可选）
+              </summary>
+              <pre className={`m-0! p-3 text-xs overflow-x-auto bg-transparent! border-0! ${active.ok ? 'text-emerald-200' : 'text-rose-300'}`}>
+                <code>{active.normalized}</code>
+              </pre>
+            </details>
           </div>
         </div>
 

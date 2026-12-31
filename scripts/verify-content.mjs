@@ -84,10 +84,13 @@ function checkMetadataSync(entries, mdxDir, linkKey, targetSet) {
       continue;
     }
     for (const [key, value] of Object.entries(entry)) {
-      if (['slug', 'quantCore', 'status'].includes(key)) continue;
+      if (['slug', 'quantCore', 'status', 'rustLinkKind'].includes(key)) continue;
       if (!isDeepStrictEqual(value, metadata?.[key])) {
         errors.push(`${key} mismatch for ${slug}: data=${JSON.stringify(value)} vs mdx=${JSON.stringify(metadata?.[key])}`);
       }
+    }
+    if ('rustLinkKind' in entry && entry.rustLinkKind && !['direct', 'related'].includes(entry.rustLinkKind)) {
+      errors.push(`Invalid rustLinkKind="${entry.rustLinkKind}" for ${slug}`);
     }
     if ((dataLink || '') !== (metadata?.[linkKey] || '')) {
       errors.push(`${linkKey} mismatch for ${slug}`);

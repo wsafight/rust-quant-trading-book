@@ -15,12 +15,13 @@ export default function BacktestModelsLab() {
 
     for (let i = 1; i <= steps; i++) {
       const wave = Math.sin(i * 0.7) * 0.6;
-      // Assume 10 single-sided turns per period so 1 bps fee = 0.10% period drag.
+      // Assume 10 single-sided turns per period so 1 bps fee = 0.10% period drag uniformly across limit-order fill assumptions.
       // Microstructure ordering: Touch (most optimistic) >= L2Queue (interpolates by queue_ahead) >= TradeThrough (most conservative).
       const queueFrac = Math.min(1, queueAhead / 40);
-      const rTouch = 1.9 - feeBps * 0.10 + wave;
-      const rTT = 1.05 - latencyMs * 0.015 - feeBps * 0.14 + wave * 0.85;
-      const rL2Front = 1.65 - latencyMs * 0.012 - feeBps * 0.11 + wave * 0.92;
+      const feeDrag = feeBps * 0.10;
+      const rTouch = 1.65 - feeDrag + wave;
+      const rTT = 0.25 - latencyMs * 0.018 - feeDrag + wave * 0.85;
+      const rL2Front = 0.85 - latencyMs * 0.018 - feeDrag + wave * 0.92;
       const rL2 = Math.min(rTouch, Math.max(rTT, rL2Front * (1 - queueFrac) + rTT * queueFrac));
 
       touch.push(touch[i - 1] * (1 + rTouch / 100));

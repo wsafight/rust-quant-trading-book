@@ -16,6 +16,7 @@ rustChapterTitle: "R05：确定性撮合模拟器与 L2 排队模型"
 ---
 
 import Term from '../../components/ui/Term';
+import LessonLink from '../../components/ui/LessonLink.astro';
 import AdverseSelectionLab from '../../components/labs/AdverseSelectionLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
@@ -55,6 +56,12 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 `Markout(Δt) = s × [m(t + Δt) − p_fill]`
 
+把它和成交瞬间的中间价 `m(t)` 拆开，就得到做市商最核心的盈亏分解恒等式：
+
+`Markout(Δt) = s × [m(t) − p_fill]（有效半价差收益） − s × [m(t) − m(t + Δt)]（逆向选择损失）`
+
+换句话说：挂单做市赚的是**有效半价差**，亏的是成交后价格朝不利方向跑掉的**逆向选择成本**——只有当有效半价差大于逆向选择损失时，这一笔被动成交才算真正赚钱。
+
 举个手算例子：你在 `100.00` 挂买单成交（`s = +1`），5 秒后中间价跌到 `99.40`，则 `5s Markout = +1 × (99.40 − 100.00) = −0.60` 元（约 `−60 bps`）；相反，若你按 `502` 卖金条（`s = −1`），10 秒后市价涨到 `515`，则 `Markout = −1 × (515 − 502) = −13` 元。
 
 它的道理特别像相亲或做生意时的“事后验货”：
@@ -85,4 +92,4 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 - **别迷信“挂限价单就能白捡便宜”**：用 <Term client:visible id="limit-order">限价单</Term> 确实能省下吃单滑点，但你接盘的往往是急着砸盘的人，一定要结合成交后的走势（Markout）看自己是不是一直在“接飞刀”。
 - **重大消息公布前先撤掉静止挂单**：比如财报发布、美联储议息或突发新闻前，别把挂单傻傻留在盘口上——你改价的手速永远拼不过专业机构，留下单子就等于给抢跑者发红包。
-- **成交太痛快时反而要警觉**：当你挂在偏离当前价的位置却被瞬间吃光，第一反应不是庆祝“捡漏了”，而是立刻检查是不是突发了重大利空或利好。
+- **成交太痛快时反而要警觉**：当你挂在偏离当前价的位置却被瞬间吃光，第一反应不是庆祝“捡漏了”，而是立刻检查是不是突发了重大利空或利好。下一篇 <LessonLink slug="03-order-types-twap-vwap">03 课</LessonLink>，我们来看大单拆成小单慢慢买究竟能不能省钱。

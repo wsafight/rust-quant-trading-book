@@ -109,7 +109,7 @@ test('example values and breach guidance match lesson instructions', () => {
   mount('labs/TrendVsReversionLab');
   assert.match(text(), /笔数胜率 7%/); assert.match(text(), /笔数胜率 93%/);
   click('长期宽幅震荡市');
-  assert.match(text(), /净值 129\.3/); assert.match(text(), /笔数胜率 96%/);
+  assert.match(text(), /净值 124\.2/); assert.match(text(), /笔数胜率 96%/);
   mount('labs/PairsArbLab');
   click('注入协整结构破裂');
   assert.match(text(), /-\$259/);
@@ -463,6 +463,68 @@ test('regression guards for fourth-pass full optimization fixes', () => {
   assert.match(text(), /逆波动率风险平价/);
 });
 
+test('regression guards for fifth-pass structural overhaul and lab fixes', () => {
+  // 1) VolatilityDragLab: no double-negative "净亏 -xx%"
+  mount('labs/VolatilityDragLab');
+  assert.doesNotMatch(text(), /净亏 -/);
+
+  // 2) RateGravityLab: under 5.5% hike, dividend stocks lose less than 10Y Treasury (aligning with 00C)
+  mount('labs/RateGravityLab');
+  click('暴力加息抗通胀');
+  const chgs = [...text().matchAll(/估值变动 ([+-]?\d+\.\d+)%/g)].map((m) => Number(m[1]));
+  assert.equal(chgs.length, 4);
+  assert.ok(chgs[2] > chgs[1] && chgs[1] > chgs[3], `Expected dividend(${chgs[2]}) > bond(${chgs[1]}) > growth(${chgs[3]})`);
+
+  // 3) BacktestModelsLab: default L2Queue is slightly positive and turns negative above 50ms latency
+  mount('labs/BacktestModelsLab');
+  const readL2 = () => [...text().matchAll(/([+-]?\d+)% 区间/g)].map((m) => Number(m[1]))[1];
+  const l2Default = readL2();
+  assert.ok(l2Default > 0 && l2Default < 15, `Expected slightly positive default L2Queue, got ${l2Default}%`);
+  setInput(0, 60);
+  assert.ok(readL2() < 0, `Expected L2Queue to turn negative at 60ms latency, got ${readL2()}%`);
+
+  // 4) OverfittingLab: zero-alpha plateau does not claim "全部稳定盈利"
+  mount('labs/OverfittingLab');
+  click('参数高原');
+  setInput(1, 0);
+  assert.doesNotMatch(text(), /全部稳定盈利/);
+
+  // 5) AlphaDecayMonitorLab: Scenario 2 keeps yellow execution-drift verdict even when live breaches lower band
+  mount('labs/AlphaDecayMonitorLab');
+  click('情景 2');
+  assert.match(text(), /黄灯：假设执行成本增加/);
+  assert.match(text(), /理论账本/);
+
+  // 6) OfiAlphaLab: zero net OFI zeros out effective directional IC
+  mount('labs/OfiAlphaLab');
+  setInput(0, 10); setInput(1, 10); setInput(2, 10); setInput(3, 10);
+  assert.match(text(), /剩余信号 IC（随延迟衰减）0\.000/);
+
+  // 7) E2eFaultRecoveryLab: step 3 blocks out-of-order resync before steps 1 & 2
+  mount('labs/E2eFaultRecoveryLab');
+  click('注入断网与撤单超时');
+  click('③ 重建盘口快照');
+  assert.match(text(), /顺序拦截/);
+
+  // 8) OmsStateMachineLab: allows defensive CancelReq from Uncertain without unlocking
+  mount('labs/OmsStateMachineLab');
+  click('+ Timeout');
+  click('+ CancelReq');
+  assert.match(text(), /防御性撤单/);
+  click('+ NewAck');
+  assert.match(text(), /不能解除风险锁/);
+
+  // 9) PaperMonitorLab: default 35 bps triggers earlier (day 17) than 10 bps baseline (day 22)
+  mount('labs/PaperMonitorLab');
+  assert.match(text(), /第 22 日触线/);
+  assert.match(text(), /第 17 日首次触线/);
+
+  // 10) MarketDataSyncLab: crossed book explicitly shows intercepted crossed prices
+  mount('labs/MarketDataSyncLab');
+  click('注入盘口倒挂');
+  assert.match(text(), /100\.25 ≥ 100\.10/);
+});
+
 test('graduation report and dated CSV agree with independent reference numbers', () => {
   const { study, parseCloses } = load('src/lib/trend.ts');
   for (const line of ['2,100', '1,0', '1,2,3', '1,1\n1,2']) assert.throws(() => parseCloses(`day,close\n${line}`));
@@ -638,7 +700,7 @@ test('calculation and Rust repairs reject malformed input and keep first vs late
   setInput(0,4); click('提交答案',first); click('重新作答',first);
   setInput(0,8); click('提交答案',first);
   assert.deepEqual(progress.loadProgress().attempts['practice-00A'],{first:false,latest:true});
-  setInput(0,'r1','select'); setInput(0,'&[i64]'); click('提交答案');
+  setInput(0,'r0','select'); setInput(0,'&[i64]'); click('提交答案');
   assert.equal(progress.loadProgress().attempts['practice-R00'].first,true);
   setInput(0,'mistakes','select'); assert.match(text(), /重做填空或纠错题/);
 });
@@ -654,7 +716,7 @@ test('dashboard counts attempted questions only and targets the actual weak item
   assert.ok([...document.querySelectorAll('a')].some(a => a.getAttribute('href') === '/book/review/?group=s1&question=practice-01'));
   assert.match(text(), /已通过/);
   const rows=document.querySelectorAll('tbody tr');
-  assert.equal(rows.length,12);
+  assert.equal(rows.length,14);
   assert.match(rows[0].textContent,/——/);
   assert.match(rows[1].textContent,/0%50%/);
   act(()=>progress.resetProgress());

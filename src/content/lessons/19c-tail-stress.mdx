@@ -1,8 +1,8 @@
 ---
 lessonNumber: 19
 lessonCode: "19C"
-stage: 5
-stageName: "进阶策略直觉与期权入门"
+stage: 6
+stageName: "组合风险、期权与实盘监控"
 title: "极端行情：如果股债一起跌，还能承受多少？"
 subtitle: "构造压力情景并反推可承受的风险敞口"
 readMinutes: 7
@@ -60,9 +60,9 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
   client:visible
   question="10 万元组合先遭遇市场价格下跌 20%（剩余市值 80,000 元），被迫清仓时遭遇 1.5% 的流动性退出滑点，请问市场冲击与退出滑点合计总损失是多少？"
   options={[
-    { label: "A", text: "21,500 元（按初始 10 万元计退出滑点）" },
-    { label: "B", text: "21,200 元（按暴跌后剩余市值计退出滑点）" },
-    { label: "C", text: "18,800 元（退出滑点冲抵部分价格跌幅）" }
+    { label: "A", text: "21,500 元" },
+    { label: "B", text: "21,200 元" },
+    { label: "C", text: "20,000 元" }
   ]}
   correctIndex={1}
   explanation="退出滑点发生在暴跌后的真实成交额上：80,000 × 1.5% = 1,200 元，加上价格冲击损失 20,000 元，总损失为 21,200 元（21.2%）。"

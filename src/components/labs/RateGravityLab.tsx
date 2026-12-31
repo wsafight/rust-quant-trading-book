@@ -19,9 +19,9 @@ export default function RateGravityLab() {
     const cashYield = Math.max(0.2, rate - 0.2);
     const cashPriceChg = 0;
     const bondChg = Math.max(-35, Math.min(35, -8.5 * dr + 0.35 * dr * dr));
-    // Dividend stocks have longer pure-DCF duration than a 10Y bond, but nominal earnings/dividends adjust with
-    // inflation & growth so their empirical rate sensitivity sits around ~-9% / +100bps (still far milder than growth)
-    const dividendChg = Math.max(-35, Math.min(35, -9.0 * dr + 0.4 * dr * dr));
+    // Dividend stocks: pure-DCF perpetuity duration is long, but near-term cash dividends + nominal earnings inflation
+    // buffer keep empirical rate-hike sensitivity milder than a fixed-coupon 10Y Treasury (aligning with 00C AssetClassesLab).
+    const dividendChg = Math.max(-35, Math.min(35, -6.5 * dr + 0.25 * dr * dr));
     const growthChg = Math.max(-55, Math.min(65, -16.5 * dr + 1.1 * dr * dr));
 
     return [
@@ -46,7 +46,7 @@ export default function RateGravityLab() {
         durationTag: '现金流靠前（相对成长股久期更短）',
         priceChg: dividendChg,
         extra: '近端分红 + 通胀期盈利缓冲',
-        reason: '虽然永续股息的纯折现久期不短于国债，但近端现金流占比高且名义盈利可随通胀抬升，相对高估值成长股更抗跌。',
+        reason: '虽然永续股息的纯折现久期不短于国债，但近端现金分红高且通胀加息期名义盈利常能上调缓冲，因此经验上既比成长股更抗跌，也常比固定票息 10 年国债温和。',
         color: 'bg-emerald-500',
       },
       {
