@@ -137,3 +137,25 @@ test('shuffled quizzes retain scores, lock until retry and link mistakes under a
     assert.ok(document.querySelectorAll('[id^="quiz-stage-"]').length);
   }
 });
+
+test('fault labs require recovery, both timelines, and actual rejection cases', () => {
+  mount('labs/MarketDataSyncLab');
+  click('正常连续 Delta'); click('拉取全量'); click('Sequence Gap');
+  assert.deepEqual(progress.loadProgress().completedLabs, []);
+  click('拉取全量');
+  assert.deepEqual(progress.loadProgress().completedLabs, ['lab-market-data-sync']);
+  mount('labs/OmsStateMachineLab');
+  click('+ CancelAck'); click('+ NewAck');
+  assert.match(text(), /绝不回退 Cancelled/);
+  mount('labs/SingleWriterReplayLab');
+  for (let i = 0; i < 3; i++) click('单步执行');
+  assert.ok(!progress.loadProgress().completedLabs.includes('lab-single-writer-replay'));
+  click('Single-Writer');
+  for (let i = 0; i < 3; i++) click('单步执行');
+  assert.ok(progress.loadProgress().completedLabs.includes('lab-single-writer-replay'));
+  mount('labs/VenueFixtureLab');
+  click('零价格'); click('精度超标');
+  assert.ok(!progress.loadProgress().completedLabs.includes('lab-venue-fixture'));
+  click('协议字段');
+  assert.ok(progress.loadProgress().completedLabs.includes('lab-venue-fixture'));
+});
