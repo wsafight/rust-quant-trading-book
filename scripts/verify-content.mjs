@@ -35,8 +35,8 @@ async function loadData(file) {
   return import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
 }
 
-const { CURRICULUM } = await loadData('src/data/curriculum.ts');
-const { RUST_CURRICULUM } = await loadData('src/data/rustCurriculum.ts');
+const { CURRICULUM, STAGES } = await loadData('src/data/curriculum.ts');
+const { RUST_CURRICULUM, RUST_PARTS } = await loadData('src/data/rustCurriculum.ts');
 const { GLOSSARY } = await loadData('src/data/glossary.ts');
 
 // 1. Verify slug sets match between curriculum files and MDX directories
@@ -123,7 +123,7 @@ for (const f of srcFiles.filter((p) => p.endsWith('.mdx'))) {
 // 4. Verify code/ file references exist on disk
 for (const f of srcFiles.filter((p) => /\.(mdx|ts|tsx|astro)$/.test(p))) {
   const txt = fs.readFileSync(f, 'utf8');
-  for (const m of txt.matchAll(/\b(code\/[a-zA-Z0-9_/.-]+\.(rs|toml|json|jsonl|md))\b/g)) {
+  for (const m of txt.matchAll(/\b(code\/[a-zA-Z0-9_/.-]+\.(rs|toml|json|jsonl|md|csv))\b/g)) {
     if (!fs.existsSync(m[1])) {
       errors.push(`Missing companion file reference "${m[1]}" in ${f}`);
     }
@@ -152,8 +152,8 @@ for (const file of labFiles) {
   const full = path.join('src/components/labs', file);
   const txt = fs.readFileSync(full, 'utf8');
   const ids = new Set([...txt.matchAll(/markLabComplete\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => m[1]));
-  if (ids.size === 0) {
-    errors.push(`Lab component missing markLabComplete("<id>") call: ${full}`);
+  if (ids.size !== 1) {
+    errors.push(`Lab must have exactly one unique markLabComplete("<id>") call: ${full}`);
   }
   for (const id of ids) {
     if (labIdToFile.has(id)) {
@@ -166,6 +166,70 @@ for (const file of labFiles) {
 if (labFiles.length !== lessonFiles.length) {
   errors.push(`Lab count (${labFiles.length}) does not match lesson count (${lessonFiles.length})`);
 }
+
+// 7. Check the actual destinations, not just two copies of a stale link title.
+const { REVIEW } = await loadData('src/data/review.ts');
+const { optionOrder } = await loadData('src/lib/quiz.ts');
+const usedLabs = new Set();
+const codes = new Set();
+const questions = new Set();
+const positions = [0, 0, 0, 0];
+function checkQuestion(question, choices, correct, code) {
+  if (!question || questions.has(question) || choices.length < 2 || choices.length > 4 ||
+      new Set(choices).size !== choices.length || !Number.isInteger(correct) || correct < 0 || correct >= choices.length) {
+    errors.push(`Invalid quiz or duplicate question: ${code}`);
+    return;
+  }
+  questions.add(question);
+  positions[optionOrder(question, choices.length).indexOf(correct)]++;
+}
+for (const item of [...CURRICULUM, ...RUST_CURRICULUM]) {
+  const rust = 'chapterCode' in item;
+  const code = item.chapterCode ?? item.lessonCode;
+  if (codes.has(code)) errors.push(`Duplicate code: ${code}`);
+  codes.add(code);
+  const group = rust ? RUST_PARTS.find(p => p.part === item.part) : STAGES.find(s => s.stage === item.stage);
+  if (group?.name !== (item.partName ?? item.stageName)) errors.push(`Invalid group: ${code}`);
+  const target = rust ? CURRICULUM.find(l => l.slug === item.quantLessonSlug) : RUST_CURRICULUM.find(c => c.slug === item.rustChapterSlug);
+  if (!target || (item.quantLessonTitle ?? item.rustChapterTitle) !== `${target.chapterCode ?? target.lessonCode}：${target.title}`) {
+    errors.push(`Cross-book title or destination mismatch: ${code}`);
+  }
+  const txt = fs.readFileSync(`src/content/${rust ? 'rust-chapters' : 'lessons'}/${item.slug}.mdx`, 'utf8');
+  const quizzes = [...txt.matchAll(/<PredictQuiz\b([\s\S]*?)\n\/>/g)];
+  // Parse JSX literals instead of evaluating MDX or assuming a particular quote style.
+  const jsx = ts.createSourceFile('quiz.tsx', `<PredictQuiz ${quizzes[0]?.[1] ?? ''} />`, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const tag = jsx.statements[0]?.expression;
+  const attributes = new Map();
+  if (tag && ts.isJsxSelfClosingElement(tag)) {
+    for (const attr of tag.attributes.properties) {
+      if (!ts.isJsxAttribute(attr) || !attr.initializer) continue;
+      attributes.set(attr.name.getText(), ts.isJsxExpression(attr.initializer) ? attr.initializer.expression : attr.initializer);
+    }
+  }
+  if (quizzes.length !== 1 || attributes.get('quizId')?.text !== code || !attributes.get('explanation')?.text) {
+    errors.push(`Expected one labeled quiz with explanation: ${code}`);
+  }
+  const choices = attributes.get('options')?.elements?.map(opt =>
+    opt.properties?.find(p => p.name?.getText() === 'text')?.initializer?.text,
+  ) ?? [];
+  if (!choices.every(x => x?.trim())) errors.push(`Empty quiz option: ${code}`);
+  checkQuestion(attributes.get('question')?.text, choices, Number(attributes.get('correctIndex')?.text), code);
+  const exam = REVIEW[code];
+  if (!exam || exam.length !== 5 || !exam.every(x => x.trim())) errors.push(`Missing review for ${code}`);
+  else checkQuestion(exam[0], exam.slice(1, 4), 0, `stage-${code}`);
+  if (rust) {
+    if (!txt.includes('cargo ') || !txt.includes('/blob/main/code/')) errors.push(`Missing local exercise: ${code}`);
+  } else {
+    const mounts = [...txt.matchAll(/<(\w+Lab)\b/g)];
+    const component = mounts[0]?.[1];
+    if (mounts.length !== 1 || usedLabs.has(component) || !labFiles.includes(`${component}.tsx`) ||
+        !txt.includes(`import ${component} from '../../components/labs/${component}'`)) errors.push(`Invalid lab mapping for ${code}`);
+    usedLabs.add(component);
+  }
+}
+for (const code of Object.keys(REVIEW)) if (!codes.has(code)) errors.push(`Orphan review: ${code}`);
+if (Math.max(...positions) > questions.size / 2) errors.push('One displayed answer position exceeds 50%');
+console.log(`Quiz positions A–D: ${positions.join(' / ')} (${questions.size} questions).`);
 
 if (errors.length > 0) {
   console.error(`Content verification failed with ${errors.length} error(s):`);
