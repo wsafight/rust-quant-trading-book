@@ -118,9 +118,9 @@ cargo run --locked --manifest-path code/Cargo.toml --bin demo
   client:visible
   question="为什么 latest 接收切片？"
   options={[
-    { label: "A", text: "调用后仍能使用原来的 Vec" },
+    { label: "A", text: "调用后仍能使用原 Vec" },
     { label: "B", text: "切片能自动检查价格是否合法" },
-    { label: "C", text: "一定能避免所有分配" }
+    { label: "C", text: "一定能避免全部堆分配" }
   ]}
   correctIndex={0}
   explanation="借用约束访问权限，数据有效性仍需单独检查。"

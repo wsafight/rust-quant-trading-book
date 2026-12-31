@@ -102,7 +102,7 @@ pub fn benjamini_hochberg(p_values: &[f64], alpha: f64) -> Result<Vec<bool>, Fdr
       id: "r11-total-cmp",
       match: "a.1.total_cmp(&b.1)",
       label: "f64::total_cmp",
-      plain: "Rust 标准库提供的 IEEE-754 全序比较方法，直接返回 Ordering（而非 Option<Ordering>），绝不 panic。",
+      plain: "Rust 标准库提供的 IEEE-754 全序比较方法，直接返回 Ordering（而非 Option<Ordering>），绝不 panic。注意 total_cmp 会把 -NaN 排在负无穷前、把 -0.0 排在 +0.0 前，因此必须先用 !p.is_finite() 拦掉非有限数再排序；标准库 slice::sort_by 本身已稳定，追加 .then_with(|| a.0.cmp(&b.0)) 则保证即便换成 sort_unstable_by 仍确定按原始下标决胜。",
       guard: "配合 .then_with(|| a.0.cmp(&b.0)) 在 p 值相等时按原始下标决胜，彻底消除浮点排序的 panic 与非确定性。",
       firstAppearance: true,
     },
@@ -129,9 +129,9 @@ pub fn benjamini_hochberg(p_values: &[f64], alpha: f64) -> Result<Vec<bool>, Fdr
   question="假如某位同事把入口校验简写成了 `if p < 0.0 || p > 1.0 { return Err(...); }`，漏掉了 `!p.is_finite()`。当上游不小心传入 `f64::NAN` 时，这行校验会发生什么？"
   options={[
     { label: "A", text: "NaN < 0.0 为 true，所以会被成功拦截并返回 Err" },
-    { label: "B", text: "NaN 与任何数比较（<、>、==）都返回 false，因此校验会被直接绕过！" },
+    { label: "B", text: "NaN 与任何数比较都返回 false，校验会被直接绕过" },
     { label: "C", text: "Rust 编译器会检测到 NaN 比较并拒绝编译" },
-    { label: "D", text: "程序会在比较运算符 < 处立刻 panic" }
+    { label: "D", text: "程序会在运行到 < 比较运算符时触发异常并 panic" }
   ]}
   correctIndex={1}
   explanation="按照 IEEE-754 浮点标准，NaN 与任何数值做 <、<=、>、>=、== 比较结果一律是 false。因此 `if p < 0.0 || p > 1.0` 对 NaN 完全失效！必须使用 `!p.is_finite()` 或 `!(0.0..=1.0).contains(&p)` 这种否定合法区间的写法才能把 NaN 彻底拦在门外。"
@@ -145,7 +145,7 @@ pub fn benjamini_hochberg(p_values: &[f64], alpha: f64) -> Result<Vec<bool>, Fdr
 
 ## 5. 本地实践：统计门槛
 
-配套源码：[code/src/research.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/research.rs)、[code/examples/multiple_testing.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/multiple_testing.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+配套源码：[code/src/research.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/research.rs)、[code/examples/multiple_testing.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/multiple_testing.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照接口细节：`code/src/research.rs` 返回 `BhResult { rejected_indices, cutoff }`，其中 `cutoff` 存的是**通过检验的最大观测 p 值**（例如 `Some(0.030)`，而非理论阈值线 `k·α/m = 0.0375`）；`multiple_testing` 示例仅通过断言验收，成功时以退出码 0 静默结束。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml bh_rejects

@@ -124,10 +124,13 @@ pub fn parse_fixed_ticks(raw: &str, scale: u8) -> Result<i64, ParseTickError> {
     }
 
     let frac_bytes = frac_part.as_bytes();
+    // 先整段校验小数部分均为 ASCII 数字，再检查超精度，避免 "10.2.3" 或 "10.123abc" 被误报成 PrecisionExceeded
+    if frac_bytes.iter().any(|b| !b.is_ascii_digit()) {
+        return Err(ParseTickError::EmptyOrInvalidChar);
+    }
     for i in 0..(scale as usize) {
         let digit = match frac_bytes.get(i) {
-            Some(&b) if b.is_ascii_digit() => (b - b'0') as i64,
-            Some(_) => return Err(ParseTickError::EmptyOrInvalidChar),
+            Some(&b) => (b - b'0') as i64,
             None => 0,
         };
         acc = acc
@@ -138,9 +141,6 @@ pub fn parse_fixed_ticks(raw: &str, scale: u8) -> Result<i64, ParseTickError> {
 
     if frac_bytes.len() > scale as usize {
         for &b in &frac_bytes[scale as usize..] {
-            if !b.is_ascii_digit() {
-                return Err(ParseTickError::EmptyOrInvalidChar);
-            }
             if b != b'0' {
                 return Err(ParseTickError::PrecisionExceeded);
             }
@@ -194,9 +194,9 @@ pub fn parse_fixed_ticks(raw: &str, scale: u8) -> Result<i64, ParseTickError> {
   question={'标的最小变动价位为 0.01（scale = 2）。某天交易所推送了一档卖价字符串 "68420.500" 和另一档异常字符串 "68420.505"。上面的 parse_fixed_ticks(raw, 2) 会如何处理？'}
   options={[
     { label: "A", text: "两者都返回 Err(PrecisionExceeded)，因为小数位数都超过了 2 位" },
-    { label: "B", text: "\"68420.500\" 返回 Ok(6842050)，\"68420.505\" 返回 Err(PrecisionExceeded)" },
-    { label: "C", text: "\"68420.500\" 返回 Ok(6842050)，\"68420.505\" 自动四舍五入返回 Ok(6842051)" },
-    { label: "D", text: "两者都会因为缺少负号检查而触发 Overflow" }
+    { label: "B", text: "前者返回 Ok(6842050)，后者返回 Err(PrecisionExceeded)" },
+    { label: "C", text: "前者返回 Ok(6842050)，后者四舍五入返回 Ok(6842051)" },
+    { label: "D", text: "两者都会因缺少正负号分支而返回 Err(Overflow)" }
   ]}
   correctIndex={1}
   explanation={'交易所经常在价格字符串末尾补 0 对齐展示精度（如 "68420.500" 数学上精确等于 68420.50），因此尾随的 \'0\' 被合法接受并解析为 6842050；而 "68420.505" 在第 3 位小数出现了非零数字 \'5\'，继续截断或四舍五入都会导致盘口失真，必须立刻返回 Err(PrecisionExceeded) 拒绝该帧。'}
@@ -210,7 +210,7 @@ pub fn parse_fixed_ticks(raw: &str, scale: u8) -> Result<i64, ParseTickError> {
 
 ## 5. 本地实践：小数精度
 
-配套源码：[code/src/venue_fixture.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/venue_fixture.rs)、[code/examples/venue_fixture.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/venue_fixture.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。配套源码的 `parse_decimal` 现已同步拒收 `"10."` 等悬空小数点；两者的细微差异在于：教学片段先 `.trim()` 裁剪首尾空白且拒收 `'+'` 号前缀，而 `code/src/venue_fixture.rs` 严格按原始字节校验（不自动裁剪首尾空白，且显式按协议处理符号位）。另外须注意两处实盘边界：① 解析出 `"0.00"` 会得到 `Ok(0)`，价格字段必须再经 `PriceTicks::new` 拦截零价；② 仅检查小数位数隐含了 `tick_size = 10^-d` 假设，遇到最小变动价位为 `0.05` / `0.25` / `2.5` 的期货或期权合约时，还须追加 `ticks % tick_step == 0` 整除校验。
+配套源码：[code/src/venue_fixture.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/venue_fixture.rs)、[code/examples/venue_fixture.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/venue_fixture.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照命名与实现差异：完整工程将协议解码拆分为 `RawSnapshot`、`RawDepthDelta`、`NormalizedDepthDelta` 与 `DecimalScale`，由 `parse_decimal` 执行字节级定点解析（先单独拒收前导 `-`/`+` 符号，不自动 `.trim()` 首尾空白，并同样拒收 `"10."` 悬空小数点）。另外须注意两处实盘边界：① 解析出 `"0.00"` 会得到 `Ok(0)`，价格字段必须再经 `PriceTicks::new` 拦截零价；② 仅检查小数位数隐含了 `tick_size = 10^-d` 假设，遇到最小变动价位为 `0.05` / `0.25` / `2.5` 的期货或期权合约时，还须追加 `ticks % tick_step == 0` 整除校验。`venue_fixture` 示例仅通过断言验收，运行成功时以退出码 0 静默结束。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml decimal_parser_rejects

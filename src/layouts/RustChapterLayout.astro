@@ -334,28 +334,6 @@ const nextChapter =
           </button>
         </div>
 
-        {props.chapterCode === 'R00' && (
-          <div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 text-xs space-y-2">
-            <div class="font-bold text-slate-900 dark:text-white">
-              跑通环境后，按基础二选一下一站：
-            </div>
-            <div class="flex flex-wrap gap-3">
-              <a
-                href={withBase('/rust/r15-market-data')}
-                class="font-semibold text-emerald-700 dark:text-emerald-300 underline underline-offset-4"
-              >
-                入门路线 A → 直达 R15（Part 5 日频研究闭环，代码精炼零并发）
-              </a>
-              <a
-                href={withBase('/rust/r01-domain-modeling')}
-                class="font-semibold text-amber-700 dark:text-amber-300 underline underline-offset-4"
-              >
-                进阶路线 B → 继续 R01（Part 1–4 订单簿/OMS/风控交易引擎内核）
-              </a>
-            </div>
-          </div>
-        )}
-
         {props.chapterCode === 'R14' && (
           <div class="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 text-xs space-y-2">
             <div class="font-bold text-slate-900 dark:text-white">
@@ -389,51 +367,97 @@ const nextChapter =
           </div>
         )}
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {prevChapter ? (
-            <a
-              href={withBase(`/rust/${prevChapter.slug}`)}
-              class="group rounded-xl border border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40 p-4 hover:border-amber-500/50 transition-colors"
-            >
-              <div class="text-xs text-slate-400 mb-1">← 上一章</div>
-              <div class="font-semibold text-slate-900 dark:text-slate-100 group-hover:text-amber-600 dark:group-hover:text-amber-400">
-                {prevChapter.chapterCode}：{prevChapter.title}
-              </div>
-            </a>
-          ) : (
-            <a
-              href={withBase('/rust')}
-              class="group rounded-xl border border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40 p-4 hover:border-amber-500/50 transition-colors"
-            >
-              <div class="text-xs text-slate-400 mb-1">← 返回书二首页</div>
-              <div class="font-semibold text-slate-900 dark:text-slate-100">
-                查看全部 {RUST_CURRICULUM.length} 章 Rust 实战目录
-              </div>
-            </a>
-          )}
+        {props.chapterCode === 'R00' ? (
+          <div class="space-y-4">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              跑通环境后，按自身 Rust 基础二选一下一站（两条路线地位平等）：
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <a
+                href={withBase('/rust/r15-market-data')}
+                class="group rounded-xl border border-emerald-500/35 bg-emerald-500/5 p-4 hover:border-emerald-500/70 transition-colors"
+              >
+                <div class="text-xs font-semibold text-emerald-700 dark:text-emerald-300 mb-1">
+                  入门路线 A（零基础推荐）→
+                </div>
+                <div class="font-semibold text-slate-900 dark:text-slate-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400">
+                  R15：把历史行情变成有约束的输入
+                </div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Part 5 日频研究闭环（R15–R22），代码精炼零并发，直接对接主书毕业项目。
+                </div>
+              </a>
+              <a
+                href={withBase('/rust/r01-domain-modeling')}
+                class="group rounded-xl border border-amber-500/35 bg-amber-500/5 p-4 hover:border-amber-500/70 transition-colors"
+              >
+                <div class="text-xs font-semibold text-amber-700 dark:text-amber-300 mb-1">
+                  进阶路线 B（交易引擎内核）→
+                </div>
+                <div class="font-semibold text-slate-900 dark:text-slate-100 group-hover:text-amber-600 dark:group-hover:text-amber-400">
+                  R01：强类型领域建模与零浮点刻度
+                </div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Part 1–4 订单簿、双式账本、OMS 乱序状态机、硬风控与 Tokio 异步背压。
+                </div>
+              </a>
+            </div>
+            <div>
+              <a
+                href={withBase('/rust')}
+                class="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
+              >
+                ← 返回书二首页 · 查看全部 {RUST_CURRICULUM.length} 章目录
+              </a>
+            </div>
+          </div>
+        ) : (
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {prevChapter ? (
+              <a
+                href={withBase(`/rust/${prevChapter.slug}`)}
+                class="group rounded-xl border border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40 p-4 hover:border-amber-500/50 transition-colors"
+              >
+                <div class="text-xs text-slate-400 mb-1">← 上一章</div>
+                <div class="font-semibold text-slate-900 dark:text-slate-100 group-hover:text-amber-600 dark:group-hover:text-amber-400">
+                  {prevChapter.chapterCode}：{prevChapter.title}
+                </div>
+              </a>
+            ) : (
+              <a
+                href={withBase('/rust')}
+                class="group rounded-xl border border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40 p-4 hover:border-amber-500/50 transition-colors"
+              >
+                <div class="text-xs text-slate-400 mb-1">← 返回书二首页</div>
+                <div class="font-semibold text-slate-900 dark:text-slate-100">
+                  查看全部 {RUST_CURRICULUM.length} 章 Rust 实战目录
+                </div>
+              </a>
+            )}
 
-          {nextChapter ? (
-            <a
-              href={withBase(`/rust/${nextChapter.slug}`)}
-              class="group rounded-xl border border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40 p-4 text-right hover:border-amber-500/50 transition-colors"
-            >
-              <div class="text-xs text-slate-400 mb-1">下一章 →</div>
-              <div class="font-semibold text-slate-900 dark:text-slate-100 group-hover:text-amber-600 dark:group-hover:text-amber-400">
-                {nextChapter.chapterCode}：{nextChapter.title}
-              </div>
-            </a>
-          ) : (
-            <a
-              href={withBase('/')}
-              class="group rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 text-right hover:border-emerald-500/60 transition-colors"
-            >
-              <div class="text-xs text-emerald-600 dark:text-emerald-400 mb-1">实战书完结 · 回到交易主书 →</div>
-              <div class="font-semibold text-slate-900 dark:text-slate-100">
-                返回《零基础量化交易交互指南》
-              </div>
-            </a>
-          )}
-        </div>
+            {nextChapter ? (
+              <a
+                href={withBase(`/rust/${nextChapter.slug}`)}
+                class="group rounded-xl border border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40 p-4 text-right hover:border-amber-500/50 transition-colors"
+              >
+                <div class="text-xs text-slate-400 mb-1">下一章 →</div>
+                <div class="font-semibold text-slate-900 dark:text-slate-100 group-hover:text-amber-600 dark:group-hover:text-amber-400">
+                  {nextChapter.chapterCode}：{nextChapter.title}
+                </div>
+              </a>
+            ) : (
+              <a
+                href={withBase('/')}
+                class="group rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 text-right hover:border-emerald-500/60 transition-colors"
+              >
+                <div class="text-xs text-emerald-600 dark:text-emerald-400 mb-1">实战书完结 · 回到交易主书 →</div>
+                <div class="font-semibold text-slate-900 dark:text-slate-100">
+                  返回《零基础量化交易交互指南》
+                </div>
+              </a>
+            )}
+          </div>
+        )}
       </footer>
     </main>
 

@@ -23,7 +23,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 交易所推送 L2 盘口时，通常先给一份全量快照（Snapshot），再持续推送毫秒级增量变动（Delta）。新手维护本地盘口最容易犯三个致命错误：
 
-1. **用 `HashMap` 存价位，每次查买一卖一都要全表扫描排序**：行情剧烈波动时，延迟飙升，策略看到的永远是几毫秒前的旧盘口。
+1. **用 `HashMap` 存价位，查买一卖一需 `O(N)` 全表线性扫描、扫盘深度遍历还需额外排序**：行情剧烈波动时，延迟飙升，策略看到的永远是几毫秒前的旧盘口。
 2. **丢包后硬着头皮继续合并**：网络抖动丢掉第 `105` 号增量包，第 `106` 号包到达时如果只打一条警告日志就继续更新，盘口里会永远残留一笔“幽灵挂单”，策略以为能以 100.00 买到，实际发单瞬间滑点打穿到 100.80。
 3. **出现倒挂盘口（买一 ≥ 卖一）还不停机**：交叉盘口意味着本地状态已经严重腐化，此时如果还允许策略读取买一卖一，做市和套利策略会在几百毫秒内疯狂发单亏光本金。
 
@@ -33,7 +33,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 2. 核心 Rust 设计与在线语法点读
 
-下面是自包含的单序号增量教学示例，用 Rust 标准库的 `BTreeMap` 维护有序买卖盘。它假定快照已加载、价格和数量已完成领域校验；批量序号区间不在这段简化示例中。完整规则是：区间无效则作废；`last_sequence` 不超过已处理序号的旧包直接忽略；新包必须覆盖下一个期望序号，否则作废并重新同步。
+下面是自包含的单序号增量教学示例，用 Rust 标准库的 `BTreeMap` 维护有序买卖盘。它从 `valid: false` 起步，自带 `apply_snapshot` 与基础正价/正量校验，但省略了批量序号区间 `[first, last]`。完整规则是：区间无效则作废；`last_sequence` 不超过已处理序号的旧包直接忽略；新包必须覆盖下一个期望序号，否则作废并重新同步。
 
 <AnnotatedCode
   client:visible
@@ -227,8 +227,8 @@ impl OrderBook {
   question="在上面的 `apply_delta` 中，当收到 `seq = 106`（期望 `105`）导致 `SequenceGap` 错误后，紧接着网络恢复又发来了 `seq = 107`。此时系统会怎么处理？"
   options={[
     { label: 'A', text: '继续应用 seq = 107，把 last_seq 更新为 107，自动跳过缺失的 105。' },
-    { label: 'B', text: '因为发生 SequenceGap 时已经把 self.valid 置为 false，后续增量会直接返回 Err(BookError::Invalidated)，直到重建快照。' },
-    { label: 'C', text: '程序会 panic 崩溃退出。' },
+    { label: 'B', text: '因断档时盘口已置作废，后续增量直接返回 Err(BookError::Invalidated)。' },
+    { label: 'C', text: '程序会触发断档断言 panic 并立即终止行情处理线程。' },
     { label: 'D', text: '会把 107 缓存起来，但依然允许策略正常调用 top_of_book() 下单。' },
   ]}
   correctIndex={1}

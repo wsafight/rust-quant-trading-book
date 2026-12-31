@@ -155,9 +155,9 @@ impl<E> SingleWriterReplayer<E> {
   question="在回放引擎中，某条成交回报和某条盘口行情的 ts_ns 完全相同，但我们希望在同纳秒下永远先处理成交回报（source_rank = 1），再处理盘口行情（source_rank = 2）。如果忘记在 EventKey 里放 source_rank 和 seq，只用 ts_ns 排序，会发生什么？"
   options={[
     { label: "A", text: "编译器会报错，因为 BinaryHeap 要求键值必须全局唯一" },
-    { label: "B", text: "BinaryHeap 不保证相等键的相对弹出顺序，回放结果可能随插入顺序或堆内部调整而漂移" },
+    { label: "B", text: "堆不保证相等键的弹出顺序，回放结果可能随插入顺序漂移" },
     { label: "C", text: "Reverse 会自动按 FIFO 先进先出顺序弹出同时间戳事件" },
-    { label: "D", text: "程序会在运行时直接 panic 并提示键冲突" }
+    { label: "D", text: "程序会在第二次 push 同时间戳事件时直接 panic 报错" }
   ]}
   correctIndex={1}
   explanation="Rust 的 BinaryHeap 是不稳定的优先队列（unstable），对于比较结果相等的元素，它既不保证 FIFO 也不保证固定顺序。因此全序键必须包含 (ts_ns, source_rank, seq) 这样的决胜字段（tie-breaker），才能确保 100% 确定性回放。"
@@ -167,11 +167,11 @@ impl<E> SingleWriterReplayer<E> {
 
 - **用单写者代替共享锁**：把核心状态（盘口、OMS、风控、账本）收敛到单一所有权线程，靠 Rust `&mut self` 静态消灭数据竞争。
 - **定义严格全序键**：时间戳之外必须附带事件源优先级 `source_rank` 和单调序号 `seq`，用 `BinaryHeap<Reverse<...>>` 做确定性归并。
-- **对时钟倒退与重复键 Fail-Closed**：一旦检测到 `key <= last_dispatched`，立刻返回错误并停止状态推进，绝不带脏数据继续跑。
+- **对时钟倒退与重复键 Fail-Closed**：入队时立即拦截 `key < last_dispatched`（时钟倒退）与 `seen_keys` 重复事件键，绝不让脏事件进入堆或破坏已推进状态。
 
 ## 5. 本地实践：回放顺序
 
-配套源码：[code/src/replay.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/replay.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+配套源码：[code/src/replay.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/replay.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照命名映射：教学片段的 `SingleWriterReplayer` / `push` / `EventKey` / `ClockRegression` / `DuplicateEventKey` 在完整工程中分别对应 `Replay` / `schedule` / `(at_ns, priority, local_sequence)`（经 `ScheduledEvent` 暴露并由 `ReplayClock` 追踪时钟）/ `EventInPast` / `DuplicateKey`。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml shuffled_insertion

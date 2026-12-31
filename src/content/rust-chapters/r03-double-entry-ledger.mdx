@@ -72,6 +72,10 @@ fn reduce(n: i128, d: i128) -> (i128, i128) {
 }
 
 impl PositionLedger {
+    pub fn journal(&self) -> &[LedgerEntry] {
+        &self.journal
+    }
+
     // 初始资金为零，现金加上带符号的开仓成本即累计已实现净盈亏。
     pub fn realized(&self) -> Option<(i128, i128)> {
         let (n, d) = self.open_cost.unwrap_or((0, 1));
@@ -158,7 +162,7 @@ impl PositionLedger {
 
 这里限定单账户、单品种、零初始资金，手续费必须非负并立即扣现金（若交易所存在挂单返佣 Maker Rebate，应在生产账本里单独建模为有符号返佣字段，避免把输入脏数据误当返佣）。约分函数 `reduce` 显式用 `unsigned_abs()` 求正最大公约数，确保亏损时分母始终保持正号（例如 `-3/2` 而非 `3/-2`），且在极端边界值 `i128::MIN` 上也不会触发除法溢出。
 
-不过固定宽度 `i128` 有理数也有明确的工程边界：虽然每次运算都会约分，且配套源码 `code/src/ledger.rs` 的 `Rational::checked_add` 会在通分前先按 `gcd` 求最小公倍数（LCM）来延缓分母增长，但在**不归零、高频交替加仓与不规则手数部分平仓**的场景下，分母仍可能持续膨胀并最终触发 `i128` 溢出报错（因此代码在写入前必须先算完下一状态，失败时原子回滚；读取 `realized()` 也可能返回 `None`）。生产级高频做市账本若面临单日上万次不归零部分平仓，通常会改用**整数 FIFO/LIFO 批次队列**，或在更高精度固定子刻度（如 1/10,000 tick）显式舍入并单设“舍入差额科目”保持试算平衡。配套工程以复合成交键隔离账户、品种和场所，并分列费用；这里是仓位子账，未实现完整会计科目表或磁盘事务。
+不过固定宽度 `i128` 有理数也有明确的工程边界：虽然每次运算都会约分，且配套源码 `code/src/ledger.rs` 的 `Rational::checked_add` 会在通分前先按 `gcd` 求最小公倍数（LCM）来延缓分母增长，但在**不归零、高频交替加仓与不规则手数部分平仓**的场景下，分母仍可能持续膨胀并最终触发 `i128` 溢出报错（因此代码在写入前必须先算完下一状态，失败时原子回滚；读取 `realized()` 也可能返回 `None`）。生产级高频做市账本若面临单日上万次不归零部分平仓，通常会改用**整数 FIFO/LIFO 批次队列**，或在更高精度固定子刻度（如 1/10,000 tick）显式舍入并单设“舍入差额科目”保持试算平衡。配套工程的 `Ledger` 仍是单账户单品种仓位子账，以复合 `ExecutionKey` 隔离幂等去重键空间（多账户/多品种系统须按 `(account, instrument)` 分别持有独立 `Ledger` 实例），并把成交价差盈亏与费用分列；这里未实现完整会计科目表或磁盘事务。
 
 ## 工程作业：audit_matches_the_six_receipts
 
@@ -184,10 +188,10 @@ cargo test --locked --manifest-path code/Cargo.toml --test project_workbook audi
   client:visible
   question="假设你当前持有 +10 手多单（均价 100），现在以 110 的价格卖出 4 手（部分平仓，剩余 +6 手多单）。此时持仓的开仓均价 （总成本除以绝对手数） 应该变成多少？"
   options={[
-    { label: 'A', text: '保持 100 不变；已平掉的 4 手结算 +40 盈亏，剩下 6 手的原始买入成本仍是 100。' },
+    { label: 'A', text: '保持 100 不变，剩余 6 手沿用原开仓均价。' },
     { label: 'B', text: '降低为 (10×100 - 4×110) / 6 ≈ 93.33，把赚到的钱摊薄进成本价。' },
-    { label: 'C', text: '提高为 110，按最新成交价刷新持仓成本。' },
-    { label: 'D', text: '归零，等全部平仓后再重新计算。' },
+    { label: 'C', text: '刷新为最新成交价 110，同步重置持仓成本。' },
+    { label: 'D', text: '先将开仓均价归零，等全部平仓后再统一重算。' },
   ]}
   correctIndex={0}
   explanation="在本章的加权平均成本法下，部分平仓（减仓但未反手）绝不能改变剩余持仓的开仓均价，否则会把“已实现盈亏”和“未实现盈亏”重复计算或互相污染。本例按剩余手数同比缩减总成本，平均成本不变。"
@@ -203,7 +207,7 @@ cargo test --locked --manifest-path code/Cargo.toml --test project_workbook audi
 
 ## 5. 本地实践：分数成本
 
-配套源码：[code/src/ledger.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/ledger.rs)、[code/examples/ledger_round_trip.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/ledger_round_trip.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。完整工程采用 `BTreeMap<ExecutionKey, Fill>` 存储已入账成交，用于幂等去重与确定性对账校验和，并不在内存中另存一份 `journal` 副本；需要留意的是，该 `BTreeMap` 按 `ExecutionKey` 字典序而非真实成交时间排序，因此**不能直接遍历它来重放还原均价与反手盈亏**——历史重放必须依赖按时间/序号严格追加的外部事件日志。
+配套源码：[code/src/ledger.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/ledger.rs)、[code/examples/ledger_round_trip.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/ledger_round_trip.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照关键差异：① 教学版 `realized()` 给出**扣除手续费后的累计已实现净盈亏**，而 `code/src/ledger.rs` 将**不含费用的价差已实现盈亏（`realized_price_pnl_quote`）**与**累计费用（`fees_quote`）**分开列账，便于独立核对毛盈亏与费率；② 完整工程采用 `BTreeMap<ExecutionKey, Fill>` 存储已入账成交，用于幂等去重与确定性对账校验和，并不在内存中另存一份 `journal` 副本；需要留意的是，该 `BTreeMap` 按 `ExecutionKey` 字典序而非真实成交时间排序，因此**不能直接遍历它来重放还原均价与反手盈亏**——历史重放必须依赖按时间/序号严格追加的外部事件日志。此外，`ledger_round_trip` 是纯断言验收示例，通过后以退出码 0 静默结束（无标准输出）。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml ledger::tests

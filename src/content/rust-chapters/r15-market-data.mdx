@@ -17,7 +17,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 一行 CSV 需要满足哪些条件？
 
-打开 `code/fixtures/trend.csv`。第一行是 `day,close`，接下来是 24 个合成交易日，首日 100、末日 99。`day` 是从 1 开始的会话编号，不是日历。把第三行改成与第二行相同的编号，滚动窗口就会重复一日；缺行会让 5 日均线跨过缺口变成“6 个自然日内的 5 条残缺样本”；而多余空格、尾随逗号或非正收盘价若被静默忽略，回测时间线就会发生隐形漂移。自动排序无法判断哪一行是真的，因此入口契约选择 **Fail-Closed**：任一行不满足协议，整批数据直接拒绝。
+打开 `code/fixtures/trend.csv`。第一行是 `day,close`，接下来是 24 个合成交易日，首日 100、末日 99。`day` 是从 1 开始的会话编号，不是日历。把第三行改成与第二行相同的编号，滚动窗口就会重复一日；缺行会让 5 日均线跨过缺口变成“6 个自然日内的 5 条残缺样本”；而多余空格、尾随逗号或非正收盘价若被静默忽略，回测时间线就会发生隐形漂移。自动排序无法判断哪一行是真的，因此入口契约选择 **Fail-Closed（故障即封闭：宁可拒绝整批脏数据，绝不凑合继续跑）**：任一行不满足协议，整批数据直接拒绝。
 
 ## 什么时候换存储格式？
 
@@ -72,7 +72,7 @@ pub fn parse_series(csv: &str) -> Result<Vec<PriceTick>, &'static str> {
       id: "r15-newtype",
       match: 'pub struct PriceTick(i64);',
       label: "PriceTicks 强类型入口（Newtype）",
-      plain: "若你走入门路线 A 跳过 R01 直达本章：这种单字段元组结构体叫 Newtype，顶部 #[derive(...)] 自动生成调试打印、拷贝与相等比较能力；内部 i64 字段私有，只能通过 PriceTick::new(raw) 构造（(raw > 0).then_some(...) 仅在条件为真时返回 Some，对应完整工程 code/src/domain.rs 的 PriceTicks）。",
+      plain: "若你走入门路线 A 跳过 R01 直达本章：这种单字段元组结构体叫 Newtype，顶部 #[derive(...)] 自动生成调试打印、拷贝与相等比较能力；内部 i64 字段私有，只能通过 PriceTick::new(raw) 构造（(raw > 0).then_some(...) 仅在条件为真时返回 Some，const fn get 表示该方法可在编译期与运行期零开销取值，对应完整工程 code/src/domain.rs 的 PriceTicks）。",
       guard: "row() 只负责格式与日序解析，正价格校验独立交给 PriceTick::new，让零价与负价精准返回 Err(\"nonpositive price\")；一旦过关，下游拿到的每个价格天然严格大于 0。",
       firstAppearance: true,
     },
@@ -95,7 +95,7 @@ pub fn parse_series(csv: &str) -> Result<Vec<PriceTick>, &'static str> {
 
 ## 本地实践
 
-在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)、[code/fixtures/trend.csv](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/fixtures/trend.csv)。
+在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)、[code/fixtures/trend.csv](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/fixtures/trend.csv)。对照细节：完整工程直接复用 `code/src/domain.rs` 的 `PriceTicks::new`，它返回带原因枚举的 `Result<PriceTicks, DomainError>`（而非上方简化示例的 `Option<PriceTick>`）。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml input_contract
@@ -109,7 +109,7 @@ cargo test --locked --manifest-path code/Cargo.toml input_contract
   question="在 24 日历史收盘数据中，第 10 行因采集故障缺失。入口校验发现缺行后，为什么不应该直接用第 9 日收盘前向填充补齐？"
   options={[
     { label: "A", text: "因为前向填充会占用双倍内存并显著拖慢回测速度" },
-    { label: "B", text: "因为前向填充会虚构可成交价格，并扭曲后续滚动均线的真实时间跨度" },
+    { label: "B", text: "前向填充会虚构可成交价并扭曲滚动均线跨度" },
     { label: "C", text: "因为缺行后只要把所有行按价格重新排序就能自动补齐" },
     { label: "D", text: "因为只有缺口超过 5 行时才会影响 5 日均线结果" }
   ]}

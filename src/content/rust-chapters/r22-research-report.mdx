@@ -133,7 +133,7 @@ cargo test --locked --manifest-path code/Cargo.toml --lib trend
 cargo run --locked --manifest-path code/Cargo.toml --example trend_report
 ```
 
-与主书毕业项目对照同一组数值。最终报告应能让另一位读者从未取整的日志复算，且明确区分模拟和实盘。
+与主书毕业项目对照同一组数值。最终报告应能让另一位读者从未取整的日志复算，且明确区分模拟和实盘。需要说明的是，本篇 `code/src/trend.rs` 有意保持零依赖的日频独立闭环；若想进一步掌握实盘级盘口、双式账本、OMS 乱序状态机、独立硬风控与 Tokio 背压，可点击文末链接开启进阶路线 B（R01–R14）。
 
 <PredictQuiz
   quizId="R22"
@@ -141,7 +141,7 @@ cargo run --locked --manifest-path code/Cargo.toml --example trend_report
   question="在固定窗口 `2/5` 与 10 bps 费率冻结揭晓后，保留验证段出现 −18.408 元亏损。为了守住科研可复现性与统计纪律，正确的处理方式是？"
   options={[
     { label: "A", text: "立即在原 24 日数据上重新扫描参数，选出盈利窗口覆盖原报告" },
-    { label: "B", text: "完整保留本次负结果记录与未取整日志，若提出新假设则另备独立新样本重新走一遍流程" },
+    { label: "B", text: "保留本次负结果与原始日志，新假设另备独立样本重新验证" },
     { label: "C", text: "把验证段里亏损最大的两笔交易标注为“极端异常日”后从报告中剔除" },
     { label: "D", text: "将验证段起点重置为 1,000 元并调低费率直到总净值转正" }
   ]}

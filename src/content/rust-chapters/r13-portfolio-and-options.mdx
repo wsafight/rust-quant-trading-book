@@ -91,7 +91,7 @@ Rust 的 **`const N: usize` 常量泛型** 能把“输入 N 个资产、输出�
   ]}
 />
 
-再看 **Black-Scholes 期权 Greeks 定价器**：用 `bool::then_some` 构造前置合法性闸门，并返回字段名自解释的 `OptionGreeks` 结构体。
+再看 **Black-Scholes 欧式看涨期权 Greeks 定价器**（假设无股息 `q = 0`、连续复利无风险利率 `rate`，仅适用欧式期权）：用 `bool::then_some` 构造前置合法性闸门，并返回字段名自解释的 `OptionGreeks` 结构体。
 
 <AnnotatedCode
   client:visible
@@ -200,15 +200,15 @@ cargo test --locked --manifest-path code/Cargo.toml --test project_workbook etf_
 <PredictQuiz
   quizId="R13"
   client:visible
-  question="如果把 inverse_vol_weights 的归一化分支写成 `(sum > 0.0).then_some(compute_weights())`，而不写成惰性闭包 `.then(|| ...)`，当 sum == 0.0 时会发生什么？"
+  question="在 `inverse_vol_weights` 中，所有 `v` 都已通过 `v > 0.0` 校验，但若某个极小正波动率（如 `1e-320`）让 `1.0 / v` 溢出为 `+Infinity`，导致 `sum.is_finite()` 为 `false`。如果把末尾惰性写法 `(sum.is_finite() && sum > 0.0).then(|| ...)` 错写成急切求值 `(sum.is_finite() && sum > 0.0).then_some(normalize(&inv, sum))`，会发生什么？"
   options={[
-    { label: "A", text: "then_some 会跳过参数求值，所以非常安全" },
-    { label: "B", text: "then_some 的参数是急切求值（eager）的，即便条件为 false，括号里的计算和除法依然会先执行！" },
-    { label: "C", text: "Rust 编译器会自动把 then_some 优化成惰性求值" },
-    { label: "D", text: "只影响性能，不会产生任何除零或 NaN 风险" }
+    { label: "A", text: "then_some 会先判断布尔条件，条件为 false 时跳过 normalize 调用" },
+    { label: "B", text: "then_some 急切求值，条件为 false 仍会先算 normalize 产出 NaN" },
+    { label: "C", text: "Rust 编译器会自动把 then_some 改写成惰性闭包求值，避免多余运算" },
+    { label: "D", text: "只多花一次函数调用开销，结果与惰性写法完全等价且不会产生 NaN" }
   ]}
   correctIndex={1}
-  explanation="这是一个经典的 Rust 细节：`bool::then_some(value)` 是急切求值，传入的表达式在判断布尔值之前就会先算完！如果表达式里有除零或昂贵计算，必须用惰性求值的 `bool::then(|| ...)`，或者像第二段代码那样用 `valid.then_some(())?;` 先完成早退守卫，再执行后续计算。"
+  explanation="Rust 的 `bool::then_some(value)` 是普通方法调用，实参在进入 `then_some` 之前就会急切（eager）求值！即便 `sum.is_finite()` 为 `false`，`normalize(&inv, sum)` 依然会先执行并触发 `Infinity / Infinity = NaN`（或额外的数组计算/副作用）。只有带闭包的 `bool::then(|| ...)` 才会在条件为 `true` 时惰性求值，或者像 `call_greeks` 那样先用 `valid.then_some(())?;` 早退再执行后续计算。"
 />
 
 ## 4. 工程检查清单
@@ -219,7 +219,7 @@ cargo test --locked --manifest-path code/Cargo.toml --test project_workbook etf_
 
 ## 5. 本地实践：平价恒等式
 
-配套源码：[code/src/portfolio.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/portfolio.rs)、[code/src/options.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/options.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+配套源码：[code/src/portfolio.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/portfolio.rs)、[code/src/options.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/options.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照范围差异：上方 `call_greeks` 仅演示欧式看涨的 Delta/Gamma/Vega，而完整工程 `code/src/options.rs` 提供 `OptionInput`、`black_scholes_call` 与 `black_scholes_put` 完整欧式定价与 Greeks（含每 1% 波动率 `vega_per_pct` 与按 365 自然日折算的 `theta_per_day`）。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml options::tests

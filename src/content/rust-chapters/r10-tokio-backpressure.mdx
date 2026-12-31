@@ -164,7 +164,7 @@ pub async fn submit_with_boundary(
   question="当 submit_with_boundary 返回 GatewayOutcome::LocalWaitTimedOut 时，OMS 和策略层最安全的下一步动作是什么？"
   options={[
     { label: "A", text: "立即用同一个 cl_ord_id 重试发单，因为本地超时说明网络包肯定没发出去" },
-    { label: "B", text: "将该订单标记为 Uncertain 未知态，保留最坏敞口额度，并等待交易所回报或主动查单对账" },
+    { label: "B", text: "标记为 Uncertain 未知态并保留最坏敞口，等待回报或主动查单对账" },
     { label: "C", text: "把该订单直接标记为 Cancelled，释放保证金给下一个策略信号" },
     { label: "D", text: "把 mpsc 通道改成 unbounded_channel，这样就不会再超时了" }
   ]}

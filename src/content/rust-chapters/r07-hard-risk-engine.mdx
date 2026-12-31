@@ -155,7 +155,7 @@ pub fn pre_trade_check(
 - **最坏空头敞口**假设所有在途卖单（含 `Uncertain`）和本次新卖单**全部成交**，而所有在途买单**一手都没成交**；
 - **只拦截新订单扩大的那一侧**：如果账户因为限额临时收紧或异常超配已经处于 `-120`（上限 `100`），策略发出一笔 `+30` 买单减仓时，`worst_long = -90 <= 100` 应被放行；若同时无条件校验未受影响的 `worst_short = -120 < -100`，反而会把账户锁死在超限仓位里无法减仓降险！
 
-前提是快照完整、额度预占与发单串行，且没有其他写入者。负的挂单量不是负持仓，必须拒绝。升维至 `i128` 既避开了 `i64::MIN` 直接取反溢出的陷阱，也避免了未受影响侧的极端数值把合规减仓单误判为溢出。此例超限整单拒绝；配套引擎 `code/src/risk.rs` 还可返回 `Resize`，调用方必须按缩量结果重新核对。另外需要区分 **Kill Switch 的工程口径**：本章教学函数与配套最小引擎 `code/src/risk.rs` 在 Kill Switch 触发时默认**无条件拒收一切订单（含减仓单）**，而第 12 课交互实验演示的是带“独立减仓通道”的进阶模式——实盘是否开放急停减仓通道必须由风控制度显式审批并独立审计。
+前提是快照完整、额度预占与发单串行，且没有其他写入者。负的挂单量不是负持仓，必须拒绝。升维至 `i128` 既避开了 `i64::MIN` 直接取反溢出的陷阱，也避免了未受影响侧的极端数值把合规减仓单误判为溢出。此例超限整单拒绝；配套引擎 `code/src/risk.rs` 还可返回 `Resize`，调用方必须按缩量结果重新核对。另外需要区分 **Kill Switch 的工程口径**：本章教学函数与配套最小引擎 `code/src/risk.rs` 在 Kill Switch 触发时默认**无条件拒收一切订单（含减仓单）**，而12 课交互实验演示的是带“独立减仓通道”的进阶模式——实盘是否开放急停减仓通道必须由风控制度显式审批并独立审计。
 
 ---
 
@@ -167,9 +167,9 @@ pub fn pre_trade_check(
   question="假设账户最大绝对持仓限制 `max_abs_position = 100`。当前净持仓 `net_position = +80`，场上挂着 1 笔 40 手的在途卖单（`open_sell_qty = 40`），没有在途买单。现在策略想再发一笔 `+30` 手的买单。按照最坏敞口公式，硬风控会放行还是拒单？"
   options={[
     { label: 'A', text: '放行，因为 80 - 40 + 30 = 70，没有超过 100。' },
-    { label: 'B', text: '拒单（PositionLimitExceeded），因为 worst_long = 80 + 0 + 30 = 110 > 100，在途卖单不能抵扣多头最坏敞口。' },
-    { label: 'C', text: '放行，只要新买单小于在途卖单 40 手就安全。' },
-    { label: 'D', text: '拒单（ExposureOverflow）。' },
+    { label: 'B', text: '拒单（PositionLimitExceeded），最坏多头敞口达 110。' },
+    { label: 'C', text: '放行，只要新买单 30 手小于在途卖单 40 手就无超限风险。' },
+    { label: 'D', text: '拒单（ExposureOverflow），因多空在途敞口叠加触发溢出。' },
   ]}
   correctIndex={1}
   explanation="在途卖单只是挂在盘口上，随时可能撤单或根本成交不了！如果拿未成交的卖单去抵扣新买单额度，一旦买单先成交而卖单没成交，净多头立刻冲到 +110 突破风控红线。因此计算 worst_long 时必须完全忽略 open_sell_qty。"
@@ -185,7 +185,7 @@ pub fn pre_trade_check(
 
 ## 5. 本地实践：最坏敞口
 
-配套源码：[code/src/risk.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/risk.rs)、[code/examples/hard_risk.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/hard_risk.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照接口差异：完整工程签名为 `check(OrderIntent, RiskSnapshot)`，由调用方传入 `book_fresh`/`book_tradable` 布尔状态、拆分 `active_*` 与 `uncertain_*` 挂单量，并在超限时可返回 `Resize`（生产若要求对超单笔上限的胖手指单严格整单拒收而非缩量放行，须单独返回 `Reject`）；此外 `OrderIntent.price` 尚未校验价格笼子（Price Collar）与名义额上限，实盘网关须再叠加价格偏离与下单频率闸门。
+配套源码：[code/src/risk.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/risk.rs)、[code/examples/hard_risk.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/hard_risk.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照接口差异（**特别注意急停开关的布尔极性相反**）：教学片段用 `kill_switch_armed: bool`（`true` 拒单）和 `RejectReason`，而完整工程签名为 `check(OrderIntent, RiskSnapshot)`，采用 `enabled: bool`（`false` 触发 `RiskRejectReason::TradingDisabled` 拒单），由调用方传入 `book_fresh`/`book_tradable` 布尔状态、拆分 `active_*` 与 `uncertain_*` 挂单量，并在超限时可返回 `Resize`（生产若要求对超单笔上限的胖手指单严格整单拒收而非缩量放行，须单独返回 `Reject`）；此外 `OrderIntent.price` 尚未校验价格笼子（Price Collar）与名义额上限，实盘网关须再叠加价格偏离与下单频率闸门。`hard_risk` 示例仅通过断言验收，运行成功时以退出码 0 静默结束。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml --test trading_boundaries invalid_open_exposure

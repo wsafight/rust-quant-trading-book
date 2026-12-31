@@ -81,7 +81,7 @@ pub fn sample_std(last: &[i64], n: usize) -> Option<f64> {
       id: "r16-two-pass-std",
       match: 'let mean = sma(last, n)?;',
       label: "两遍样本标准差",
-      plain: "先求窗口均值再逐项做 (p - mean)² 求和并除以 n - 1，用 ? 复用预热检查。",
+      plain: "先求窗口均值再逐项做 (p - mean)² 求和并除以 n - 1，用 ? 复用预热检查。代码中的 sum::<f64>() 是 Rust 的 turbofish（泛型显式类型标注），因为迭代器求和需要明确告诉编译器累加目标类型是 f64。",
       guard: "相比单遍 ∑x² − n·mean²，两遍计算能大幅规避大数相减造成的有效数字抵消误差。",
       firstAppearance: true,
     },
@@ -122,10 +122,10 @@ cargo test --locked --manifest-path code/Cargo.toml signal_warmup_and_ties
   client:visible
   question="计算 5 日简单移动平均线（SMA-5）时，至少需要多少条已完成的日收盘价才能产出第一个有效数值？"
   options={[
-    { label: "A", text: "4 条（第 5 日开盘即可补 0 凑满）" },
-    { label: "B", text: "5 条（前 4 日处于预热期返回 None，第 5 日收盘后首次就绪）" },
-    { label: "C", text: "6 条（必须多留一天才能做除法）" },
-    { label: "D", text: "1 条（从首日起直接用已有天数取平均即可）" }
+    { label: "A", text: "4 条收盘价" },
+    { label: "B", text: "5 条收盘价" },
+    { label: "C", text: "6 条收盘价" },
+    { label: "D", text: "1 条收盘价" }
   ]}
   correctIndex={1}
   explanation="5 日均线严格需要 5 条完整收盘价；预热期内（前 4 日）返回 None 保持空仓，切忌填 0 或用短窗口替代。若信号在第 5 日收盘确认、按次日执行约定，则最早第 6 日收盘才成交。"

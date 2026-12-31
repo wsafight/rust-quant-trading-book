@@ -67,6 +67,12 @@ impl QtyLots {
     }
 }
 
+impl MoneyTicks {
+    pub fn raw(self) -> i128 {
+        self.0
+    }
+}
+
 pub fn calc_notional(price: PriceTicks, qty: QtyLots) -> Option<MoneyTicks> {
     let p = i128::from(price.raw());
     let q = i128::from(qty.raw());
@@ -168,7 +174,7 @@ impl QtyLots {
   question="如果某位同事图省事，把定义改成了 `pub struct PriceTicks(pub i64);`（给内部字段加了 pub），并在下单路径里直接写 `PriceTicks(raw_price)`，这会破坏哪条工程防线？"
   options={[
     { label: 'A', text: '会导致 PriceTicks 和 QtyLots 又能互相混用，失去编译期类型隔离。' },
-    { label: 'B', text: '会破坏“价格必为正数”的构造不变式，外部可绕过 new() 直接造出 0 或负数价格。' },
+    { label: 'B', text: '会破坏正数构造不变式，外部可绕过 new() 直接造出非正价格。' },
     { label: 'C', text: '会让内存占用从 8 字节翻倍到 16 字节，影响高频行情吞吐。' },
     { label: 'D', text: '不会有任何影响，因为只要用 i64 而不是 f64 就已经绝对安全了。' },
   ]}
@@ -186,7 +192,7 @@ impl QtyLots {
 
 ## 5. 本地实践：单位边界
 
-配套源码：[code/src/domain.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/domain.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。与上方教学片段相比，完整工程中的构造函数返回带原因枚举的 `Result<Self, DomainError>`（而非 `Option`），取值方法为 `.get()`，并额外建模了 `ClientOrderId` 与 `ExecutionKey`；上方的 `MoneyTicks`、`TickDelta` 与 `calc_notional` 仅作为本章量纲设计范式展示，并未单独放入 `code/src/domain.rs`。
+配套源码：[code/src/domain.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/domain.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。与上方教学片段相比，完整工程中的构造函数返回带原因枚举的 `Result<Self, DomainError>`（而非 `Option`），取值方法为 `.get()`，并额外建模了 `ClientOrderId` 与 `ExecutionKey`（生产输入边界优先使用拒绝空字段的 `ExecutionKey::try_new`，`ExecutionKey::new` 仅保留给已知非空的静态字面量或测试夹具）；上方的 `MoneyTicks`、`TickDelta` 与 `calc_notional` 仅作为本章量纲设计范式展示，并未单独放入 `code/src/domain.rs`。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml rejects_invalid_units

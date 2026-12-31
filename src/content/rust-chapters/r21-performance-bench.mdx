@@ -17,7 +17,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 同一秒数可能回答不同问题
 
-若把文件读取、字符串切分、数字解析和策略计算都放进计时循环，结果变快不一定是策略优化。配套基准分成 `trend/parse` 和 `trend/replay`。前者解析内存里的 CSV，后者复用解析好的价格并构建输出向量。两者都不测磁盘与网络。
+若把文件读取、字符串切分、数字解析和策略计算都放进计时循环，结果变快不一定是策略优化。配套基准分成 `trend/parse`、`trend/replay_alloc` 和 `trend/replay_reuse` 三组：第一组只解析内存里的 CSV，第二组每次回放新建输出向量，第三组在计时循环外预分配缓冲区并调用 `replay_into` 复用容量——三者都不测磁盘与网络，且用 `black_box` 同时包裹输入、策略配置与费率。
 
 ## 先确认没有改变结果
 
@@ -68,7 +68,7 @@ pub fn bench_step(prices: &[i64], scratch: &mut Vec<i64>) -> i128 {
       id: "r21-alloc-cost",
       match: 'prices.windows(2).map(|w| w[1].saturating_sub(w[0])).collect()',
       label: "识别隐性堆分配",
-      plain: "collect() 每次调用都会向堆申请新缓冲区，短序列下分配开销往往盖过算术本身；同时用 saturating_sub 避开极端 i64 差值溢出。",
+      plain: "collect() 每次调用都会向堆申请新缓冲区，短序列下分配开销往往盖过算术本身；同时用 saturating_sub（饱和减法：越界下溢时封顶停在 i64::MIN 而非 panic）避开极端差值溢出。",
       guard: "把解析、计算和堆分配拆开测，才能看清优化到底省在了哪一层。",
       firstAppearance: true,
     },
@@ -83,6 +83,19 @@ pub fn bench_step(prices: &[i64], scratch: &mut Vec<i64>) -> i128 {
   ]}
 />
 
+## 如何读懂一段 Criterion 输出
+
+执行 `cargo bench` 后，终端通常会打印类似下面四行摘要（数字随机器而异）：
+
+```text
+trend/replay_reuse      time:   [210.4 ns 212.1 ns 214.0 ns]
+                        change: [-34.8% -33.2% -31.5%] (p = 0.00 < 0.05)
+                        Performance has improved.
+Found 4 outliers among 100 measurements (4.00%)
+```
+
+读懂这四行只看三个要点：① **`time: [下界 点估计 上界]`** 是 95% 置信区间，不能只盯着单次最小值吹“快了 10%”；② **`change` 与 `p` 值** 对比的是上一次保存的本地基线，只有置信区间整体不跨 `0%` 且 `p < 0.05` 时才报告显著提升或退化；③ **`Found N outliers`** 提示本轮采样中受后台进程、频率调节或缓存切换干扰的离群点比例，若离群点超过 10%–15% 应先关闭高负载程序再重测。
+
 ## 工程检查清单
 
 - **先正确、后加速**：任何性能优化提交都必须先通过全部单元与回归测试，确保输出按位不变。
@@ -91,7 +104,7 @@ pub fn bench_step(prices: &[i64], scratch: &mut Vec<i64>) -> i128 {
 
 ## 本地实践
 
-在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)、[code/benches/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/benches/trend.rs)、[code/benches/parse_level.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/benches/parse_level.rs)（单档 `"price,qty"` 解析微基准示例）。
+在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)、[code/benches/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/benches/trend.rs)、[code/benches/parse_level.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/benches/parse_level.rs)（独立单档 `"price,qty"` 解析微基准，未调用 `venue_fixture::parse_decimal`）。
 
 ```bash
 cargo bench --locked --manifest-path code/Cargo.toml --bench trend
@@ -106,8 +119,8 @@ cargo bench --locked --manifest-path code/Cargo.toml --bench parse_level
   question="如果想用 Criterion 单独隔离测量策略回放与指标计算耗时，不混入字符串切分成本，应该在什么时候解析 CSV？"
   options={[
     { label: "A", text: "在 b.iter(...) 每次计时迭代开始时重新读取并解析 CSV" },
-    { label: "B", text: "只在发生买卖换仓的交易日按需解析 CSV" },
-    { label: "C", text: "在计时循环外提前解析成固定 &[PriceTicks] 切片，循环内只测回放逻辑" },
+    { label: "B", text: "只在发生买卖换仓的交易日按需读取并解析 CSV 行" },
+    { label: "C", text: "在计时循环外提前解析为固定切片，循环内只测回放" },
     { label: "D", text: "把解析函数标记为 black_box 后直接放进循环，耗时就会自动抵消" }
   ]}
   correctIndex={2}

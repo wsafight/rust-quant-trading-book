@@ -73,7 +73,7 @@ impl SimMatcher {
         trade_qty: u64,
         order: &mut RestingBuyOrder,
     ) -> Result<Option<(u64, u64)>, &'static str> {
-        if best_ask <= 0 || trade_price <= 0 {
+        if best_ask <= 0 || trade_price <= 0 || order.limit_price <= 0 {
             return Err("invalid non-positive price");
         }
         if ts_ns < self.last_ts_ns {
@@ -157,12 +157,12 @@ impl SimMatcher {
 <PredictQuiz
   quizId="R05"
   client:visible
-  question="在 `L2Queue` 模式下，你在 100.00 挂了 20 手买单，下单时排在你前面有 `queue_ahead = 50` 手。随后市场上在 100.00 成交了一笔 60 手卖单。按照上面的代码，你会成交多少手，剩余排队量变成多少？"
+  question="在 `L2Queue` 模式下，你在 100.00 挂了 20 手买单，下单时排在你前面有 `queue_ahead = 50` 手。随后市场上在 100.00 成交了一笔 60 手主动卖出成交。按照上面的代码，你会成交多少手，剩余排队量变成多少？"
   options={[
-    { label: 'A', text: '成交 20 手，queue_ahead 变成 0。' },
-    { label: 'B', text: '成交 10 手，queue_ahead 变成 0，order.remaining_qty 变成 10。' },
-    { label: 'C', text: '成交 0 手，因为 100.00 没有打穿（TradeThrough）你的限价。' },
-    { label: 'D', text: '发生 u64 下溢 panic，因为 50 - 60 小于 0。' },
+    { label: 'A', text: '成交 20 手，queue_ahead = 0，remaining_qty = 0。' },
+    { label: 'B', text: '成交 10 手，queue_ahead = 0，remaining_qty = 10。' },
+    { label: 'C', text: '成交 0 手，因 100.00 未打穿限价，queue_ahead 仍为 50。' },
+    { label: 'D', text: '触发 u64 下溢 panic，因为 50 − 60 无法用无符号数表示。' },
   ]}
   correctIndex={1}
   explanation="60 手同价位成交先消耗掉排在前面的 50 手，overflow = 60.saturating_sub(50) = 10 手，queue_ahead 通过 saturating_sub 安全归零不会下溢。你的 20 手买单吃下溢出的 10 手，剩余 10 手继续留在队头等待下一笔成交。"
@@ -180,7 +180,7 @@ impl SimMatcher {
 
 ## 5. 本地实践：排队消耗
 
-配套源码：[code/src/simulator.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/simulator.rs)、[code/examples/simulator_fill_before_ack.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/simulator_fill_before_ack.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照差异：完整工程中 `FillModel::L2Queue` 为无字段变体，队前挂单量放在 `SimOrderRequest.queue_ahead_lots: i64` 中并区分买卖主动方向（`aggressor`）；另外 `code/src/simulator.rs` 的模拟手续费按 `value * fee_bps / 10_000` 整数向下整除计算，极小名义额下会截断为 `0`，真实交易所常设最低手续费或向上取整规则，接实盘前须按场所口径校准。
+配套源码：[code/src/simulator.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/simulator.rs)、[code/examples/simulator_fill_before_ack.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/simulator_fill_before_ack.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照差异：完整工程中 `FillModel::L2Queue` 为无字段变体，队前挂单量放在 `SimOrderRequest.queue_ahead_lots: i64` 中并区分买卖主动方向（`aggressor`）；另外 `code/src/simulator.rs` 的模拟手续费按 `value * fee_bps / 10_000` 整数向下整除计算，极小名义额下会截断为 `0`，真实交易所常设最低手续费或向上取整规则，接实盘前须按场所口径校准。`simulator_fill_before_ack` 示例同样仅通过断言验收，运行成功时以退出码 0 静默结束。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml queue_model_consumes_ahead

@@ -33,7 +33,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 Rust 的带数据枚举（Algebraic Data Types）加上编译器强制的 `match` 穷尽检查，加上按值转移所有权（Move），天生就是写 OMS 状态机的神器。
 
-下方是独立讲解枚举与所有权的简化示例，不是完整 OMS：它省略成交键、撤单在途状态（`PendingCancel`）和撤单被拒（`CancelReject`），也不处理撤单后补记迟到成交（而是显式报错交由对账层接管）；完整工程 `code/src/oms.rs` 为了方便统一读取字段、执行键去重与区分“下单超时”和“撤单超时”，采用扁平 `struct Order` + `OrderStatus` + `cancel_pending` + `reduce()` 写法（拼写为英式 `Cancelled`）。注意两处关键风控语义完全一致：**处于 `Uncertain` 时收到部分成交只记录 `filled_qty`，绝不提前解除 `Uncertain` 风险锁**（因为部分成交无法证明剩余未成交量是否仍存活在撮合引擎中，只有全部成交 `Filled` 或收到明确 `Ack`/`Canceled` 才能收口；在 `code/src/oms.rs` 的撤单超时 `cancel_pending` 场景下，甚至迟到的 `NewAck` 与 `Reject` 也一律不解锁）。完整状态机只忽略相同成交键且数量相同的重传；同键不同数量必须报告冲突；撤单后补到的迟到成交仍须按最终 `CumQty` 补记并核账，而任何超额成交或零数量成交都必须返回 `Err` 拒绝，绝不能用饱和加法或通配符静默掩盖。
+下方是独立讲解枚举与所有权的简化示例，不是完整 OMS：它省略成交键、撤单在途状态（`PendingCancel`）和撤单被拒（`CancelReject`），也不处理撤单后补记迟到成交（而是显式报错交由对账层接管）；完整工程 `code/src/oms.rs` 为了方便统一读取字段、执行键去重与区分“下单超时”和“撤单超时”，采用扁平 `struct Order` + `OrderStatus` + `cancel_pending` + `reduce()` 写法（拼写为英式 `Cancelled`，且通过 match 守卫 + `_ => Err(IllegalTransition)` 兜底——这种设计用更方便的统一字段访问换取了一部分编译期穷尽检查，因此必须靠单元测试与 `trading_boundaries.rs` 边界回归兜底状态转移）。注意两处关键风控语义完全一致：**处于 `Uncertain` 时收到部分成交只记录 `filled_qty`，绝不提前解除 `Uncertain` 风险锁**（因为部分成交无法证明剩余未成交量是否仍存活在撮合引擎中，只有全部成交 `Filled` 或收到明确 `Ack`/`Canceled` 才能收口；在 `code/src/oms.rs` 的撤单超时 `cancel_pending` 场景下，甚至迟到的 `NewAck` 与 `Reject` 也一律不解锁）。完整状态机只忽略相同成交键且数量相同的重传；同键不同数量必须报告冲突；撤单后补到的迟到成交仍须按最终 `CumQty` 补记并核账，而任何超额成交或零数量成交都必须返回 `Err` 拒绝，绝不能用饱和加法或通配符静默掩盖。
 
 <AnnotatedCode
   client:visible
@@ -66,8 +66,11 @@ impl OrderState {
             (OrderState::Canceled { .. }, OrderEvent::Fill { .. }) => {
                 Err("late fill after cancel requires reconciliation")
             }
-            // 终态单调不回退：忽略迟到的 Ack / Timeout / Canceled（s @ 为模式绑定，保留匹配到的原枚举值）
-            (s @ OrderState::Filled { .. }, _) | (s @ OrderState::Canceled { .. }, _) => Ok(s),
+            // 终态单调不回退：显式列举迟到的 Ack / Timeout / Canceled（不用 _ 通配符，保留新事件编译期穷尽检查）
+            (
+                s @ (OrderState::Filled { .. } | OrderState::Canceled { .. }),
+                OrderEvent::Ack | OrderEvent::Timeout | OrderEvent::Canceled,
+            ) => Ok(s),
 
             // PendingNew 的全部 4 种事件显式穷尽
             (OrderState::PendingNew { orig_qty }, OrderEvent::Ack) => {
@@ -160,9 +163,9 @@ impl OrderState {
     },
     {
       id: 'r06-terminal-mono',
-      match: '(s @ OrderState::Filled { .. }, _) | (s @ OrderState::Canceled { .. }, _) => Ok(s),',
+      match: 'OrderEvent::Ack | OrderEvent::Timeout | OrderEvent::Canceled,',
       label: '单调终态不变量',
-      plain: '在先拦截 Filled 后的非法 Fill 之后，对于迟到的 Ack、Timeout 或 Canceled，终态原样返回自身、绝不回退。',
+      plain: '在先拦截 Filled / Canceled 后的新 Fill 之后，显式列举迟到的 Ack、Timeout 与 Canceled 让终态原样返回自身（使用 s @ 绑定原值，且不用 _ 通配符），确保今后新增事件类型时编译器依然要求逐一审视终态行为。',
       guard: '既彻底免疫网络乱序导致的“已成交订单被迟到回报复活成 Live 状态”的幽灵单故障，又绝不会把已全成后的异常超额成交悄悄吞掉。',
       firstAppearance: true,
     },
@@ -186,10 +189,10 @@ impl OrderState {
   client:visible
   question="一笔 100 股的买单刚发出处于 `PendingNew`，3 秒未收到 Ack 触发 `Timeout` 进入了 `Uncertain`。200 毫秒后网络恢复，交易所推来一笔 40 股的部分 `Fill` 回报。按照上面的状态机（与配套源码 `code/src/oms.rs` 一致），这笔订单会变成什么状态？"
   options={[
-    { label: 'A', text: '被拒绝忽略，因为订单已经超时失败。' },
-    { label: 'B', text: '记录已成交 40 股，同时继续保持 Uncertain { orig_qty: 100, filled_qty: 40 } 风险锁。' },
-    { label: 'C', text: '自动解除未知态，推进为 Live { orig_qty: 100, filled_qty: 40 }。' },
-    { label: 'D', text: '直接跳到 Canceled { filled_qty: 40 }。' },
+    { label: 'A', text: '被直接拒收忽略，因为超时后的订单已视作失效。' },
+    { label: 'B', text: '保持 Uncertain { orig_qty: 100, filled_qty: 40 } 风险锁。' },
+    { label: 'C', text: '自动解除未知锁，推进为 Live { orig_qty: 100, filled_qty: 40 }。' },
+    { label: 'D', text: '直接转为 Canceled { filled_qty: 40 } 并释放剩余额度。' },
   ]}
   correctIndex={1}
   explanation="部分成交只能证明这笔订单曾到达撮合引擎并成交了 40 股，并不能证明剩下 60 股当前仍然安全存活（可能已触发 IOC/防自成交自动撤余量，或正处在撤单超时竞态中）。因此严谨的 OMS 会立刻记下 filled_qty = 40，但继续维持 Uncertain 风险锁，直到全额成交 Filled 或收到权威确认/撤单对账结果才解锁。"
@@ -205,7 +208,7 @@ impl OrderState {
 
 ## 5. 本地实践：乱序回报
 
-配套源码：[code/src/oms.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/oms.rs)、[code/examples/oms_out_of_order.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/oms_out_of_order.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+配套源码：[code/src/oms.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/oms.rs)、[code/examples/oms_out_of_order.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/oms_out_of_order.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。`oms_out_of_order` 示例仅通过断言验收，运行成功时以退出码 0 静默结束。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml --test trading_boundaries cancel_ack

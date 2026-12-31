@@ -4,6 +4,8 @@ fn parser_rejects_malformed_dots_and_tolerates_unknown_json_fields() {
     assert_eq!(parse_fixed_ticks(".5", 2), Err(ParseTickError::EmptyOrInvalidChar));
     assert_eq!(parse_fixed_ticks("10.", 2), Err(ParseTickError::EmptyOrInvalidChar));
     assert_eq!(parse_fixed_ticks("10.2.3", 2), Err(ParseTickError::EmptyOrInvalidChar));
+    assert_eq!(parse_fixed_ticks("10.2.3", 0), Err(ParseTickError::EmptyOrInvalidChar));
+    assert_eq!(parse_fixed_ticks("10.123abc", 2), Err(ParseTickError::EmptyOrInvalidChar));
     assert_eq!(parse_fixed_ticks("100", 2), Ok(10000));
     assert_eq!(parse_fixed_ticks("68420.500", 2), Ok(6842050));
     assert_eq!(

@@ -99,7 +99,7 @@ pub fn change(s: &impl Target, history: &[i64], held: bool) -> i8 {
 cargo test --locked --manifest-path code/Cargo.toml signal_warmup_and_ties
 ```
 
-在完整工程 `code/src/trend.rs` 中，上述教学 trait 命名为 `Signal`（入参为强类型 `&[PriceTicks]`，而不是裸 `&[i64]`）。动手实现一个始终返回 `false` 的 `Signal`，交给 `replay` 后应得到零成交、零费用和不变权益。
+在完整工程 `code/src/trend.rs` 中，上述教学 trait 命名为 `Signal`（入参为强类型 `&[PriceTicks]`，而不是裸 `&[i64]`），双均线策略类型为 `Crossover`——其窗口字段私有，必须通过 `Crossover::new(fast, slow)` 校验 `0 < fast < slow <= 10_000` 后构造，防止误传入非法窗口。动手实现一个始终返回 `false` 的 `Signal`，交给 `replay` 后应得到零成交、零费用和不变权益。
 
 ## 工程作业：compare_with_cash_and_delayed_entry
 
@@ -121,10 +121,10 @@ cargo test --locked --manifest-path code/Cargo.toml --test project_workbook comp
   client:visible
   question="策略接口输出的是“目标仓位”。如果昨日收盘账户已持有 1 手多仓，今日策略依据最新历史再次输出“目标持有 1 手”，且当前没有任何在途挂单，执行层应该下多少手新买单？"
   options={[
-    { label: "A", text: "0 手（目标仓位 − 当前持仓 = 0，继续持有不重复发单）" },
-    { label: "B", text: "1 手（每次信号看多都再加买 1 手）" },
-    { label: "C", text: "2 手（先卖 1 手再买 2 手刷新持仓成本）" },
-    { label: "D", text: "−1 手（连续两日同向信号自动平仓止盈）" }
+    { label: "A", text: "0 手" },
+    { label: "B", text: "1 手" },
+    { label: "C", text: "2 手" },
+    { label: "D", text: "−1 手" }
   ]}
   correctIndex={0}
   explanation="策略层只表达“目标持仓”，执行层用“目标 − 实际持有 − 带符号在途量”计算增量委托。昨日已持 1 手且今日目标仍为 1 手时，差额为 0，绝不重复加仓。"
