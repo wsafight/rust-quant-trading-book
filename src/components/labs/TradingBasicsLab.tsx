@@ -204,7 +204,7 @@ export default function TradingBasicsLab() {
               stats.liquidated ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'
             }`}
           >
-            {stats.liquidated ? '已爆仓清零' : `¥${stats.remaining.toFixed(0)}`}
+            {stats.liquidated ? '触及模拟强平线' : `¥${stats.remaining.toFixed(0)}` }
           </div>
           <div className="text-[10px] text-slate-400 mt-0.5">
             反向波动 {stats.liqMovePct}% 触发强平
@@ -215,7 +215,7 @@ export default function TradingBasicsLab() {
       {stats.liquidated && (
         <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-800 dark:text-rose-200 leading-relaxed">
           <strong>触发强平！</strong>你开了 {leverage} 倍杠杆，市场只要朝反方向走大约{' '}
-          <strong>{stats.liqMovePct}%</strong>，亏损就吃光了你的全部本金，平台会在你欠钱之前把仓位强制清零。
+          <strong>{stats.liqMovePct}%</strong>，扣除预估往返费用后，权益就会降至初始本金的 5%。这只是示意阈值，不是实际清算余额；跳空时还可能产生额外损失。
         </div>
       )}
     </div>

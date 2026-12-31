@@ -60,7 +60,7 @@ export const GLOSSARY: GlossaryEntry[] = [
   {
     id: 'leverage',
     term: '杠杆与爆仓（Leverage / Liquidation）',
-    short: '用少量本金向平台借钱放大仓位；亏损逼近本金时会被平台强制平仓清零。',
+    short: '以少量资金取得更大的名义敞口；保证金不足时可能被强制减仓或平仓，剩余权益不一定为零。',
     analogy: '自己出 1 万、借 9 万买 10 万的货（10 倍杠杆）；货只要跌 10%，你的 1 万本金就全亏光了。',
     category: '基础入门',
     lessonSlug: '00b-trading-language-basics',
