@@ -3,7 +3,7 @@ import { markLabComplete } from '../../lib/progress';
 
 export default function MovingAverageLab() {
   return (
-    <StudyLab title="快慢线决策台" onComplete={() => markLabComplete('08c-moving-average-signal')}
+    <StudyLab title="快慢线决策台（前 4 日收盘固定：100、99、98、101）" onComplete={() => markLabComplete('08c-moving-average-signal')}
       controls={[
         ['第五日收盘', 90, 115, 104],
         ['现有持仓 (手)', 0, 1, 0],

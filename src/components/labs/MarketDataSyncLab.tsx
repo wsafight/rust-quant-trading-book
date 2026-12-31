@@ -39,7 +39,7 @@ export default function MarketDataSyncLab() {
 
   const injectNormalDelta = () => {
     if (!book.valid || book.seq === null) {
-      pushLog('Delta(next)', 'err', 'BookError::InvalidBook — 盘口已作废，拒绝增量，必须等待全量 Snapshot！');
+      pushLog('增量更新(next)', 'err', '盘口已作废（InvalidBook）— 拒绝应用增量，必须等待全量快照重建！');
       return;
     }
     const nextSeq = book.seq + 1;
@@ -59,7 +59,7 @@ export default function MarketDataSyncLab() {
     pushLog(
       `Delta(seq=${gapSeq}) [丢包跳号]`,
       'err',
-      `BookError::SequenceGap — 立即将 valid 置为 false！禁止继续用残缺盘口报价。`
+      `检测到序列号断档（SequenceGap）— 立即将盘口作废（valid = false），禁止继续用残缺盘口报价！`
     );
   };
 
@@ -83,7 +83,7 @@ export default function MarketDataSyncLab() {
     pushLog(
       'Delta(bid=100.25, ask=100.10) [盘口倒挂]',
       'err',
-      'BookError::CrossedBook — 买一高于卖一，立刻作废整张盘口并阻断下游风控！'
+      '检测到价差倒挂（CrossedBook）— 买一高于卖一，立刻作废整张盘口并阻断下游风控！'
     );
   };
 
@@ -93,7 +93,7 @@ export default function MarketDataSyncLab() {
       staleMs: 2450,
       reason: 'StaleMarketData: 行情心跳滞后 2450ms > 阈值 500ms',
     }));
-    pushLog('FeedStall(2450ms)', 'err', '结构有效但数据过期！风控层触发 RiskRejectReason::StaleMarketData。');
+    pushLog('FeedStall(2450ms)', 'err', '盘口结构有效但数据已过期！风控层立刻阻断新下单（StaleMarketData）。');
   };
 
   const resyncSnapshot = () => {
@@ -107,7 +107,7 @@ export default function MarketDataSyncLab() {
       staleMs: 10,
       reason: `Resync Snapshot(seq=${freshSeq}) 原子替换完成`,
     });
-    pushLog(`Snapshot(seq=${freshSeq})`, 'ok', '在临时 BTreeMap 校验通过后原子替换，盘口恢复可交易状态。');
+    pushLog(`Snapshot(seq=${freshSeq})`, 'ok', '新全量快照在临时盘口校验通过后原子替换，盘口恢复可交易状态。');
   };
 
   const isTradable = book.valid && book.staleMs <= 500;

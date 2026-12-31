@@ -17,7 +17,9 @@ export default function OverfittingLab() {
         ? Math.min(0.32, noiseBoost * 0.14)
         : trueEdge * 1.12 + noiseBoost * 0.18;
     const isBestSharpe = regime === 'plateau' ? plateauPeak : trueEdge + noiseBoost;
-    // Out-of-sample suffers shrinkage & transaction/regime decay
+    // Out-of-sample suffers shrinkage & transaction/regime decay:
+    // island mode represents a brittle overfit peak (sharp decay even if raw signal has some edge),
+    // while plateau mode retains most of trueEdge.
     const oosSharpe = regime === 'plateau' ? trueEdge * 0.85 : trueEdge * 0.25 - 0.15;
     const falseDiscoveryRisk = (1 - Math.pow(0.95, trials)) * 100;
 
@@ -28,7 +30,9 @@ export default function OverfittingLab() {
         if (regime === 'plateau') {
           return Number((isBestSharpe - dist * (0.12 + trueEdge * 0.06)).toFixed(2));
         }
-        return dist === 0 ? Number(isBestSharpe.toFixed(2)) : Number((-0.3 + ((r * 7 + c * 13) % 5) * 0.12).toFixed(2));
+        return dist === 0
+          ? Number(isBestSharpe.toFixed(2))
+          : Number((-0.3 + trueEdge * 0.15 + ((r * 7 + c * 13) % 5) * 0.12).toFixed(2));
       })
     );
 
@@ -104,7 +108,7 @@ export default function OverfittingLab() {
           </div>
 
           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed m-0!">
-            样本内用极值近似，样本外按情景固定，均非历史估计。把「真实 Alpha」拖到 <strong>0.00</strong>，再把调参次数拖到 <strong>200 组</strong>：哪怕策略完全是抛硬币，挑出来的“最优参数”样本内夏普也能轻松飙到 <strong>2.3+</strong>！
+            本台用极值分布与示意衰减系数演示原理（非历史估计）：<strong>参数孤岛</strong>模拟的是脆弱窄峰（邻域普遍亏损，样本外大幅回落），<strong>参数高原</strong>模拟的是邻域稳定盈利。把「真实 Alpha」拖到 <strong>0.00</strong>、调参次数拉到 <strong>200 组</strong>，哪怕策略纯属抛硬币，挑出来的“最优参数”样本内夏普也会飙到 <strong>2.3+</strong>！
           </p>
         </div>
 

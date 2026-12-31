@@ -56,6 +56,7 @@ export function study(fast = 2, slow = 5, bps = 10, lag = 1, path: PathName = 't
     const change = target - held;
     const fee = Math.abs(change) * close * bps;
     cash -= change * close * 10000 + fee;
+    if (cash < 0) throw Error('Insufficient cash');
     fees += fee;
     held = target;
     const equity = cash + held * close * 10000;
@@ -71,6 +72,6 @@ export function study(fast = 2, slow = 5, bps = 10, lag = 1, path: PathName = 't
     };
   });
   const end = log[log.length - 1].equity;
-  const split = log[prices.length / 2 - 1].equity;
+  const split = log[Math.floor(prices.length / 2) - 1].equity;
   return { log, fees: fees / 10000, fills: log.filter((row) => row.change), maxDrawdown, end, split };
 }

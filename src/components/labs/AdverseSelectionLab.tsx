@@ -27,10 +27,11 @@ export default function AdverseSelectionLab() {
     const tox = toxicity / 100; // 0.1..0.9
     const lat = cancelLatency / 250; // 0.02..1
 
-    // Noise fills happen more easily when you are near the front of the queue.
-    const noiseFillProb = (1 - tox) * (0.78 - 0.55 * q);
-    // Toxic sweeps eat through the whole level; slow cancel latency means you fail to escape.
-    const toxicFillProb = tox * (0.35 + 0.55 * lat + 0.1 * q);
+    // Noise fills happen more easily near the front of the queue (strict price-time priority).
+    const noiseFillProb = (1 - tox) * (0.78 - 0.62 * q);
+    // Toxic sweeps eat deep through the level; total fill probability still cannot increase toward queue tail,
+    // while toxic share of executed fills rises sharply because shallow noise orders are absorbed at the front.
+    const toxicFillProb = tox * (0.45 + 0.45 * lat - 0.08 * q);
 
     const totalFillProb = Math.min(0.98, Math.max(0.05, noiseFillProb + toxicFillProb));
     const toxicShareOfFills = toxicFillProb / (noiseFillProb + toxicFillProb);

@@ -56,6 +56,12 @@ export default function AlphaDecayMonitorLab() {
 
   const touch = () => markLabComplete('20b-alpha-decay');
   const active = CASES.find((c) => c.id === liveCase) ?? CASES[0];
+  const dynamicSignalIc =
+    liveCase === 'slippage-drift'
+      ? extraSlippageBps <= 0
+        ? '正常（IC = 0.06，当前额外滑点 0 bps；可向右拉高滑点观察执行拖累）'
+        : `正常（IC = 0.06，额外滑点 +${extraSlippageBps} bps 持续吞噬净值）`
+      : active.signalIc;
 
   const sim = useMemo(() => {
     const steps = 60; // 60 live trading days (~1 quarter)
@@ -174,7 +180,7 @@ export default function AlphaDecayMonitorLab() {
             灰色扇形 = 假设模型的逐日 95% 预测带 ｜ 粗线 = 模拟净值
           </span>
           <span className="font-mono text-[11px] text-slate-500">
-            信号健康度：{active.signalIc}
+            信号健康度：{dynamicSignalIc}
           </span>
         </div>
         <svg viewBox="0 0 530 205" className="w-full h-auto select-none">

@@ -6,6 +6,7 @@ export default function ExecutionSplitLab() {
   const [slices, setSlices] = useState(6);
   const [driftBps, setDriftBps] = useState(18);
   const [makerRatio, setMakerRatio] = useState(40);
+  const [volumeMismatch, setVolumeMismatch] = useState(false);
   const [touched, setTouched] = useState(false);
 
   const arrivalPrice = 100.0;
@@ -59,9 +60,12 @@ export default function ExecutionSplitLab() {
     const twapTimingBps = baseTimingBps + makerChasePenaltyBps;
     const twapTotalBps = twapPerSliceImpact + twapTimingBps;
 
-    // Symmetric U-shaped weights execute larger slices in thicker liquidity windows (~22% lower temporary impact)
-    const vwapImpactBps = permanentImpactBps + (1 - makerFrac) * (2.5 + 0.18 * twapSliceQty) * 0.78;
-    const vwapTimingBps = baseTimingBps + makerChasePenaltyBps * 0.92;
+    // Symmetric U-shaped weights execute larger slices in thicker liquidity windows (~22% lower temporary impact);
+    // under symmetric U-curve and linear drift, expected timing cost equals TWAP (no artificial timing discount).
+    // If the intraday volume curve forecast fails (volumeMismatch), VWAP concentrates slices in thin windows and TWAP wins.
+    const vwapImpactFactor = volumeMismatch ? 1.24 : 0.78;
+    const vwapImpactBps = permanentImpactBps + (1 - makerFrac) * (2.5 + 0.18 * twapSliceQty) * vwapImpactFactor;
+    const vwapTimingBps = baseTimingBps + makerChasePenaltyBps;
     const vwapTotalBps = vwapImpactBps + vwapTimingBps;
 
     const best =
@@ -84,7 +88,7 @@ export default function ExecutionSplitLab() {
       slicePlan,
       best,
     };
-  }, [parentQty, slices, driftBps, makerRatio]);
+  }, [parentQty, slices, driftBps, makerRatio, volumeMismatch]);
 
   useEffect(() => {
     if (touched) markLabComplete('lab-execution-split');
@@ -101,9 +105,25 @@ export default function ExecutionSplitLab() {
             交互实验室 · 父单拆单执行模拟器（Single vs TWAP vs VWAP）
           </span>
         </div>
-        <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-mono font-semibold text-emerald-700 dark:text-emerald-300">
-          当前最优：{result.best}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setVolumeMismatch((v) => !v);
+              setTouched(true);
+            }}
+            className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold border cursor-pointer transition-colors ${
+              volumeMismatch
+                ? 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            {volumeMismatch ? '量曲线失准：已开启（TWAP 更稳）' : '模拟量曲线预测失准'}
+          </button>
+          <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-mono font-semibold text-emerald-700 dark:text-emerald-300">
+            当前最低执行落差（IS）：{result.best}
+          </span>
+        </div>
       </div>
 
       <div className="p-5 space-y-5">

@@ -127,10 +127,10 @@ export default function OptionsGreeksLab() {
 
         <label className="block rounded-xl border border-slate-200/80 dark:border-slate-800 p-3">
           <div className="flex justify-between text-xs mb-1">
-            <span className="text-slate-600 dark:text-slate-300">剩余到期天数 (DTE)</span>
+            <span className="text-slate-600 dark:text-slate-300">剩余到期天数 (DTE，开仓 14 天)</span>
             <span className="font-mono font-bold text-amber-600 dark:text-amber-400">{daysToExpiry} 天</span>
           </div>
-          <input type="range" min={1} max={30} step={1} value={daysToExpiry} onChange={(e) => { setDaysToExpiry(Number(e.target.value)); touch(); }} className="w-full accent-amber-500" />
+          <input type="range" min={1} max={14} step={1} value={daysToExpiry} onChange={(e) => { setDaysToExpiry(Number(e.target.value)); touch(); }} className="w-full accent-amber-500" />
         </label>
       </div>
 

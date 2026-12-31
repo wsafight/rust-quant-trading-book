@@ -13,13 +13,13 @@ const PRESET_SCENARIOS: Record<string, { name: string; desc: string; bidAdd: num
     feeBps: 1.5,
   },
   spoofingFade: {
-    name: '拉长预测窗口（信号衰减）',
-    desc: '微观结构 OFI 信号半衰期极短，拖到 3000ms 后 IC 断崖式衰减',
+    name: '入场延迟拉长（剩余 Alpha 衰减）',
+    desc: '微观结构 OFI 信号半衰期极短，延迟 2000ms 后才追单，大部分价格冲击早已被抢跑吃光',
     bidAdd: 35,
     bidCancel: 8,
     askAdd: 10,
     askCancel: 20,
-    horizonMs: 3000,
+    horizonMs: 2000,
     feeBps: 2.0,
   },
   sellCascade: {
@@ -62,11 +62,12 @@ export default function OfiAlphaLab() {
     const totalActivity = Math.max(1, bidAdd + bidCancel + askAdd + askCancel);
     const normalizedOfi = ofi / totalActivity; // [-1, 1]
 
-    // Exponential decay of microstructure IC depends on horizon (cross-sectional stat, not single-tick |OFI|)
+    // Latency decay of remaining captureable edge: arriving late by `horizonMs` misses the initial price impact,
+    // while noise variance grows with holding horizon and dilutes cross-sectional IC.
     const decay = Math.exp(-horizonMs / 650);
     const windowIc = 0.24 * decay;
-    const expectedMoveBps = normalizedOfi * 9.5 * decay;
-    const netEdgeBps = Math.abs(expectedMoveBps) - feeBps;
+    const remainingEdgeBps = normalizedOfi * 9.5 * decay;
+    const netEdgeBps = Math.abs(remainingEdgeBps) - feeBps;
 
     const horizons = [50, 150, 300, 600, 1200, 2500, 4000];
     const decayCurve = horizons.map((ms) => {
@@ -79,9 +80,9 @@ export default function OfiAlphaLab() {
     });
 
     const signalDir =
-      Math.abs(expectedMoveBps) <= feeBps
+      Math.abs(remainingEdgeBps) <= feeBps
         ? 'HOLD（扣费后无正期望）'
-        : expectedMoveBps > 0
+        : remainingEdgeBps > 0
           ? 'BUY 信号（买方主动不平衡）'
           : 'SELL 信号（卖方主动不平衡）';
 
@@ -90,7 +91,7 @@ export default function OfiAlphaLab() {
     );
     const maxAbsEdge = Math.max(2, ...decayCurve.map((pt) => Math.abs(pt.edge)));
 
-    return { deltaBid, deltaAsk, ofi, normalizedOfi, decay, windowIc, expectedMoveBps, netEdgeBps, decayCurve, nearestMs, maxAbsEdge, signalDir };
+    return { deltaBid, deltaAsk, ofi, normalizedOfi, decay, windowIc, expectedMoveBps: remainingEdgeBps, netEdgeBps, decayCurve, nearestMs, maxAbsEdge, signalDir };
   }, [bidAdd, bidCancel, askAdd, askCancel, horizonMs, feeBps]);
 
   return (
@@ -101,7 +102,7 @@ export default function OfiAlphaLab() {
             交互实验室 · OFI 订单流不平衡与信号衰减台
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            OFI = ΔV_bid - ΔV_ask。拖动盘口增减与预测窗口，观察短周期微观结构 Alpha 如何被半衰期与手续费吞噬。
+            OFI = ΔV_bid - ΔV_ask。拖动盘口增减与入场延迟，观察信号发出后若晚几百毫秒才下单，剩余可捕捉的边际 Alpha 如何迅速被市场消化和手续费吞噬。
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -154,7 +155,7 @@ export default function OfiAlphaLab() {
 
         <label className="block rounded-xl border border-slate-200/80 dark:border-slate-800 p-3">
           <div className="flex justify-between text-xs mb-1">
-            <span className="text-slate-600 dark:text-slate-300">预测/持仓窗口 (Horizon)</span>
+            <span className="text-slate-600 dark:text-slate-300">入场延迟 (Entry Latency)</span>
             <span className="font-mono font-bold text-sky-600 dark:text-sky-400">{horizonMs} ms</span>
           </div>
           <input type="range" min={50} max={4000} step={50} value={horizonMs} onChange={(e) => { setHorizonMs(Number(e.target.value)); touch(); }} className="w-full accent-sky-500" />
@@ -178,16 +179,16 @@ export default function OfiAlphaLab() {
           </div>
         </div>
         <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-3">
-          <div className="text-[11px] text-slate-500">窗口样本 IC（随时间衰减）</div>
+          <div className="text-[11px] text-slate-500">剩余信号 IC（随延迟衰减）</div>
           <div className="mt-1 font-mono text-xl font-bold text-sky-600 dark:text-sky-400">
             {stats.windowIc.toFixed(3)}
           </div>
           <div className="text-[10px] font-mono text-slate-400">
-            标准化 OFI {stats.normalizedOfi >= 0 ? '+' : ''}{stats.normalizedOfi.toFixed(2)}
+            活动归一化 OFI {stats.normalizedOfi >= 0 ? '+' : ''}{stats.normalizedOfi.toFixed(2)}
           </div>
         </div>
         <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-3">
-          <div className="text-[11px] text-slate-500">预测收益 vs 成本</div>
+          <div className="text-[11px] text-slate-500">剩余边际收益 vs 成本</div>
           <div className={`mt-1 font-mono text-xl font-bold ${stats.netEdgeBps > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
             {stats.netEdgeBps >= 0 ? `+${stats.netEdgeBps.toFixed(2)}` : stats.netEdgeBps.toFixed(2)} bps
           </div>
@@ -203,7 +204,7 @@ export default function OfiAlphaLab() {
       {/* Bidirectional Signed Net Edge Decay Bar Chart */}
       <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 p-4">
         <div className="flex items-center justify-between text-xs mb-3">
-          <span className="font-semibold text-slate-700 dark:text-slate-200">OFI 信号半衰期衰减曲线（不同预测窗口的扣费净 Edge，零轴上下分明）</span>
+          <span className="font-semibold text-slate-700 dark:text-slate-200">OFI 信号延迟衰减曲线（不同入场延迟下的剩余扣费净 Edge，零轴上下分明）</span>
           <span className="font-mono text-[11px] text-slate-500">半衰期 ≈ 450ms</span>
         </div>
         <div className="grid grid-cols-7 gap-2">

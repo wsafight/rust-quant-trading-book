@@ -45,8 +45,11 @@ export default function BackpressureLatencyLab() {
 
     if (policy === 'bounded-block') {
       const backlog = overload > 0 ? BOUNDED_CAP : Math.min(BOUNDED_CAP, Math.round(hockeyStickMs / serviceMs));
+      const localQueueMs = overload > 0 ? BOUNDED_CAP * serviceMs : hockeyStickMs * 3.2;
+      const upstreamQueue = overload > 0 ? Math.max(0, overload * 3 - BOUNDED_CAP) : 0;
+      const upstreamDrainMs = (upstreamQueue / consumerRate) * 1000;
       const p50Ms = serviceMs + Math.min(BOUNDED_CAP * serviceMs * 0.5, hockeyStickMs * 0.45 + (overload > 0 ? BOUNDED_CAP * serviceMs * 0.45 : 0));
-      const p99Ms = serviceMs * 2 + (overload > 0 ? BOUNDED_CAP * serviceMs + (overload / consumerRate) * 80 : hockeyStickMs * 3.2);
+      const p99Ms = serviceMs * 2 + localQueueMs + upstreamDrainMs * 0.9;
       return {
         util,
         backlog,
@@ -56,7 +59,7 @@ export default function BackpressureLatencyLab() {
         staleAlert: overload > 0 || p99Ms > 50,
         note:
           overload > 0
-            ? `有界队列在 ${BOUNDED_CAP} 条处封顶并反压阻塞上游读线程：内存不会 OOM，也不会丢消息（适合成交回报），但上游行情 Socket 缓冲会堆满甚至断线。`
+            ? `进程内队列在 ${BOUNDED_CAP} 条处封顶（本地排空约 ${localQueueMs.toFixed(0)} ms）并反压阻塞上游读线程，内存不会 OOM 也不会丢消息（适合成交回报）；但被挡在上游 Socket 缓冲区的约 ${upstreamQueue} 条消息仍会把端到端延迟推高到 ${p99Ms.toFixed(0)} ms，行情源可能踢掉慢消费者。`
             : '有界队列未满，未触发反压阻塞。',
       };
     }
@@ -126,7 +129,7 @@ export default function BackpressureLatencyLab() {
               <span className="text-slate-500">行情洪峰速率 (3s 突发 · 负载 {(stats.util * 100).toFixed(0)}%)</span>
               <span className="font-mono font-bold text-rose-500">{burstRate} msg/s</span>
             </div>
-            <input type="range" min={1000} max={8000} step={250} value={burstRate} onChange={(e) => { setBurstRate(Number(e.target.value)); setTouched(true); }} className="w-full accent-rose-500" />
+            <input type="range" min={1000} max={8000} step={50} value={burstRate} onChange={(e) => { setBurstRate(Number(e.target.value)); setTouched(true); }} className="w-full accent-rose-500" />
           </label>
           <label className="block">
             <div className="flex justify-between text-xs mb-1">

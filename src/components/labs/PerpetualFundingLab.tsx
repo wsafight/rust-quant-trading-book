@@ -2,9 +2,10 @@ import { useMemo, useState, useEffect } from 'react';
 import { markLabComplete } from '../../lib/progress';
 
 export default function PerpetualFundingLab() {
+  const [direction, setDirection] = useState<'long' | 'short'>('long');
   const [leverage, setLeverage] = useState(10);
   const [markPrice, setMarkPrice] = useState(60000);
-  const [fundingBps8h, setFundingBps8h] = useState(3.5); // 0.035% per 8h
+  const [fundingBps8h, setFundingBps8h] = useState(3.5); // 0.035% per 8h; negative means shorts pay longs
   const [holdDays, setHoldDays] = useState(14);
   const [touched, setTouched] = useState(false);
 
@@ -13,22 +14,24 @@ export default function PerpetualFundingLab() {
   const mmr = 0.005; // 0.5% maintenance margin rate
 
   const calc = useMemo(() => {
+    const dir = direction === 'long' ? 1 : -1;
     const notional = initialMargin * leverage;
     const qtyBtc = notional / entryPrice;
-    const pricePnl = qtyBtc * (markPrice - entryPrice);
+    const pricePnl = dir * qtyBtc * (markPrice - entryPrice);
     const periods = holdDays * 3; // 3 funding intervals per day
-    const fundingCost = notional * (fundingBps8h / 10000) * periods;
+    // Positive funding rate: longs pay shorts; negative funding rate: shorts pay longs
+    const fundingCost = dir * notional * (fundingBps8h / 10000) * periods;
     const equity = initialMargin + pricePnl - fundingCost;
     const maintMargin = qtyBtc * markPrice * mmr;
     const marginRatio = equity > 0 ? (maintMargin / equity) * 100 : 999;
     const liquidated = equity <= maintMargin;
 
-    // Effective liquidation price after cumulative funding drain
-    const liqPrice = Math.max(
-      0,
-      (entryPrice - (initialMargin - fundingCost) / qtyBtc) / (1 - mmr)
-    );
-    const annualFundingPct = (fundingBps8h / 10000) * 3 * 365 * 100 * leverage;
+    // Effective liquidation price after cumulative funding net outlay
+    const liqPrice =
+      direction === 'long'
+        ? Math.max(0, (entryPrice - (initialMargin - fundingCost) / qtyBtc) / (1 - mmr))
+        : Math.max(0, (entryPrice + (initialMargin - fundingCost) / qtyBtc) / (1 + mmr));
+    const annualFundingPct = dir * (fundingBps8h / 10000) * 3 * 365 * 100 * leverage;
 
     return {
       notional,
@@ -41,7 +44,7 @@ export default function PerpetualFundingLab() {
       liqPrice,
       annualFundingPct,
     };
-  }, [leverage, markPrice, fundingBps8h, holdDays]);
+  }, [direction, leverage, markPrice, fundingBps8h, holdDays]);
 
   useEffect(() => {
     if (touched) markLabComplete('lab-perpetual-funding');
@@ -53,12 +56,30 @@ export default function PerpetualFundingLab() {
         <div className="flex items-center gap-2.5">
           <span className={`inline-flex h-2.5 w-2.5 rounded-full ${calc.liquidated ? 'bg-rose-500 animate-ping' : 'bg-sky-500'}`} />
           <span className="font-bold text-sm text-slate-900 dark:text-white">
-            交互实验室 · 永续合约 PnL、资金费率与强平线滑块（本金 $10,000 做多）
+            交互实验室 · 永续合约 PnL、资金费率与强平线滑块（本金 $10,000 {direction === 'long' ? '做多' : '做空'}）
           </span>
         </div>
-        <span className={`rounded-full px-2.5 py-0.5 text-xs font-mono font-bold ${calc.liquidated ? 'bg-rose-500 text-white' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'}`}>
-          {calc.liquidated ? '当前假设已触及强平线' : `强平价 $${calc.liqPrice.toFixed(0)}`}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden text-[11px] font-semibold">
+            <button
+              type="button"
+              onClick={() => { setDirection('long'); setTouched(true); }}
+              className={`px-2.5 py-1 cursor-pointer ${direction === 'long' ? 'bg-emerald-600 text-white' : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300'}`}
+            >
+              做多 Long
+            </button>
+            <button
+              type="button"
+              onClick={() => { setDirection('short'); setTouched(true); }}
+              className={`px-2.5 py-1 cursor-pointer ${direction === 'short' ? 'bg-rose-600 text-white' : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300'}`}
+            >
+              做空 Short
+            </button>
+          </div>
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-mono font-bold ${calc.liquidated ? 'bg-rose-500 text-white' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'}`}>
+            {calc.liquidated ? '当前假设已触及强平线' : `强平价 $${calc.liqPrice.toFixed(0)}`}
+          </span>
+        </div>
       </div>
 
       <div className="p-5 space-y-5">
@@ -79,10 +100,12 @@ export default function PerpetualFundingLab() {
           </label>
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
-              <span className="text-slate-500">资金费率 (每 8h)</span>
-              <span className="font-mono font-bold text-rose-500">{fundingBps8h.toFixed(1)} bps</span>
+              <span className="text-slate-500">资金费率 (每 8h，可负)</span>
+              <span className={`font-mono font-bold ${fundingBps8h >= 0 ? 'text-rose-500' : 'text-emerald-500'}`}>
+                {fundingBps8h > 0 ? '+' : ''}{fundingBps8h.toFixed(1)} bps
+              </span>
             </div>
-            <input type="range" min={0} max={10} step={0.5} value={fundingBps8h} onChange={(e) => { setFundingBps8h(Number(e.target.value)); setTouched(true); }} className="w-full accent-rose-500" />
+            <input type="range" min={-10} max={10} step={0.5} value={fundingBps8h} onChange={(e) => { setFundingBps8h(Number(e.target.value)); setTouched(true); }} className="w-full accent-rose-500" />
           </label>
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
@@ -104,10 +127,12 @@ export default function PerpetualFundingLab() {
               {calc.pricePnl >= 0 ? '+' : ''}${calc.pricePnl.toFixed(0)}
             </div>
           </div>
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/8 p-3">
-            <div className="text-[11px] text-rose-600 dark:text-rose-300">累计资金费支出</div>
-            <div className="mt-1 font-mono text-base font-bold text-rose-600 dark:text-rose-400">
-              -${calc.fundingCost.toFixed(0)}
+          <div className={`rounded-xl border p-3 ${calc.fundingCost > 0 ? 'border-rose-500/30 bg-rose-500/8' : 'border-emerald-500/30 bg-emerald-500/8'}`}>
+            <div className={`text-[11px] ${calc.fundingCost > 0 ? 'text-rose-600 dark:text-rose-300' : 'text-emerald-600 dark:text-emerald-300'}`}>
+              {calc.fundingCost >= 0 ? '累计资金费支出' : '累计资金费收入'}
+            </div>
+            <div className={`mt-1 font-mono text-base font-bold ${calc.fundingCost > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+              {calc.fundingCost > 0 ? `-$${calc.fundingCost.toFixed(0)}` : `+$${Math.abs(calc.fundingCost).toFixed(0)}`}
             </div>
           </div>
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">
@@ -119,8 +144,10 @@ export default function PerpetualFundingLab() {
         </div>
 
         <div className={`rounded-xl border px-4 py-3 text-xs leading-relaxed ${calc.liquidated ? 'border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-200' : 'border-sky-500/30 bg-sky-500/8 text-slate-700 dark:text-slate-200'}`}>
-          当前 <strong>{leverage}x</strong> 杠杆下，按初始名义金额线性外推，资金费占本金比例为{' '}
-          <span className="font-mono font-bold text-rose-600 dark:text-rose-400">{calc.annualFundingPct.toFixed(0)}%/年</span>。
+          当前 <strong>{leverage}x {direction === 'long' ? '多头' : '空头'}</strong>下，按初始名义金额线性外推，资金费净{calc.annualFundingPct >= 0 ? '支出' : '收入'}占本金比例为{' '}
+          <span className={`font-mono font-bold ${calc.annualFundingPct > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+            {calc.annualFundingPct > 0 ? '-' : '+'}{Math.abs(calc.annualFundingPct).toFixed(0)}%/年
+          </span>。
           假设尚未平仓，第 {holdDays} 天的理论强平线为{' '}
           <span className="font-mono font-bold">${calc.liqPrice.toFixed(0)}</span>！
         </div>

@@ -49,7 +49,7 @@ export default function FactorCrowdingLab() {
     return labels.map((label, idx) => {
       const baseAlpha = preset.baseBuckets[idx] - mean;
       const normalRet = mean + baseAlpha * alphaKeep;
-      const shock = quakeActive ? preset.quakeShock[idx] * (0.5 + (crowding / 100) * 0.9) : 0;
+      const shock = quakeActive ? preset.quakeShock[idx] * (crowding / 100) * 1.35 : 0;
       const value = quakeActive ? shock : normalRet;
       return { label, normalRet, shock, value };
     });

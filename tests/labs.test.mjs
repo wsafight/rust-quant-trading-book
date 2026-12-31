@@ -114,7 +114,7 @@ test('example values and breach guidance match lesson instructions', () => {
   click('注入协整结构破裂');
   assert.match(text(), /-\$259/);
   mount('labs/BehavioralBiasLab');
-  setInput(0, 0); setInput(1, 0); click('开启：连亏加倍补仓');
+  setInput(0, 0); setInput(1, 0); click('开启：连亏递增补仓');
   assert.match(text(), /最终净值 126\.5/);
   mount('labs/OmsStateMachineLab');
   click('+ NewAck'); click('+ CancelReq'); click('+ Timeout'); click('+ NewAck');
@@ -200,6 +200,102 @@ test('regression guards for audit fixes across labs', () => {
     const ranges = [...document.querySelectorAll('input[type="range"]')];
     assert.ok(ranges.length >= 3, `${lab} should have at least 3 range sliders`);
   }
+});
+
+test('regression guards for second-pass audit and lab upgrades', () => {
+  // 1) AdverseSelectionLab: fill probability obeys price-time priority (never increases toward queue tail)
+  mount('labs/AdverseSelectionLab');
+  setInput(1, 90);
+  setInput(2, 250);
+  setInput(0, 0);
+  const readFillPct = () => Number(text().match(/挂单成交率(\d+\.\d+)%/)?.[1]);
+  const readToxicShare = () => Number(text().match(/成交中“有毒”占比(\d+\.\d+)%/)?.[1]);
+  const fillFront = readFillPct();
+  const toxicFront = readToxicShare();
+  setInput(0, 100);
+  const fillBack = readFillPct();
+  const toxicBack = readToxicShare();
+  assert.ok(fillBack <= fillFront, `Expected fillBack (${fillBack}) <= fillFront (${fillFront})`);
+  assert.ok(toxicBack > toxicFront, `Expected toxicBack (${toxicBack}) > toxicFront (${toxicFront})`);
+
+  // 2) ExecutionSplitLab: volume mismatch toggle lets TWAP beat VWAP
+  mount('labs/ExecutionSplitLab');
+  assert.match(text(), /当前最低执行落差（IS）：VWAP 跟量拆单/);
+  click('模拟量曲线预测失准');
+  assert.match(text(), /当前最低执行落差（IS）：TWAP 均匀拆单/);
+
+  // 3) AssetClassesLab: rate-hike scenario exhibits negative bond return
+  mount('labs/AssetClassesLab');
+  click('加息双杀');
+  assert.match(text(), /-8\.5%/);
+
+  // 4) PerpetualFundingLab: negative funding yields income, Short mode flips direction
+  mount('labs/PerpetualFundingLab');
+  setInput(2, -5);
+  assert.match(text(), /累计资金费收入/);
+  click('做空 Short');
+  assert.match(text(), /累计资金费支出/);
+  setInput(1, 56000);
+  assert.match(text(), /\+\$6667/);
+
+  // 5) OptionsGreeksLab: DTE slider cannot exceed initial horizon t0 = 14
+  mount('labs/OptionsGreeksLab');
+  const dteSlider = document.querySelectorAll('input[type="range"]')[2];
+  assert.equal(dteSlider.max, '14');
+
+  // 6) AlphaDecayMonitorLab: Scenario 2 with 0 bps extra slippage does not hard-claim 3x slippage
+  mount('labs/AlphaDecayMonitorLab');
+  click('情景 2');
+  setInput(0, 0);
+  assert.doesNotMatch(text(), /滑点超标 3 倍/);
+
+  // 7) BackpressureLatencyLab: burst slider step=50 reaches 2400
+  mount('labs/BackpressureLatencyLab');
+  const burstSlider = document.querySelectorAll('input[type="range"]')[0];
+  assert.equal(burstSlider.step, '50');
+  setInput(0, 2400);
+  assert.match(text(), /2400 msg\/s/);
+
+  // 8) CallSpreadLab: renders interactive SVG payoff chart and marks completion on slide
+  window.localStorage.clear();
+  mount('labs/CallSpreadLab');
+  assert.ok(document.querySelectorAll('svg').length >= 1);
+  assert.match(text(), /K₁=100/);
+  setInput(0, 108);
+  assert.match(text(), /\+5\.00/);
+  assert.deepEqual(progress.loadProgress().completedLabs, ['20c-vertical-call-spread']);
+
+  // 9) E2eFaultRecoveryLab: real stateful fault injection, Fail-Closed reject, and 3-step recovery
+  window.localStorage.clear();
+  mount('labs/E2eFaultRecoveryLab');
+  click('注入断网与撤单超时');
+  assert.match(text(), /模式：LOCKED/);
+  click('发送探测单');
+  assert.match(text(), /已拦截拒单/);
+  click('申请解锁恢复');
+  assert.match(text(), /拒绝解锁（Fail-Closed）/);
+  assert.deepEqual(progress.loadProgress().completedLabs, []);
+  click('① 查单补记终态');
+  click('② 核对账户权益');
+  click('③ 重建盘口快照');
+  click('申请解锁恢复');
+  assert.match(text(), /模式：LIVE/);
+  click('发送探测单');
+  assert.match(text(), /最小探测单顺利放行/);
+  assert.deepEqual(progress.loadProgress().completedLabs, ['lab-e2e-fault-recovery']);
+
+  // 10) FactorCrowdingLab: 0% crowding yields zero crowding-driven quake shock
+  mount('labs/FactorCrowdingLab');
+  setInput(0, 0);
+  click('模拟突发量化踩踏');
+  assert.match(text(), /0\.0%/);
+
+  // 11) Monotonic curriculum order helper maps all 55 lessons strictly 01..55
+  const { CURRICULUM, getLessonOrder, formatLessonOrder } = load('src/data/curriculum.ts');
+  assert.equal(getLessonOrder(CURRICULUM[0].slug), 1);
+  assert.equal(formatLessonOrder(CURRICULUM[0].slug), '01');
+  assert.equal(getLessonOrder(CURRICULUM[CURRICULUM.length - 1].slug), CURRICULUM.length);
+  assert.equal(formatLessonOrder(CURRICULUM[CURRICULUM.length - 1].slug), String(CURRICULUM.length).padStart(2, '0'));
 });
 
 test('graduation report and dated CSV agree with independent reference numbers', () => {

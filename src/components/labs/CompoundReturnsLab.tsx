@@ -6,7 +6,7 @@ export default function CompoundReturnsLab() {
     <StudyLab title="两日复利计算器（初始本金 100 元）" onComplete={() => markLabComplete('06b-compound-returns')}
       controls={[
         ['首日收益 (%)', -50, 50, 10, 1],
-        ['次日收益 (%)', -50, 50, -10, 0.1],
+        ['次日收益 (%)', -50, 50, -10, 0.01],
       ]}>
       {([a, b]) => {
         const arith = a + b;

@@ -9,6 +9,8 @@ export default function InventorySkewLab() {
   const [touched, setTouched] = useState(false);
 
   const mid = 100.0;
+  const marketBid = 99.95;
+  const marketAsk = 100.05;
 
   const quote = useMemo(() => {
     // Avellaneda-Stoikov inspired reservation price & dynamic spread sharing horizon (T - t) = 1.0
@@ -21,8 +23,10 @@ export default function InventorySkewLab() {
     // Quantize to 0.05 tick
     const bid = Math.floor(rawBid * 20) / 20;
     const ask = Math.ceil(rawAsk * 20) / 20;
+    const askCrossesBid = ask <= marketBid;
+    const bidCrossesAsk = bid >= marketAsk;
 
-    return { skew, reservationPrice, dynamicHalfSpread, bid, ask };
+    return { skew, reservationPrice, dynamicHalfSpread, bid, ask, askCrossesBid, bidCrossesAsk };
   }, [inventory, sigma, gamma, baseHalfSpread]);
 
   useEffect(() => {
@@ -110,13 +114,18 @@ export default function InventorySkewLab() {
           </div>
         </div>
 
-        <div className="text-xs leading-relaxed text-slate-600 dark:text-slate-300 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 px-4 py-3">
+        <div className="text-xs leading-relaxed text-slate-600 dark:text-slate-300 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 px-4 py-3 space-y-1.5">
           {inventory > 0 ? (
-            <>当前持有 <strong>+{inventory} 手多头库存</strong>：保留价 <code>r</code> 自动下移至 <strong>{quote.reservationPrice.toFixed(2)}</strong>，买单压低减少继续接货，卖单下移吸引对手盘帮你平仓卸货！</>
+            <div>当前持有 <strong>+{inventory} 手多头库存</strong>：保留价 <code>r</code> 自动下移至 <strong>{quote.reservationPrice.toFixed(2)}</strong>，买单压低减少继续接货，卖单下移加速去库存。</div>
           ) : inventory < 0 ? (
-            <>当前持有 <strong>{inventory} 手空头库存</strong>：保留价 <code>r</code> 自动上移至 <strong>{quote.reservationPrice.toFixed(2)}</strong>，买单抬高加速回补，卖单抬高防止继续加空！</>
+            <div>当前持有 <strong>{inventory} 手空头库存</strong>：保留价 <code>r</code> 自动上移至 <strong>{quote.reservationPrice.toFixed(2)}</strong>，买单抬高加速回补，卖单抬高防止继续加空。</div>
           ) : (
-            <>当前库存为 0：买卖报价围绕中间价 <code>100.00</code> 严格对称，波动率 <code>σ</code> 越高，报价价差自动拉宽以抵御逆向选择。</>
+            <div>当前库存为 0：买卖报价围绕中间价 <code>100.00</code> 严格对称；波动率 <code>σ</code> 越高，报价价差越宽以补偿持有存货期间的波动率方差风险（实盘还须另叠加防逆向选择偏离）。</div>
+          )}
+          {(quote.askCrossesBid || quote.bidCrossesAsk) && (
+            <div className="text-amber-700 dark:text-amber-300 font-medium">
+              ⚠️ 穿价提示：当前理论{quote.askCrossesBid ? `卖价 ${quote.ask.toFixed(2)} 已低于市场买一 ${marketBid.toFixed(2)}` : `买价 ${quote.bid.toFixed(2)} 已高于市场卖一 ${marketAsk.toFixed(2)}`}——若直接发普通限价单会瞬间变主动吃单（Taker）并付高费率；若想继续做被动挂单（Post-Only），须将报价夹紧在对手盘外一跳（如 {quote.askCrossesBid ? '100.00' : '100.00'}），或明确转为主动清仓单。
+            </div>
           )}
         </div>
       </div>

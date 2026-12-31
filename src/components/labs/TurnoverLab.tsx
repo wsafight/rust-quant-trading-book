@@ -11,7 +11,12 @@ export default function TurnoverLab() {
       ]}>
       {([a, b, c]) => {
         const cost = b * c / 100;
-        return <>10 万元账户成本 {(cost * 10).toFixed(2)} 元 · 净收益 {(a - cost).toFixed(2)} bps<br />盈亏平衡单边成本 {b && a >= 0 ? `${(100 * a / b).toFixed(2)} bps` : '无可用阈值'}</>;
+        const threshold = b === 0
+          ? (a >= 0 ? '零换手（无交易成本拖累）' : '毛优势为负，无可用阈值')
+          : a >= 0
+            ? `${(100 * a / b).toFixed(2)} bps`
+            : '毛优势为负，无可用阈值';
+        return <>10 万元账户成本 {(cost * 10).toFixed(2)} 元 · 净收益 {(a - cost).toFixed(2)} bps<br />盈亏平衡单边成本：{threshold}</>;
       }}
     </StudyLab>
   );

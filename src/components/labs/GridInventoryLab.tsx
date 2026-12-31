@@ -12,7 +12,8 @@ export default function GridInventoryLab() {
         const n = Math.min(b, Math.floor((100 - a) / 2));
         const cost = n * (99 - n);
         const unrealized = a * n - cost;
-        return <>库存 {n} 份 · 成本 {cost} 元 · 浮动盈亏 {unrealized} 元 · 合计 {2 + unrealized} 元</>;
+        const realized = 2;
+        return <>前期网格已实现 +{realized} 元 · 当前库存 {n} 份（成本 {cost} 元） · 浮动盈亏 {unrealized} 元 · 账户合计 {realized + unrealized} 元</>;
       }}
     </StudyLab>
   );

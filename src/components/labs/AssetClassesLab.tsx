@@ -64,6 +64,18 @@ const SCENARIOS: Scenario[] = [
     indexYield: 1.5,
     leveragedSpotMove: 18.0,
   },
+  {
+    id: 'rate-hike',
+    label: '加息双杀',
+    desc: '通胀抬头迫使央行快速加息：长期老国债价格出现明显回撤（-8.5%），股票与高杠杆同步承压，打破“国债稳赚不赔”错觉。',
+    bondPrice: -8.5,
+    bondYield: 2.4,
+    dividendPrice: -6.0,
+    dividendYield: 4.5,
+    indexPrice: -18.0,
+    indexYield: 1.4,
+    leveragedSpotMove: -18.0,
+  },
 ];
 
 interface Preset {

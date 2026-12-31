@@ -12,7 +12,7 @@ const STEPS = {
     { t: 'seq=1 (100ns)', actor: '单写者队列', action: '出队事件 #1：BookDelta(best_bid=100.00)，更新本地 Book', bug: false },
     { t: 'seq=2 (105ns)', actor: '单写者队列', action: '出队事件 #2：Fill(+5)，原子更新本地 Position=5', bug: false },
     { t: 'seq=3 (108ns)', actor: '单写者队列', action: '出队事件 #3：StrategyTick，在同一线程看到一致的 (Book, Pos=5)，跳过加仓', bug: false },
-    { t: 'seq=4 (回放)', actor: 'Replay 引擎', action: '✓ 实盘按消费序 WAL（离线多源仿真按 (at_ns, priority, local_sequence)）与相同初态 100% 复现派发顺序。', bug: false },
+    { t: 'seq=4 (回放)', actor: 'Replay 引擎', action: '✓ 实盘按消费序日志（离线多源仿真按「时间戳 + 事件优先级 + 日志序号」全序键）与相同初态 100% 复现派发顺序。', bug: false },
   ],
 };
 
@@ -34,7 +34,7 @@ export default function SingleWriterReplayLab() {
         <div className="flex items-center gap-2.5">
           <span className={`inline-flex h-2.5 w-2.5 rounded-full ${mode === 'single' ? 'bg-emerald-500' : 'bg-rose-500'}`} />
           <span className="font-bold text-sm text-slate-900 dark:text-white">
-            交互实验室 · 共享大锁撕裂快照 vs 单写者确定性步进器
+            交互实验室 · 分锁并发撕裂快照 vs 单写者确定性步进器
           </span>
         </div>
         <div className="flex gap-1.5 text-xs">

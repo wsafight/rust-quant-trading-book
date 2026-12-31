@@ -102,9 +102,12 @@ export default function BehavioralBiasLab() {
               : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
           }`}
         >
-          {martingaleOn ? '已开启：连亏加倍补仓（赌徒谬误）' : '+ 开启：连亏加倍补仓（赌徒谬误）'}
+          {martingaleOn ? '已开启：连亏递增补仓（1.45^n，封顶 2.8x）' : '+ 开启：连亏递增补仓（赌徒谬误）'}
         </button>
       </div>
+      <p className="text-[11px] text-slate-500 dark:text-slate-400 m-0!">
+        注：本台为参数化教学演示——现实中仅改变止盈/止损宽度在无摩擦随机游走里并不会直接把正期望变负，真正击穿账户的是交易摩擦、单边跳空厚尾、趋势延续与逆势加仓叠加导致的净期望转负。
+      </p>
 
       {/* Bias sliders */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 p-4">

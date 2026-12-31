@@ -15,9 +15,9 @@ export default function BacktestModelsLab() {
 
     for (let i = 1; i <= steps; i++) {
       const wave = Math.sin(i * 0.7) * 0.6;
-      // Touch: ignores latency & queue, assumes 100% passive fill at touch (lowest maker fee)
-      const rTouch = 1.9 - feeBps * 0.16 + wave;
-      // TradeThrough: requires price to cross level, loses edge with latency
+      // Touch: ignores latency & queue, assumes 100% passive fill at touch (lowest maker fee drag)
+      const rTouch = 1.9 - feeBps * 0.10 + wave;
+      // TradeThrough: requires price to cross level, loses edge with latency and pays higher effective fee
       const rTT = 1.15 - latencyMs * 0.014 - feeBps * 0.14 + wave * 0.9;
       // L2Queue: realistic queue + latency + adverse selection (missed passive fills force taker chase)
       const rL2 = 1.05 - latencyMs * 0.018 - queueAhead * 0.032 - feeBps * 0.18 + wave * 0.85;
