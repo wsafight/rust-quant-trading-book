@@ -13,9 +13,38 @@ export default function PerformanceRatiosLab() {
         const mean = r.reduce((v, x) => v + x, 0) / 12;
         const sd = Math.sqrt(r.reduce((v, x) => v + (x - mean) ** 2, 0) / 11);
         const down = b / 100 / Math.sqrt(12);
-        const total = r.reduce((v, x) => v * (1 + x), 1) - 1;
+        // Compute path NAV, true peak-to-trough drawdown, and months needed to recover peak after month 6
+        let nav = 1;
+        let peak = 1;
+        let maxDd = 0;
+        let peakBeforeDip = 1;
+        let recoveryMonths: number | null = b === 0 ? 0 : null;
+        r.forEach((ret, i) => {
+          nav *= 1 + ret;
+          if (i === 4) peakBeforeDip = peak;
+          if (nav > peak) peak = nav;
+          maxDd = Math.max(maxDd, (peak - nav) / peak);
+          if (i > 5 && recoveryMonths === null && nav >= peakBeforeDip - 1e-12) {
+            recoveryMonths = i - 5;
+          }
+        });
+        const total = nav - 1;
         const ratio = (n: number, d: number) => d > 1e-12 ? (n / d).toFixed(2) : '未定义';
-        return <>全年 {(100 * total).toFixed(2)}% · 最大回撤 {b}%<br />夏普 {ratio(mean * Math.sqrt(12), sd)} · Sortino {ratio(mean * Math.sqrt(12), down)} · Calmar {ratio(total, b / 100)}</>;
+        const recoveryText =
+          b === 0
+            ? '无回撤'
+            : recoveryMonths !== null
+              ? `第 ${6 + recoveryMonths} 月回本（耗时 ${recoveryMonths} 个月）`
+              : a > 0
+                ? `年内未回本（需约 ${Math.ceil(Math.log(1 / (1 - b / 100)) / Math.log(1 + a / 100))} 个月）`
+                : '其余月无正收益，无法回本';
+        return (
+          <>
+            全年 {(100 * total).toFixed(2)}% · 最大回撤 {(maxDd * 100).toFixed(2)}% · 回本：{recoveryText}
+            <br />
+            夏普 {ratio(mean * Math.sqrt(12), sd)} · Sortino {ratio(mean * Math.sqrt(12), down)} · Calmar {ratio(total, maxDd)}
+          </>
+        );
       }}
     </StudyLab>
   );

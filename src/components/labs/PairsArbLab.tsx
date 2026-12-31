@@ -16,7 +16,7 @@ export default function PairsArbLab() {
     let z = 0;
     for (let i = 0; i < steps; i++) {
       const wave = Math.sin(i * 0.42) * 1.45 + Math.cos(i * 0.23) * 1.15;
-      const drift = regimeBreak && i >= 18 ? (i - 17) * 0.24 : 0;
+      const drift = regimeBreak && i >= 18 ? (i - 17) * 0.42 : 0;
       z = Number((wave + drift).toFixed(2));
       zSeries.push(z);
     }
@@ -27,6 +27,7 @@ export default function PairsArbLab() {
     let unhedgedLoss = 0;
     let maxDd = 0;
     let peak = 0;
+    let entryUnhedgedSteps = 0;
     const equity: number[] = [];
 
     for (let i = 1; i < steps; i++) {
@@ -35,10 +36,15 @@ export default function PairsArbLab() {
       const dz = curZ - prevZ;
 
       if (pos !== 0) {
-        // Legging risk: one leg fails to fill on entry, leaving directional exposure
-        const stepPnl = leggingFail ? pos * dz * 120 - Math.abs(dz) * 95 : pos * dz * 120;
+        // Legging risk: one leg fails to fill on entry, leaving short-term directional exposure until forced hedge
+        let stepPnl = pos * dz * 120;
+        if (leggingFail && entryUnhedgedSteps > 0) {
+          const legSlip = Math.abs(dz) * 140 + 65;
+          stepPnl -= legSlip;
+          unhedgedLoss += legSlip;
+          entryUnhedgedSteps -= 1;
+        }
         pnl += stepPnl;
-        if (leggingFail) unhedgedLoss += Math.abs(dz) * 95;
       }
 
       if (pos === 0) {
@@ -46,14 +52,17 @@ export default function PairsArbLab() {
           pos = -1;
           trades += 1;
           pnl -= 18; // two-leg fee
+          entryUnhedgedSteps = 2;
         } else if (curZ <= -entryZ) {
           pos = 1;
           trades += 1;
           pnl -= 18;
+          entryUnhedgedSteps = 2;
         }
       } else if ((pos === -1 && curZ <= exitZ) || (pos === 1 && curZ >= -exitZ)) {
         pos = 0;
         pnl -= 18;
+        entryUnhedgedSteps = 0;
       }
 
       if (pnl > peak) peak = pnl;

@@ -15,6 +15,7 @@ interface SimOrder {
   totalQty: number;
   filledQty: number;
   status: OrderStatus;
+  cancelPending: boolean;
   executions: Record<string, number>;
 }
 
@@ -40,6 +41,7 @@ const INITIAL_ORDER: SimOrder = {
   totalQty: 10,
   filledQty: 0,
   status: 'PendingNew',
+  cancelPending: false,
   executions: {},
 };
 
@@ -85,10 +87,18 @@ function reduceOrder(
       next.filledQty = attempted;
       if (attempted === next.totalQty) {
         next.status = 'Filled';
-        return { ok: true, next, note: `累计成交达到总量 ${next.totalQty}，进入终态 Filled` };
+        next.cancelPending = false;
+        return {
+          ok: true,
+          next,
+          note:
+            previousStatus === 'Cancelled'
+              ? `撤单前已在交易所全额成交（CumQty=${next.totalQty}）：补记迟到成交并修正终态为 Filled（实盘需以 CancelAck 携带的最终 CumQty 核对后方可释放敞口）`
+              : `累计成交达到总量 ${next.totalQty}，进入终态 Filled`,
+        };
       } else if (previousStatus === 'Cancelled') {
         next.status = 'Cancelled';
-        return { ok: true, next, note: '撤单回报早于成交到达：补记成交量，保持终态 Cancelled' };
+        return { ok: true, next, note: '撤单回报早于成交到达：补记缺失成交量（按交易所最终 CumQty 对账），保持终态 Cancelled' };
       } else if (previousStatus === 'PendingCancel') {
         next.status = 'PendingCancel';
         return { ok: true, next, note: '撤单在途期间收到部分成交，保持 PendingCancel 等待撤单确认' };
@@ -99,15 +109,23 @@ function reduceOrder(
     }
 
     case 'NewAck': {
-      if (next.status === 'PendingNew' || next.status === 'Uncertain') {
+      if (next.status === 'PendingNew') {
+        next.status = next.filledQty === 0 ? 'Open' : 'PartiallyFilled';
+        return { ok: true, next, note: '交易所确认挂单成功' };
+      }
+      if (next.status === 'Uncertain') {
+        if (next.cancelPending) {
+          return {
+            ok: true,
+            next,
+            note: '已处于撤单超时 Uncertain：迟到/重传的 NewAck 不能解除风险锁，必须等待 CancelAck 或主动查单确认！',
+          };
+        }
         next.status = next.filledQty === 0 ? 'Open' : 'PartiallyFilled';
         return {
           ok: true,
           next,
-          note:
-            order.status === 'Uncertain'
-              ? '迟到的 NewAck 解除 Uncertain 风险锁'
-              : '交易所确认挂单成功',
+          note: '下单超时后收到迟到的 NewAck：确认订单在交易所存活，解除 Uncertain 风险锁',
         };
       }
       if (
@@ -135,6 +153,7 @@ function reduceOrder(
     case 'CancelRequested': {
       if (next.status === 'Open' || next.status === 'PartiallyFilled') {
         next.status = 'PendingCancel';
+        next.cancelPending = true;
         return { ok: true, next, note: '发出撤单请求，等待交易所 CancelAck（期间仍可能成交）' };
       }
       return { ok: false, error: `ReduceError::IllegalTransition（${next.status} 不能发起撤单）` };
@@ -149,7 +168,8 @@ function reduceOrder(
         next.status === 'Uncertain'
       ) {
         next.status = 'Cancelled';
-        return { ok: true, next, note: '交易所确认撤单完成，剩余数量释放' };
+        next.cancelPending = false;
+        return { ok: true, next, note: '交易所确认撤单完成（核对最终 CumQty 无缺口后释放剩余额度）' };
       }
       if (next.status === 'Filled' || next.status === 'Cancelled') {
         return { ok: true, next, note: `迟到的 CancelAck 绝不回退终态 ${next.status}` };

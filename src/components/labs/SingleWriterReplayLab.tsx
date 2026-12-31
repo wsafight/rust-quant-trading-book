@@ -3,10 +3,10 @@ import { markLabComplete } from '../../lib/progress';
 
 const STEPS = {
   rwlock: [
-    { t: 't=100ns', actor: '策略线程', action: '加读锁读 Book：best_bid=100.00（释放读锁）', bug: false },
-    { t: 't=105ns', actor: '回报线程', action: '抢占写锁：收到 Fill(+5)，Position 从 0 更新为 +5', bug: false },
-    { t: 't=108ns', actor: '策略线程', action: '拿着旧盘口 + 刚读到的旧仓位(0) 决策：再次买入 +5！', bug: true },
-    { t: 't=110ns', actor: '结果', action: '💥 撕裂快照事故：实际持仓变成 +10（超仓一倍），且无法 100% 复现！', bug: true },
+    { t: 't=100ns', actor: '策略线程', action: '加读锁读 Position：当前持仓 0（随后释放读锁）', bug: false },
+    { t: 't=105ns', actor: '回报/行情线程', action: '先后抢占写锁：成交回报把 Position 改为 +5，行情线程把 Book 更新为 best_bid=100.00', bug: false },
+    { t: 't=108ns', actor: '策略线程', action: '再次加读锁读到新 Book(100.00)，与刚才缓存的旧仓位(0)拼在一起决策：再次买入 +5！', bug: true },
+    { t: 't=110ns', actor: '结果', action: '💥 撕裂快照事故：拼出了现实中从未同时存在的「新行情 + 旧仓位」，实际持仓变成 +10 且无法 100% 复现！', bug: true },
   ],
   single: [
     { t: 'seq=1 (100ns)', actor: '单写者队列', action: '出队事件 #1：BookDelta(best_bid=100.00)，更新本地 Book', bug: false },

@@ -15,12 +15,13 @@ export default function OverfittingLab() {
     const oosSharpe = regime === 'plateau' ? trueEdge * 0.85 : trueEdge * 0.25 - 0.15;
     const falseDiscoveryRisk = (1 - Math.pow(0.95, trials)) * 100;
 
-    // 5x5 parameter grid
+    // 5x5 parameter grid (plateau scales with trueEdge so zero trueEdge never paints a fake green 1.45 plateau)
     const grid = Array.from({ length: 5 }, (_, r) =>
       Array.from({ length: 5 }, (_, c) => {
         const dist = Math.hypot(r - 2, c - 2);
         if (regime === 'plateau') {
-          return Number((1.45 - dist * 0.22 + trueEdge * 0.4).toFixed(2));
+          const center = Math.max(0, trueEdge * 1.15 + noiseBoost * 0.2);
+          return Number((center - dist * (0.14 + trueEdge * 0.08)).toFixed(2));
         }
         return dist === 0 ? Number(isBestSharpe.toFixed(2)) : Number((-0.3 + ((r * 7 + c * 13) % 5) * 0.12).toFixed(2));
       })

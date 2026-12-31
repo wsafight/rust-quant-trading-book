@@ -12,7 +12,14 @@ export default function ExpectancyLab() {
       {([a, b, c]) => {
         const net = a / 100 - (1 - a / 100) * b - c;
         const threshold = (b + c) / (1 + b);
-        return <>单笔期望 {net.toFixed(3)} 元 · 十笔期望 {(net * 10).toFixed(2)} 元<br />盈亏平衡胜率 {threshold > 1 ? '超过 100%，不可达' : `${(threshold * 100).toFixed(2)}%`}</>;
+        const worstSingle = -(b + c);
+        return (
+          <>
+            单笔期望 {net.toFixed(3)} 元 · 十笔期望 {(net * 10).toFixed(2)} 元 · 单次最坏损失 {worstSingle.toFixed(2)} 元
+            <br />
+            盈亏平衡胜率 {threshold > 1 ? '超过 100%，不可达' : `${(threshold * 100).toFixed(2)}%`}
+          </>
+        );
       }}
     </StudyLab>
   );

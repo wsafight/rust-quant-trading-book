@@ -71,9 +71,9 @@ export default function OfiAlphaLab() {
     const totalActivity = Math.max(1, bidAdd + bidCancel + askAdd + askCancel);
     const normalizedOfi = ofi / totalActivity; // [-1, 1]
 
-    // Exponential decay of microstructure IC with prediction horizon (half-life ~450ms)
+    // Exponential decay of microstructure IC depends on horizon (cross-sectional stat, not single-tick |OFI|)
     const decay = Math.exp(-horizonMs / 650);
-    const rawIc = 0.24 * Math.min(1, Math.abs(normalizedOfi) * 1.45) * decay;
+    const windowIc = 0.24 * decay;
     const expectedMoveBps = normalizedOfi * 9.5 * decay;
     const netEdgeBps = Math.abs(expectedMoveBps) - feeBps;
 
@@ -82,7 +82,7 @@ export default function OfiAlphaLab() {
       const d = Math.exp(-ms / 650);
       return {
         ms,
-        ic: Number((0.24 * Math.min(1, Math.abs(normalizedOfi) * 1.45) * d).toFixed(3)),
+        ic: Number((0.24 * d).toFixed(3)),
         edge: Number((Math.abs(normalizedOfi * 9.5 * d) - feeBps).toFixed(2)),
       };
     });
@@ -101,7 +101,7 @@ export default function OfiAlphaLab() {
       { id: 4, label: '卖一加单 (+ΔV_ask)', deltaBid: 0, deltaAsk: askAdd, ofi: -askAdd, futureMoveBps: (-askAdd / totalActivity) * 9.5 * decay },
     ];
 
-    return { deltaBid, deltaAsk, ofi, normalizedOfi, decay, rawIc, expectedMoveBps, netEdgeBps, decayCurve, signalDir, ticks };
+    return { deltaBid, deltaAsk, ofi, normalizedOfi, decay, windowIc, expectedMoveBps, netEdgeBps, decayCurve, signalDir, ticks };
   }, [bidAdd, bidCancel, askAdd, askCancel, horizonMs, feeBps]);
 
   return (
@@ -189,9 +189,12 @@ export default function OfiAlphaLab() {
           </div>
         </div>
         <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-3">
-          <div className="text-[11px] text-slate-500">当前窗口 IC 估计</div>
+          <div className="text-[11px] text-slate-500">窗口样本 IC（随时间衰减）</div>
           <div className="mt-1 font-mono text-xl font-bold text-sky-600 dark:text-sky-400">
-            {stats.rawIc.toFixed(3)}
+            {stats.windowIc.toFixed(3)}
+          </div>
+          <div className="text-[10px] font-mono text-slate-400">
+            标准化 OFI {stats.normalizedOfi >= 0 ? '+' : ''}{stats.normalizedOfi.toFixed(2)}
           </div>
         </div>
         <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-3">

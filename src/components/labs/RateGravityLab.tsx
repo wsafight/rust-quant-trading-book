@@ -19,7 +19,9 @@ export default function RateGravityLab() {
     const cashYield = Math.max(0.2, rate - 0.2);
     const cashPriceChg = 0;
     const bondChg = Math.max(-35, Math.min(35, -8.5 * dr + 0.35 * dr * dr));
-    const dividendChg = Math.max(-35, Math.min(35, -6.5 * dr));
+    // Dividend stocks have longer pure-DCF duration than a 10Y bond, but nominal earnings/dividends adjust with
+    // inflation & growth so their empirical rate sensitivity sits around ~-9% / +100bps (still far milder than growth)
+    const dividendChg = Math.max(-35, Math.min(35, -9.0 * dr + 0.4 * dr * dr));
     const growthChg = Math.max(-55, Math.min(65, -16.5 * dr + 1.1 * dr * dr));
 
     return [
@@ -41,10 +43,10 @@ export default function RateGravityLab() {
       },
       {
         name: '高股息红利股',
-        durationTag: '现金流靠前（久期短）',
+        durationTag: '现金流靠前（相对成长股久期更短）',
         priceChg: dividendChg,
-        extra: '今年明年就分真金白银',
-        reason: '因为大部分回报靠近期分红兑现，对远期折现率变化相对钝感，加息周期更抗跌。',
+        extra: '近端分红 + 通胀期盈利缓冲',
+        reason: '虽然永续股息的纯折现久期不短于国债，但近端现金流占比高且名义盈利可随通胀抬升，相对高估值成长股更抗跌。',
         color: 'bg-emerald-500',
       },
       {

@@ -117,11 +117,11 @@ export default function SurvivorshipBiasLab() {
           }`}
         >
           <div className="flex items-center justify-between text-xs font-bold">
-            <span>③ 忘记前复权除权</span>
+            <span>③ 复权处理错误（缺后复权/错用前复权）</span>
             <span>{noForwardAdj ? '已开启' : '已关闭'}</span>
           </div>
           <p className="text-[11px] opacity-85 mt-1 m-0!">
-            把分红送股造成的“假腰斩缺口”当成绝佳抄底买点，凭空制造虚假反弹。
+            未用等比后复权/公司行动对齐，把除权送股缺口误当成暴跌抄底点（注意：前复权含未来因子，同样不适合直接回测）。
           </p>
         </button>
       </div>

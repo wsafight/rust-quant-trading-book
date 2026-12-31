@@ -34,7 +34,7 @@ export default function MarketRulesLab() {
       const usLoss = PRINCIPAL * (usEffective / 100) + PRINCIPAL * 0.0002;
       const cryptoSlippage = dropPct >= 15 ? 1.1 : 0.45;
       const cryptoEffective = Math.min(dropPct, stopLossPct + cryptoSlippage);
-      const cryptoLoss = PRINCIPAL * (cryptoEffective / 100) + PRINCIPAL * 0.0012;
+      const cryptoLoss = PRINCIPAL * (cryptoEffective / 100) + PRINCIPAL * 0.0016;
 
       return [
         {
@@ -84,7 +84,7 @@ export default function MarketRulesLab() {
           canExitSameDay: true,
           headline: `模拟退出（含滑点），亏约 ¥${Math.round(cryptoLoss).toLocaleString()}`,
           lossOrCostYuan: cryptoLoss,
-          detail: dropPct < stopLossPct ? '未触发止损，按期末价模拟卖出。' : `假设全年无休不存在“隔夜停盘”，触发 -${stopLossPct}% 止损后可立即平仓；但暴跌瞬间盘口变薄会产生约 ${cryptoSlippage.toFixed(2)}% 滑点与约 12 bps 来回吃单费。`,
+          detail: dropPct < stopLossPct ? '未触发止损，按期末价模拟卖出。' : `假设全年无休不存在“隔夜停盘”，触发 -${stopLossPct}% 止损后可立即平仓；但暴跌瞬间盘口变薄会产生约 ${cryptoSlippage.toFixed(2)}% 滑点与约 16 bps 来回吃单费（8 bps/边）。`,
           frictionNote: '隐藏坑点：极端插针常发生在凌晨 3 点，不挂自动止损单或程序风控根本来不及反应。',
         },
       ];
@@ -135,13 +135,13 @@ export default function MarketRulesLab() {
       {
         id: 'us-stock',
         name: '美股高流动性 ETF / 股票',
-        tags: ['T+0', '价差极窄', '账户限制'],
+        tags: ['T+0 可卖', 'T+1 交收', 'PDT / GFV 限制'],
         accent: 'border-sky-500/35 bg-sky-500/5',
         canExitSameDay: true,
-        headline: `20 天总摩擦约 ¥${Math.round(usCost).toLocaleString()}（占本金 ${(usCost / PRINCIPAL * 100).toFixed(1)}%）`,
+        headline: `20 天总摩擦约 ¥${Math.round(usCost).toLocaleString()}（占本金 ${(usCost / PRINCIPAL * 100).toFixed(1)}%，前提：满足账户门槛）`,
         lossOrCostYuan: usCost,
-        detail: `头部美股 ETF（如 SPY/QQQ）流动性极深、价差常只有 1 bps 左右；20 天 ${totalRoundTrips} 个来回成本相对最低。`,
-        frictionNote: '隐藏门槛：融资与现金账户的结算、日内保证金和买入力限制不同，请核对券商最新规则。',
+        detail: `头部美股 ETF（如 SPY/QQQ）流动性极深、价差常只有 1 bps 左右；但在 10 万人民币（约 $1.4 万）小资金下，融资户低于 $25,000 受 PDT 限制（5 日最多 3 次日内交易），现金户受 T+1 交收与 GFV 约束，并不能无限制反复倒手。`,
+        frictionNote: '隐藏门槛：必须同时满足账户类型与资金门槛（PDT $25,000 / 现金户已交收资金），否则日内高频策略会被券商风控锁户。',
       },
       {
         id: 'crypto',
@@ -207,7 +207,7 @@ export default function MarketRulesLab() {
             <label className="block space-y-1.5">
               <div className="flex justify-between text-xs">
                 <span className="text-slate-600 dark:text-slate-300 font-medium">
-                  上午 10:00 买 10 万，下午突发利空跌幅
+                  上午 10:00 买 10 万，下午假设价格冲击幅度
                 </span>
                 <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
                   -{dropPct}%

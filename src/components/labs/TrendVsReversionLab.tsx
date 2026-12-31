@@ -27,20 +27,21 @@ function generatePrices(script: MarketScript): number[] {
   for (let i = 1; i < n; i += 1) {
     let p = 100;
     if (script === 'chop') {
-      p = 100 + Math.sin(i * 0.65) * 4.5 + Math.cos(i * 1.15) * 1.5;
+      // High-frequency whipsaw around 100 so 5-bar momentum suffers false breakouts while mean reversion harvests rebounds
+      p = 100 + Math.sin(i * 1.45) * 2.2 + Math.cos(i * 2.35) * 1.1;
     } else if (script === 'breakout-crash') {
       if (i < 35) {
-        p = 100 + Math.sin(i * 0.7) * 3.8;
+        p = 100 + Math.sin(i * 1.45) * 1.8 + Math.cos(i * 2.35) * 0.8;
       } else {
         const k = i - 34;
-        p = Math.max(54, 100 - k * 1.75 + Math.sin(k * 0.8) * 1.2);
+        p = Math.max(54, 100 - k * 1.85 + Math.sin(k * 0.7) * 0.8);
       }
     } else {
       if (i < 32) {
-        p = 100 + i * 1.55 + Math.sin(i * 0.5) * 2.0;
+        p = 100 + i * 1.55 + Math.sin(i * 1.4) * 1.4;
       } else {
         const k = i - 31;
-        p = 149 - k * 1.85 + Math.cos(k * 0.6) * 1.8;
+        p = 149 - k * 1.85 + Math.cos(k * 1.3) * 1.3;
       }
     }
     out.push(Number(p.toFixed(2)));
@@ -61,23 +62,27 @@ export default function TrendVsReversionLab() {
     let trendTotal = 0;
     let revWins = 0;
     let revTotal = 0;
+    let prevTrendPos = 0;
+    let prevRevPos = 0;
 
     for (let i = 1; i < prices.length; i += 1) {
       const ret = (prices[i] - prices[i - 1]) / prices[i - 1];
 
-      // Simple 5-bar momentum trend signal (from i-1)
+      // Simple 5-bar momentum trend signal (from i-1), charged on turnover only
       let trendPos = 0;
       if (i >= 5) {
         const ma = (prices[i - 1] + prices[i - 2] + prices[i - 3] + prices[i - 4] + prices[i - 5]) / 5;
         if (prices[i - 1] > ma * 1.008) trendPos = 1;
         else if (prices[i - 1] < ma * 0.992) trendPos = -1;
       }
-      const tPnl = trendPos * ret - (trendPos !== 0 ? 0.0005 : 0);
+      const tFee = Math.abs(trendPos - prevTrendPos) * 0.0005;
+      const tPnl = trendPos * ret - tFee;
       if (trendPos !== 0) {
         trendTotal += 1;
         if (tPnl > 0) trendWins += 1;
       }
-      trendNav.push(trendNav[i - 1] * (1 + tPnl * 1.15));
+      trendNav.push(Math.max(15, trendNav[i - 1] * (1 + tPnl)));
+      prevTrendPos = trendPos;
 
       // Mean reversion / grid: buy when below 10-bar mean, hold heavier as price drops further
       const winStart = Math.max(0, i - 10);
@@ -86,14 +91,16 @@ export default function TrendVsReversionLab() {
       const mean10 = sum / (i - winStart);
       const dev = (prices[i - 1] - mean10) / mean10;
       let revPos = 0;
-      if (dev < -0.015) revPos = Math.min(2.2, Math.abs(dev) * 28); // scale in on dips
-      else if (dev > 0.015) revPos = -Math.min(1.6, dev * 22);
-      const rPnl = revPos * ret - (revPos !== 0 ? 0.0005 : 0);
+      if (dev < -0.01) revPos = Math.min(2.0, Math.abs(dev) * 20); // scale in on dips
+      else if (dev > 0.01) revPos = -Math.min(1.5, dev * 18);
+      const rFee = Math.abs(revPos - prevRevPos) * 0.0005;
+      const rPnl = revPos * ret - rFee;
       if (revPos !== 0) {
         revTotal += 1;
         if (rPnl > 0) revWins += 1;
       }
       revNav.push(Math.max(15, revNav[i - 1] * (1 + rPnl)));
+      prevRevPos = revPos;
     }
 
     const calcMaxDd = (arr: number[]) => {

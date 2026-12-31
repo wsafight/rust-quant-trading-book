@@ -136,8 +136,23 @@ export default function AssetClassesLab() {
     const finalValue = PRINCIPAL + totalPnl;
     const totalReturnPct = (totalPnl / PRINCIPAL) * 100;
 
-    // Rough annualized volatility intuition (%)
-    const approxVol = wb * 3.5 + wd * 13 + wi * 22 + wl * 85;
+    // Portfolio volatility using stylized correlation matrix (bonds negatively correlated with equities;
+    // dividend/index/leveraged equities positively correlated) rather than linear weight sum
+    const weights = [wb, wd, wi, wl];
+    const vols = [3.5, 13, 22, 85];
+    const corr = [
+      [1.0, -0.2, -0.25, -0.2],
+      [-0.2, 1.0, 0.78, 0.65],
+      [-0.25, 0.78, 1.0, 0.85],
+      [-0.2, 0.65, 0.85, 1.0],
+    ];
+    let variance = 0;
+    for (let i = 0; i < 4; i += 1) {
+      for (let j = 0; j < 4; j += 1) {
+        variance += weights[i] * weights[j] * vols[i] * vols[j] * corr[i][j];
+      }
+    }
+    const approxVol = Math.sqrt(Math.max(0, variance));
 
     return {
       weightsPct: {

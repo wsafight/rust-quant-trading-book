@@ -1,37 +1,83 @@
 import { useMemo, useState, useEffect } from 'react';
 import { markLabComplete } from '../../lib/progress';
 
+type QueuePolicy = 'unbounded' | 'bounded-block' | 'drop-oldest';
+
+const BOUNDED_CAP = 64;
+const LATEST_CAP = 16;
+
 export default function BackpressureLatencyLab() {
   const [burstRate, setBurstRate] = useState(4000); // msg/s
   const [consumerRate, setConsumerRate] = useState(2500); // msg/s
-  const [policy, setPolicy] = useState<'blocking' | 'drop-oldest'>('blocking');
+  const [policy, setPolicy] = useState<QueuePolicy>('unbounded');
   const [touched, setTouched] = useState(false);
 
   const stats = useMemo(() => {
+    const util = burstRate / consumerRate;
+    const serviceMs = 1000 / consumerRate;
     const overload = Math.max(0, burstRate - consumerRate);
-    if (policy === 'blocking') {
-      // Queue builds up over a 3-second burst
+
+    // M/M/1-style hockey-stick queueing delay when utilization approaches 100%
+    const subCritUtil = Math.min(0.96, util);
+    const hockeyStickMs = util < 1 ? serviceMs * (subCritUtil / Math.max(0.04, 1 - subCritUtil)) : serviceMs * 24;
+
+    if (policy === 'unbounded') {
       const backlog = overload * 3;
-      const p50Ms = 0.8 + (backlog / consumerRate) * 260;
-      const p99Ms = 2.5 + (backlog / consumerRate) * 950;
+      const drainMs = (backlog / consumerRate) * 1000;
+      const p50Ms = serviceMs + hockeyStickMs * 0.45 + drainMs * 0.35;
+      const p99Ms = serviceMs * 2 + hockeyStickMs * 3.2 + drainMs * 0.95;
       return {
+        util,
         backlog,
         p50Ms,
         p99Ms,
         dropped: 0,
-        staleAlert: p99Ms > 100,
-      };
-    } else {
-      // Bounded latest-only / drop-oldest keeps queue depth <= 16
-      const dropped = overload * 3;
-      return {
-        backlog: Math.min(16, Math.ceil(burstRate / 500)),
-        p50Ms: 0.6,
-        p99Ms: 3.2 + (burstRate / 4000) * 1.4,
-        dropped,
-        staleAlert: false,
+        staleAlert: p99Ms > 100 || backlog > 1000,
+        note:
+          backlog > 0
+            ? `无界队列积压 ${backlog} 条（持续洪峰将引发内存飙升/OOM），P99 飙升至 ${p99Ms.toFixed(0)} ms，策略正用过期盘口报价！`
+            : util >= 0.85
+              ? `当前负载率 ${(util * 100).toFixed(0)}% 已逼近 100% 拐点：哪怕平均速率尚未超限，排队论「冰球杆效应」已把 P99 顶到 ${p99Ms.toFixed(1)} ms！`
+              : '负载尚在安全裕度内，P50 与 P99 均保持在个位数毫秒。',
       };
     }
+
+    if (policy === 'bounded-block') {
+      const backlog = overload > 0 ? BOUNDED_CAP : Math.min(BOUNDED_CAP, Math.round(hockeyStickMs / serviceMs));
+      const p50Ms = serviceMs + Math.min(BOUNDED_CAP * serviceMs * 0.5, hockeyStickMs * 0.45 + (overload > 0 ? BOUNDED_CAP * serviceMs * 0.45 : 0));
+      const p99Ms = serviceMs * 2 + (overload > 0 ? BOUNDED_CAP * serviceMs + (overload / consumerRate) * 80 : hockeyStickMs * 3.2);
+      return {
+        util,
+        backlog,
+        p50Ms,
+        p99Ms,
+        dropped: 0,
+        staleAlert: overload > 0 || p99Ms > 50,
+        note:
+          overload > 0
+            ? `有界队列在 ${BOUNDED_CAP} 条处封顶并反压阻塞上游读线程：内存不会 OOM，也不会丢消息（适合成交回报），但上游行情 Socket 缓冲会堆满甚至断线。`
+            : '有界队列未满，未触发反压阻塞。',
+      };
+    }
+
+    // Bounded drop-oldest (Latest-Only): physical lower bound includes draining up to LATEST_CAP items at consumerRate
+    const dropped = overload * 3;
+    const backlog = overload > 0 ? LATEST_CAP : Math.min(LATEST_CAP, Math.max(1, Math.round(util * 6)));
+    const drainCapMs = (backlog / consumerRate) * 1000;
+    const p50Ms = serviceMs + drainCapMs * 0.35;
+    const p99Ms = serviceMs * 1.5 + drainCapMs;
+    return {
+      util,
+      backlog,
+      p50Ms,
+      p99Ms,
+      dropped,
+      staleAlert: false,
+      note:
+        dropped > 0
+          ? `丢弃 ${dropped} 条陈旧帧，P99 稳在 ${p99Ms.toFixed(1)} ms（物理下界 = ${backlog} 条队列 / ${consumerRate} msg/s）。注意：仅 L1 顶档快照可直接覆盖；若为 L2 增量深度流，丢包后必须作废盘口、暂停报价并重拉全量快照（Resync）。`
+          : '当前无积压丢帧；丢旧保新策略会在洪峰来临时将队列封顶在 16 条内。',
+    };
   }, [burstRate, consumerRate, policy]);
 
   useEffect(() => {
@@ -47,20 +93,27 @@ export default function BackpressureLatencyLab() {
             交互实验室 · 行情洪峰背压与 P50 / P99 长尾延迟模拟器
           </span>
         </div>
-        <div className="flex gap-1.5 text-xs">
+        <div className="flex flex-wrap gap-1.5 text-xs">
           <button
             type="button"
-            onClick={() => { setPolicy('blocking'); setTouched(true); }}
-            className={`rounded-lg px-2.5 py-1 font-medium cursor-pointer ${policy === 'blocking' ? 'bg-rose-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}
+            onClick={() => { setPolicy('unbounded'); setTouched(true); }}
+            className={`rounded-lg px-2.5 py-1 font-medium cursor-pointer ${policy === 'unbounded' ? 'bg-rose-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}
           >
-            无界/阻塞排队（FIFO）
+            无界队列（FIFO）
+          </button>
+          <button
+            type="button"
+            onClick={() => { setPolicy('bounded-block'); setTouched(true); }}
+            className={`rounded-lg px-2.5 py-1 font-medium cursor-pointer ${policy === 'bounded-block' ? 'bg-amber-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}
+          >
+            有界阻塞（反压）
           </button>
           <button
             type="button"
             onClick={() => { setPolicy('drop-oldest'); setTouched(true); }}
             className={`rounded-lg px-2.5 py-1 font-medium cursor-pointer ${policy === 'drop-oldest' ? 'bg-emerald-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}
           >
-            有界丢旧保新（Latest-Only）
+            丢旧保新（L1 Latest-Only）
           </button>
         </div>
       </div>
@@ -69,7 +122,7 @@ export default function BackpressureLatencyLab() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
-              <span className="text-slate-500">行情洪峰速率 (3s 突发)</span>
+              <span className="text-slate-500">行情洪峰速率 (3s 突发 · 负载 {(stats.util * 100).toFixed(0)}%)</span>
               <span className="font-mono font-bold text-rose-500">{burstRate} msg/s</span>
             </div>
             <input type="range" min={1000} max={8000} step={250} value={burstRate} onChange={(e) => { setBurstRate(Number(e.target.value)); setTouched(true); }} className="w-full accent-rose-500" />
@@ -105,9 +158,7 @@ export default function BackpressureLatencyLab() {
         </div>
 
         <div className={`rounded-xl border px-4 py-3 text-xs leading-relaxed ${stats.staleAlert ? 'border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-200' : 'border-emerald-500/30 bg-emerald-500/8 text-slate-700 dark:text-slate-200'}`}>
-          {stats.staleAlert
-            ? '队列雪崩！行情洪峰超过消费速率后，FIFO 队列里积压了大量 1 秒前的过期价格。你用 P99 延迟高达数百毫秒的陈旧盘口去报价，等于白白给全市场送钱。'
-            : '行情快照流（非订单回报！）允许「丢旧保新」：把队列封顶并只保留最新盘口，牺牲过期中间帧，换取 P99 延迟稳定在个位数毫秒内！'}
+          {stats.note}
         </div>
       </div>
     </div>

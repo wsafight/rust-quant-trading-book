@@ -11,18 +11,18 @@ export default function ExecutionSplitLab() {
   const arrivalPrice = 100.0;
 
   const result = useMemo(() => {
-    // 1) Single Market Sweep: huge immediate impact, zero timing drift
-    const singleImpactBps = 2.5 + 0.32 * parentQty;
+    // 1) Single Market Sweep: immediate market impact, zero timing drift
+    const singleImpactBps = 2.5 + 0.22 * parentQty;
     const singleTimingBps = 0;
     const singleTotalBps = singleImpactBps + singleTimingBps;
 
-    // 2) TWAP: equal slices over time
+    // 2) TWAP: equal slices over time (average execution time under linear drift is (slices-1)/(2*slices))
     const twapSliceQty = parentQty / slices;
-    const twapPerSliceImpact = (1 - makerRatio / 100) * (2.5 + 0.28 * twapSliceQty);
-    const twapTimingBps = driftBps * ((slices - 1) / (2 * slices)) * 1.15;
+    const twapPerSliceImpact = (1 - makerRatio / 100) * (2.5 + 0.22 * twapSliceQty);
+    const twapTimingBps = driftBps * ((slices - 1) / (2 * slices));
     const twapTotalBps = twapPerSliceImpact + twapTimingBps;
 
-    // 3) VWAP (U-shaped volume profile): bigger slices when liquidity is thick
+    // 3) VWAP (symmetric U-shaped volume profile): bigger slices when liquidity is thick
     const weights = Array.from({ length: slices }, (_, i) => {
       const x = slices === 1 ? 0.5 : i / (slices - 1);
       return 1 + 1.4 * Math.pow(2 * x - 1, 2);
@@ -36,9 +36,10 @@ export default function ExecutionSplitLab() {
       return { idx: idx + 1, twapQty, vwapQty, px };
     });
 
-    // VWAP reduces impact by ~22% because larger slices execute in deeper windows
+    // Symmetric U-shaped weights share the same expected execution midpoint as TWAP under linear drift;
+    // VWAP's advantage here comes from executing larger slices in thicker liquidity windows (~22% less impact).
     const vwapImpactBps = twapPerSliceImpact * 0.78;
-    const vwapTimingBps = twapTimingBps * 0.96;
+    const vwapTimingBps = twapTimingBps;
     const vwapTotalBps = vwapImpactBps + vwapTimingBps;
 
     const best =
@@ -125,7 +126,7 @@ export default function ExecutionSplitLab() {
             <input
               type="range"
               min={0}
-              max={60}
+              max={120}
               step={2}
               value={driftBps}
               onChange={(e) => { setDriftBps(Number(e.target.value)); setTouched(true); }}

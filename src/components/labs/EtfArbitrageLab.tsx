@@ -12,18 +12,20 @@ export default function EtfArbitrageLab() {
   const touch = () => markLabComplete('05c-etf-arbitrage');
 
   const result = useMemo(() => {
-    // When primary market creation quota is open, arbitrageurs cap premium around ~0.3%
+    // When primary market creation quota is open, arbitrageurs cap premium around ~0.4%
     const effectivePremiumPct = quotaOpen || announcedReopen ? Math.min(0.4, hypePct * 0.05) : hypePct;
     const marketPrice = IOPV * (1 + effectivePremiumPct / 100);
-    // If you bought at hyped price (before reopen) and then quota reopens:
+    // If you bought at hyped price (before reopen) and then quota reopens, price falls back to marketPrice (~1.004)
     const boughtAtPrice = IOPV * (1 + hypePct / 100);
-    const collapseLossPct = ((IOPV - boughtAtPrice) / boughtAtPrice) * 100;
+    const collapseTarget = IOPV * (1 + Math.min(0.4, hypePct * 0.05) / 100);
+    const collapseLossPct = ((collapseTarget - boughtAtPrice) / boughtAtPrice) * 100;
     const collapseLossYuan = INVEST * (collapseLossPct / 100);
 
     return {
       effectivePremiumPct,
       marketPrice,
       boughtAtPrice,
+      collapseTarget,
       collapseLossPct,
       collapseLossYuan,
     };
@@ -37,7 +39,7 @@ export default function EtfArbitrageLab() {
             交互体验台 · ETF 折溢价与一二级市场搬砖模拟器
           </span>
           <h3 className="text-base font-bold text-slate-900 dark:text-white m-0!">
-            1 块钱的果篮为什么能炒到 1.15 元？又怎么在一夜之间暴跌归零？
+            1 块钱的果篮为什么能炒到 1.15 元？溢价又怎么在一夜之间蒸发？
           </h3>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -173,9 +175,9 @@ export default function EtfArbitrageLab() {
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400">
             {quotaOpen
-              ? '套利机构立刻按 1.000 元买散装成分股申购成 ETF 砸到场内卖出，溢价瞬间被压平到 0.4% 以内！'
+              ? '申购通道畅通时，做市商与套利资金会按近似净值成本申购新份额并在场内卖出，把溢价压回 ~0.4% 以内。'
               : announcedReopen
-                ? '公告恢复申购后，抢跑卖盘瞬间把场内价砸回 1.000 元净值附近，高溢价泡沫一夜蒸发！'
+                ? `公告恢复申购后，抢跑卖盘把场内价砸回 ${result.marketPrice.toFixed(3)} 元附近，高溢价泡沫迅速蒸发！`
                 : '额度关停，套利机构无法造出新份额供给，散户情绪把 1 块钱的篮子硬生生炒出了高溢价！'}
           </div>
         </div>
@@ -193,17 +195,17 @@ export default function EtfArbitrageLab() {
       >
         {quotaOpen ? (
           <span>
-            <strong>为什么平时宽基 ETF 几乎没有高溢价？</strong> 因为一级市场（申购赎回）和二级市场（盘口买卖）打通着：只要场内比净值贵 0.3%，量化套利程序就会立刻按 1.000 元申购新份额并在场内卖给你，赚走无风险差价的同时把价格拉回真实价值。
+            <strong>为什么平时宽基 ETF 几乎没有高溢价？</strong> 因为一级市场（申购赎回）和二级市场（盘口买卖）打通着：只要场内溢价明显高出申赎费、汇率与交收摩擦成本，套利资金就会通过申购新份额并在场内卖出赚取毛差价（注意：跨境 QDII 普遍为现金替代且有交收时差与汇率波动，并非绝对无风险），同时把场内价拉回净值附近。
           </span>
         ) : announcedReopen ? (
           <span>
-            <strong>高溢价接盘惨案落地：</strong> 就算海外指数明天<strong>一分钱都没跌</strong>，只要基金放开申购、溢价归零，你昨天花 10 万元按 {result.boughtAtPrice.toFixed(3)} 元买进的份额立刻亏掉{' '}
+            <strong>高溢价接盘惨案落地：</strong> 就算海外指数明天<strong>一分钱都没跌</strong>，只要基金放开申购、场内价回落至 {result.collapseTarget.toFixed(3)} 元（溢价回落至 +{result.effectivePremiumPct.toFixed(1)}%），你昨天花 10 万元按 {result.boughtAtPrice.toFixed(3)} 元买进的份额立刻亏掉{' '}
             <strong>¥{Math.abs(Math.round(result.collapseLossYuan)).toLocaleString()}（{result.collapseLossPct.toFixed(1)}%）</strong>！
           </span>
         ) : (
           <span>
             <strong>高溢价危险区：</strong> 你现在花 {result.boughtAtPrice.toFixed(3)} 元买只值 1.000 元的资产，等于刚进场就先多付了{' '}
-            <strong>{hypePct}% 的空气溢价</strong>。一旦基金公司恢复申购或市场降温，就算底层指数完全没跌，也会直接砸出{' '}
+            <strong>{hypePct}% 的空气溢价</strong>。一旦基金公司恢复申购、场内价回落至 {result.collapseTarget.toFixed(3)} 元附近，就算底层指数完全没跌，也会直接砸出{' '}
             <strong>{result.collapseLossPct.toFixed(1)}%</strong> 的瞬间亏损——点上方黄色按钮看看后果！
           </span>
         )}

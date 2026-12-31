@@ -30,11 +30,13 @@ export default function KellyDrawdownLab() {
       trades.push(u < p ? 1 : -1);
     }
 
+    let wins = 0;
     let eq = 100;
     let peak = 100;
     let maxDd = 0;
     const curve = [100];
     for (const t of trades) {
+      if (t > 0) wins += 1;
       eq = t > 0 ? eq * (1 + b * f) : eq * (1 - f);
       if (eq > peak) peak = eq;
       const dd = (peak - eq) / peak;
@@ -45,7 +47,7 @@ export default function KellyDrawdownLab() {
     const gCurrent = logGrowth(f) * 100;
     const gOptimal = logGrowth(fullKelly) * 100;
 
-    return { fullKelly, f, gCurrent, gOptimal, curve, maxDd: maxDd * 100, finalEq: eq };
+    return { fullKelly, f, gCurrent, gOptimal, curve, maxDd: maxDd * 100, finalEq: eq, sampleWins: wins };
   }, [winRate, payoff, kellyMult]);
 
   useEffect(() => {
@@ -136,7 +138,9 @@ export default function KellyDrawdownLab() {
             <line x1={padL} x2={width - padR} y1={yScale(100)} y2={yScale(100)} stroke="#64748b" strokeDasharray="4 4" strokeWidth={1} />
             <path d={path} fill="none" stroke={isOverLeveraged ? '#f43f5e' : '#10b981'} strokeWidth={2.5} strokeLinejoin="round" />
             <text x={padL - 6} y={yScale(100) + 3} textAnchor="end" className="fill-slate-400 font-mono text-[10px]">100</text>
-            <text x={width - padR} y={height - 6} textAnchor="end" className="fill-slate-400 font-mono text-[10px]">40 笔确定性序列演进</text>
+            <text x={width - padR} y={height - 6} textAnchor="end" className="fill-slate-400 font-mono text-[10px]">
+              40 笔样本（实际胜 {sim.sampleWins}/40 = {((sim.sampleWins / 40) * 100).toFixed(0)}%）
+            </text>
           </svg>
         </div>
 

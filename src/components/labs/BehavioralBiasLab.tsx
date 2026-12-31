@@ -9,7 +9,7 @@ const TRADE_SEEDS = Array.from({ length: 60 }, (_, i) => {
 
 export default function BehavioralBiasLab() {
   const [earlyTakeProfit, setEarlyTakeProfit] = useState<number>(60); // 0% = disciplined +6%, 100% = panic exit at +1.8%
-  const [holdLoserBias, setHoldLoserBias] = useState<number>(65); // 0% = disciplined -4%, 100% = refuse stop loss up to -16%
+  const [holdLoserBias, setHoldLoserBias] = useState<number>(65); // 0% = disciplined -4%, 100% = refuse stop loss up to -17%
   const [martingaleOn, setMartingaleOn] = useState<boolean>(false);
 
   const touch = () => markLabComplete('07b-behavioral-bias');
@@ -22,7 +22,7 @@ export default function BehavioralBiasLab() {
     let humanWins = 0;
     let lossStreak = 0;
 
-    // Disciplined quant: 52% win rate, +6% take profit, -4% stop loss, fixed 15% position weight
+    // Disciplined quant: 52% target win probability, +6% take profit, -4% stop loss, fixed 25% position weight
     const qWinGain = 0.06;
     const qLossCut = -0.04;
 
@@ -42,15 +42,12 @@ export default function BehavioralBiasLab() {
 
       const hPrev = humanCurve[i];
       const hWin = u < hWinProb;
-      if (hWin) {
-        humanWins += 1;
-        lossStreak = 0;
-      } else {
-        lossStreak += 1;
-      }
+      if (hWin) humanWins += 1;
+      // Martingale scales this trade based on prior consecutive losses (no look-ahead into current trade outcome)
       const posMult = martingaleOn ? Math.min(2.8, Math.pow(1.45, lossStreak)) : 1;
       const hRet = 0.25 * posMult * (hWin ? hWinGain : hLossCut);
       humanCurve.push(Math.max(5, hPrev * (1 + hRet)));
+      lossStreak = hWin ? 0 : lossStreak + 1;
     }
 
     const qFinal = quantCurve[quantCurve.length - 1];

@@ -1,13 +1,13 @@
 import { useMemo, useState, useEffect } from 'react';
 import { markLabComplete } from '../../lib/progress';
 
-const ACTIVE_BUY = 3;
-const ACTIVE_SELL = 1;
 const UNCERTAIN_SELL = 0;
 const MAX_ABS_POS = 10;
 
 export default function WorstCaseRiskLab() {
   const [position, setPosition] = useState(4);
+  const [activeBuy, setActiveBuy] = useState(3);
+  const [activeSell, setActiveSell] = useState(1);
   const [uncertainBuy, setUncertainBuy] = useState(2);
   const [newSide, setNewSide] = useState<'buy' | 'sell'>('buy');
   const [newQty, setNewQty] = useState(3);
@@ -16,15 +16,35 @@ export default function WorstCaseRiskLab() {
   const [touched, setTouched] = useState(false);
 
   const verdict = useMemo(() => {
-    const worstLong = position + ACTIVE_BUY + uncertainBuy;
-    const worstShort = position - ACTIVE_SELL - UNCERTAIN_SELL;
+    const worstLong = position + activeBuy + uncertainBuy;
+    const worstShort = position - activeSell - UNCERTAIN_SELL;
     const projected = newSide === 'buy' ? worstLong + newQty : worstShort - newQty;
 
+    // Reduce-only check must verify worst-case exposure won't flip past zero even with same-side open orders
+    const strictlyReducing =
+      (position > 0 && newSide === 'sell' && worstShort - newQty >= 0) ||
+      (position < 0 && newSide === 'buy' && worstLong + newQty <= 0);
+
     if (!enabled) {
-      return { status: 'REJECT', reason: 'RiskRejectReason::TradingDisabled (Kill Switch 已触发)', worstLong, worstShort, projected };
+      if (strictlyReducing) {
+        return {
+          status: 'ALLOW',
+          reason: `RiskDecision::AllowReduceOnly（Kill Switch 熔断中：仅放行不反手减仓单，最坏敞口 ${projected} 仍在零轴内）`,
+          worstLong,
+          worstShort,
+          projected,
+        };
+      }
+      return {
+        status: 'REJECT',
+        reason: 'RiskRejectReason::TradingDisabled（Kill Switch 熔断中：禁止新增或可能反手敞口，仅放行严格减仓/撤单）',
+        worstLong,
+        worstShort,
+        projected,
+      };
     }
     if (!bookFresh) {
-      return { status: 'REJECT', reason: 'RiskRejectReason::StaleMarketData (行情已过期)', worstLong, worstShort, projected };
+      return { status: 'REJECT', reason: 'RiskRejectReason::StaleMarketData（行情已过期：拒绝新开仓，仅放行撤单）', worstLong, worstShort, projected };
     }
     if (newSide === 'buy' && worstLong + newQty > MAX_ABS_POS) {
       const avail = Math.max(0, MAX_ABS_POS - worstLong);
@@ -53,7 +73,7 @@ export default function WorstCaseRiskLab() {
       };
     }
     return { status: 'ALLOW', reason: 'RiskDecision::Allow（最坏敞口在硬限额内）', worstLong, worstShort, projected };
-  }, [position, uncertainBuy, newSide, newQty, enabled, bookFresh]);
+  }, [position, activeBuy, activeSell, uncertainBuy, newSide, newQty, enabled, bookFresh]);
 
   useEffect(() => {
     if (touched) markLabComplete('lab-worst-case-risk');
@@ -87,7 +107,7 @@ export default function WorstCaseRiskLab() {
       </div>
 
       <div className="p-5 space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
               <span className="text-slate-500">当前持仓 (position)</span>
@@ -97,12 +117,26 @@ export default function WorstCaseRiskLab() {
           </label>
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
-              <span className="text-slate-500">在途买单 + Uncertain 买单</span>
-              <span className="font-mono font-bold text-amber-500">{ACTIVE_BUY} + {uncertainBuy}</span>
+              <span className="text-slate-500">在途买单 (active_buy)</span>
+              <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">{activeBuy}</span>
+            </div>
+            <input type="range" min={0} max={8} value={activeBuy} onChange={(e) => { setActiveBuy(Number(e.target.value)); setTouched(true); }} className="w-full accent-emerald-500" />
+          </label>
+          <label className="block">
+            <div className="flex justify-between text-xs mb-1">
+              <span className="text-slate-500">在途卖单 (active_sell)</span>
+              <span className="font-mono font-bold text-rose-500">{activeSell}</span>
+            </div>
+            <input type="range" min={0} max={8} value={activeSell} onChange={(e) => { setActiveSell(Number(e.target.value)); setTouched(true); }} className="w-full accent-rose-500" />
+          </label>
+          <label className="block">
+            <div className="flex justify-between text-xs mb-1">
+              <span className="text-slate-500">未知买单 (uncertain_buy)</span>
+              <span className="font-mono font-bold text-amber-500">{uncertainBuy}</span>
             </div>
             <input type="range" min={0} max={8} value={uncertainBuy} onChange={(e) => { setUncertainBuy(Number(e.target.value)); setTouched(true); }} className="w-full accent-amber-500" />
           </label>
-          <label className="block">
+          <label className="block sm:col-span-2">
             <div className="flex justify-between text-xs mb-1">
               <span className="text-slate-500">新单方向与数量（上限 ±{MAX_ABS_POS}）</span>
               <span className="font-mono font-bold text-emerald-500">{newSide.toUpperCase()} {newQty}</span>

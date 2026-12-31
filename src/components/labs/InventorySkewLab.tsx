@@ -11,10 +11,11 @@ export default function InventorySkewLab() {
   const mid = 100.0;
 
   const quote = useMemo(() => {
-    // Avellaneda-Stoikov inspired reservation price & dynamic spread
-    const skew = inventory * gamma * sigma * sigma * 1.4;
+    // Avellaneda-Stoikov inspired reservation price & dynamic spread sharing horizon (T - t) = 1.0
+    const horizon = 1.0;
+    const skew = inventory * gamma * sigma * sigma * horizon;
     const reservationPrice = mid - skew;
-    const dynamicHalfSpread = baseHalfSpread + 0.5 * gamma * sigma * sigma;
+    const dynamicHalfSpread = baseHalfSpread + 0.5 * gamma * sigma * sigma * horizon;
     const rawBid = reservationPrice - dynamicHalfSpread;
     const rawAsk = reservationPrice + dynamicHalfSpread;
     // Quantize to 0.05 tick
@@ -28,9 +29,11 @@ export default function InventorySkewLab() {
     if (touched) markLabComplete('lab-inventory-skew');
   }, [touched]);
 
-  const minP = 98.0;
-  const maxP = 102.0;
-  const pct = (p: number) => Math.max(2, Math.min(98, ((p - minP) / (maxP - minP)) * 100));
+  // Dynamically scale axis around Mid and active Bid/Ask so extreme inventory never piles labels at 2% edge
+  const span = Math.max(2.0, Math.abs(quote.bid - mid) + 0.6, Math.abs(quote.ask - mid) + 0.6);
+  const minP = mid - span;
+  const maxP = mid + span;
+  const pct = (p: number) => Math.max(6, Math.min(94, ((p - minP) / (maxP - minP)) * 100));
 
   return (
     <div className="my-8 rounded-2xl border border-violet-500/30 bg-white dark:bg-[#0e1520] shadow-lg overflow-hidden">

@@ -17,8 +17,8 @@ const CASES: Array<{
     label: '情景 1：正常运气小回撤',
     verdict: '绿灯：仍在 95% 预期波动带内',
     verdictClass: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200',
-    action: '当前期末未越界。仍应分开核查执行成本和预测信号，不能只凭净值判断。',
-    dailyDrift: 0.08,
+    action: '当前期末虽有小幅回撤但未越界。仍应分开核查执行成本和预测信号，不能只凭净值判断。',
+    dailyDrift: 0.05,
     signalIc: '正常（IC = 0.06）',
   },
   {
@@ -36,7 +36,7 @@ const CASES: Array<{
     verdict: '橙灯：假设市场环境切换',
     verdictClass: 'border-orange-500/40 bg-orange-500/10 text-orange-900 dark:text-orange-200',
     action: '例如趋势策略遇上长期横盘。按预案先自动减半仓位控制回撤，核对市场波动率状态，切忌逆势加仓摊平。',
-    dailyDrift: -0.07,
+    dailyDrift: -0.05,
     signalIc: '偏弱（IC = 0.01，环境不匹配）',
   },
   {
@@ -64,7 +64,7 @@ export default function AlphaDecayMonitorLab() {
     const lower95: number[] = [100];
     const liveNav: number[] = [100];
 
-    // Expected backtest: +0.11%/day (~28% annualized), daily vol 0.9%
+    // Expected backtest (additive NAV points): +0.11 pt/day, daily std 0.95 pt
     const mu = 0.11;
     const sigma = 0.95;
 
@@ -75,11 +75,11 @@ export default function AlphaDecayMonitorLab() {
       upper95.push(mid + band);
       lower95.push(mid - band);
 
-      // Deterministic noise + case drift - extra slippage drag
+      // Keep realized curve on the same additive NAV-point basis as the prediction band
       const noise = Math.sin(t * 1.35) * 0.75 + Math.cos(t * 0.48) * 0.55;
-      const slipDrag = (extraSlippageBps / 100) * 1.5; // daily % drag from extra bps
-      const stepPct = active.dailyDrift + noise * 0.35 - slipDrag;
-      liveNav.push(Math.max(60, liveNav[t - 1] * (1 + stepPct / 100)));
+      const slipDrag = (extraSlippageBps / 100) * 1.5; // daily NAV-point drag at 1.5x turnover on base 100
+      const stepDelta = active.dailyDrift + noise * 0.35 - slipDrag;
+      liveNav.push(Math.max(60, liveNav[t - 1] + stepDelta));
     }
 
     const finalLive = liveNav[steps];

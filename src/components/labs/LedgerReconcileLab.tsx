@@ -114,8 +114,11 @@ export default function LedgerReconcileLab() {
           >
             + 买 10 @ 100 (fee 2)
           </button>
-          <button type="button" className="rounded-lg bg-emerald-500/15 px-3 py-1.5 cursor-pointer"
-            onClick={() => applyFill(`fill-${state.seenKeys.length + 1}`, 'buy', 10, 102, 2)}>
+          <button
+            type="button"
+            className="rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 px-3 py-1.5 text-emerald-700 dark:text-emerald-300 cursor-pointer"
+            onClick={() => applyFill(`fill-${state.seenKeys.length + 1}`, 'buy', 10, 102, 2)}
+          >
             + 买 10 @ 102 (fee 2)
           </button>
           <button

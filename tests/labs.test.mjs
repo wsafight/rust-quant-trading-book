@@ -101,8 +101,29 @@ test('example values and breach guidance match lesson instructions', () => {
   mount('labs/PerpetualFundingLab');
   setInput(2, 3); setInput(3, 10); assert.match(text(), /54814/);
   mount('labs/AlphaDecayMonitorLab');
-  setInput(0, 16); assert.match(text(), /90\.4 vs 警报下沿 92\.2/);
+  assert.match(text(), /99\.0 vs 警报下沿 92\.2/);
+  click('情景 3'); assert.match(text(), /橙灯：假设市场环境切换/);
+  click('情景 1'); setInput(0, 16); assert.match(text(), /88\.2 vs 警报下沿 92\.2/);
   assert.match(text(), /暂停新增风险/); assert.doesNotMatch(text(), /继续按原计划/);
+  // Regression guards for lab math & state-machine fixes
+  mount('labs/TrendVsReversionLab');
+  click('长期宽幅震荡市');
+  assert.match(text(), /净值 129\.3/); assert.match(text(), /胜率 84%/);
+  mount('labs/PairsArbLab');
+  click('注入协整结构破裂');
+  assert.match(text(), /-\$259/);
+  mount('labs/BehavioralBiasLab');
+  setInput(0, 0); setInput(1, 0); click('开启：连亏加倍补仓');
+  assert.match(text(), /最终净值 126\.5/);
+  mount('labs/OmsStateMachineLab');
+  click('+ NewAck'); click('+ CancelReq'); click('+ Timeout'); click('+ NewAck');
+  assert.match(text(), /撤单超时 Uncertain：迟到\/重传的 NewAck 不能解除风险锁/);
+  mount('labs/WorstCaseRiskLab');
+  click('Kill Switch: 正常'); click('切换买卖'); setInput(4, 2);
+  assert.match(text(), /AllowReduceOnly/);
+  mount('labs/BackpressureLatencyLab');
+  click('有界阻塞'); assert.match(text(), /反压阻塞上游读线程/);
+  click('丢旧保新'); assert.match(text(), /物理下界/);
 });
 
 test('graduation report and dated CSV agree with independent reference numbers', () => {
