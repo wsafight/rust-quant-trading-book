@@ -47,11 +47,12 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)、[code/examples/trend_report.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/trend_report.rs)。
 
 ```bash
-cargo run --locked --manifest-path code/Cargo.toml --example trend_report > trend.jsonl
-cargo run --locked --manifest-path code/Cargo.toml --example trend_report --verify < trend.jsonl
+report=$(mktemp)
+cargo run --locked --manifest-path code/Cargo.toml --example trend_report > "$report"
+cargo run --locked --manifest-path code/Cargo.toml --example trend_report -- --verify < "$report"
 ```
 
-用新文件名保存日志，确认 24 行。再用 `head -n 23 trend.jsonl` 把前 23 行传给验证命令，预期 `incomplete replay log`。这不是自动修复，先保留现场。
+在 POSIX shell 中用临时文件保存日志，确认 24 行。`--` 后的参数才会传给示例。再用 `head -n 23 "$report"` 把前 23 行传给验证命令，预期 `incomplete replay log`。这不是自动修复，先保留现场。
 
 <PredictQuiz
   quizId="R20"

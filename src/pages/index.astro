@@ -76,7 +76,7 @@ const totalTerms = GLOSSARY.length;
 
         <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.15]">
           从菜市场买苹果起步，<br class="hidden sm:inline" />
-          亲手玩懂量化交易的赚钱与避坑。
+          用一份报告检验自己的策略。
         </h1>
 
         <p class="mt-5 text-base sm:text-lg text-slate-600 dark:text-slate-400 leading-relaxed">
@@ -152,7 +152,7 @@ const totalTerms = GLOSSARY.length;
           全书 {totalLessons} 篇零基础学习路线
         </h2>
         <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          建议完全按顺序阅读：先用 Stage 0 五篇扫清盘口、账单、资产、K 线与市场规则常识，再一步步玩透冲击成本、杠杆、回测防骗、实盘避坑、期权直觉与策略全景。
+          初学者从 00A 开始。有交易经验可从 06–09C 补齐仓位数学和回测验证，最后用 22–27 的同一份行情完成策略报告。
         </p>
       </div>
 
@@ -294,7 +294,7 @@ const totalTerms = GLOSSARY.length;
     };
 
     resetBtn?.addEventListener('click', () => {
-      if (window.confirm('确认清空本机所有课程、沙盒、术语和 Rust 实战书进度吗？')) {
+      if (window.confirm('确认清空本机两本书的课程、实验、术语、测验和错题记录吗？')) {
         resetProgress();
         renderHomeProgress();
       }
