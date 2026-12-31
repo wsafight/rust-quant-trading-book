@@ -8,7 +8,7 @@ subtitle: "为什么放弃共享读写锁，改用所有权独占 + BinaryHeap<R
 readMinutes: 14
 rustConcepts:
   - "BinaryHeap<Reverse>"
-  - "元组 Ord 全序"
+  - "派生全序 Ord"
   - "所有权独占（单写者）"
   - "时钟单调校验"
 engineeringGoal: "设计按全序键排序的事件回放器，拒绝时钟倒退与重复事件键"
@@ -37,9 +37,9 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
   title="单写者全序回放引擎：最小堆 + 单调性防线"
   filePath="单写者回放范式"
   code={`use std::cmp::{Ordering, Reverse};
-use std::collections::BinaryHeap;
+use std::collections::{BinaryHeap, HashSet};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EventKey {
     pub ts_ns: u64,
     pub source_rank: u8,
@@ -76,6 +76,7 @@ impl<E> Ord for QueuedEvent<E> {
 
 pub struct SingleWriterReplayer<E> {
     queue: BinaryHeap<Reverse<QueuedEvent<E>>>,
+    seen_keys: HashSet<EventKey>,
     last_dispatched: Option<EventKey>,
 }
 
@@ -83,6 +84,7 @@ impl<E> SingleWriterReplayer<E> {
     pub fn new() -> Self {
         Self {
             queue: BinaryHeap::new(),
+            seen_keys: HashSet::new(),
             last_dispatched: None,
         }
     }
@@ -92,36 +94,27 @@ impl<E> SingleWriterReplayer<E> {
             if key < last {
                 return Err(ReplayError::ClockRegression { last, incoming: key });
             }
-            if key == last {
-                return Err(ReplayError::DuplicateEventKey(key));
-            }
+        }
+        // 入队瞬间原子查重，杜绝重复键污染堆后再在出队时破坏确定性
+        if !self.seen_keys.insert(key) {
+            return Err(ReplayError::DuplicateEventKey(key));
         }
         self.queue.push(Reverse(QueuedEvent { key, event }));
         Ok(())
     }
 
-    pub fn next_event(&mut self) -> Result<Option<(EventKey, E)>, ReplayError> {
-        let Some(Reverse(QueuedEvent { key, event })) = self.queue.pop() else {
-            return Ok(None);
-        };
-        if let Some(last) = self.last_dispatched {
-            if key == last {
-                return Err(ReplayError::DuplicateEventKey(key));
-            }
-            if key < last {
-                return Err(ReplayError::ClockRegression { last, incoming: key });
-            }
-        }
+    pub fn next_event(&mut self) -> Option<(EventKey, E)> {
+        let Reverse(QueuedEvent { key, event }) = self.queue.pop()?;
         self.last_dispatched = Some(key);
-        Ok(Some((key, event)))
+        Some((key, event))
     }
 }`}
   annotations={[
     {
       id: "r09-tuple-ord",
-      match: "#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]",
+      match: "#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]",
       label: "派生全序 Ord",
-      plain: "Rust 自动按字段声明顺序生成字典序比较：先比 ts_ns，再比 source_rank（如回报优先于行情），最后比 seq 序号；再通过 QueuedEvent<E> 仅按 key 比较，让事件负载 E 无需实现 Ord（即便包含 f64 也能入堆）。",
+      plain: "Rust 自动按字段声明顺序生成字典序比较：先比 ts_ns，再比 source_rank（如回报优先于行情），最后比 seq 序号；再通过 QueuedEvent<E> 仅按 key 比较（并同时保证 PartialOrd 与 Ord 语义一致），让事件负载 E 无需实现 Ord（即便包含 f64 也能入堆）。",
       guard: "消灭“同一纳秒两条事件谁先执行”的随机性，把多路并发事件压平成一条数学上唯一的全序时间线。",
       firstAppearance: true,
     },
@@ -144,15 +137,15 @@ impl<E> SingleWriterReplayer<E> {
     {
       id: "r09-clock-regression",
       match: "if key < last",
-      label: "时钟单调校验",
-      plain: "将即将入队或出队的事件键与上一个已派发键对比，一旦发现倒退或重复键，立刻返回 Err 中止回放。",
-      guard: "防止迟到的历史数据包篡改已经推进的盘口状态，或重复落盘的成交回报导致双倍记账。",
+      label: "时钟单调与入队原子查重",
+      plain: "push() 入口同时检查时钟倒退（key < last）与 seen_keys.insert(key) 原子查重，任何异常事件在进入堆之前就被立即拒收，next_event() 从而可以安全返回纯净的 Option<(EventKey, E)>。",
+      guard: "防止迟到数据包篡改已推进状态，也防止两条同键事件同时塞进堆里导致出队顺序不确定。",
       firstAppearance: true,
     },
   ]}
 />
 
-注意 `push` 和 `next_event` 两处都检查了 `key == last`：前者拦住“已经处理完后再迟到/重复塞入”的事件，后者拦住“同时塞进堆里的两条完全相同键”的事件。配套源码 `code/src/replay.rs` 还额外维护了已见键集合 `seen_keys` 与已派发全序键 `last_dispatched_key`，不仅拦截 `at_ns < now_ns` 的时钟倒退，也同步拦截同纳秒下更高优先级事件的逆序注入。需要特别留意内存规模边界：对于亿级逐笔历史回放，把所有事件一次性装进无界内存堆和无界去重集合会直接耗尽内存；生产级长周期回放应改为对磁盘已排序分区文件做**流式 K 路归并（Streaming K-way Merge）**，只在内存中保留各流头部缓冲。单写者主循环拿到 `Ok(Some((key, event)))` 后，直接把 `&mut Ledger`、`&mut OrderBook` 传给处理函数即可，全程零状态锁竞争。
+这里与配套源码 `code/src/replay.rs` 保持完全一致的前置校验契约：`push()`（源码中叫 `schedule()`）借助 `seen_keys` 与 `last_dispatched` 在入队瞬间拦截时钟倒退（含同纳秒高优事件晚到）与任何重复键，从而保证 `next_event()` 只需返回 `Option<...>`、不会在已经弹出一条脏事件后才迟钝报错。需要特别留意内存规模边界：对于亿级逐笔历史回放，把所有事件一次性装进无界内存堆和无界去重集合会直接耗尽内存；生产级长周期回放应改为对磁盘已排序分区文件做**流式 K 路归并（Streaming K-way Merge）**，只在内存中保留各流头部缓冲。单写者主循环拿到 `Some((key, event))` 后，直接把 `&mut Ledger`、`&mut OrderBook` 传给处理函数即可，全程零状态锁竞争。
 
 ## 3. 找 Bug / 架构设计小测验
 

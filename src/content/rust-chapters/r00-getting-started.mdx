@@ -40,14 +40,32 @@ fn rejects_missing_quote() {
     assert_eq!(latest(&[]), Err("empty feed"));
     assert_eq!(latest(&[99, 100]), Ok(100));
 }`}
-  annotations={[{
-    id: "r00-practice",
-    match: 'prices: &[i64]',
-    label: "借用切片",
-    plain: "只借用连续的整数，不复制整段历史。",
-    guard: "返回复制出的单个价格，避免保存对临时缓冲区的引用。",
-    firstAppearance: true,
-  }]}
+  annotations={[
+    {
+      id: "r00-practice",
+      match: 'prices: &[i64]',
+      label: "借用切片",
+      plain: "只借用连续的整数，不复制整段历史。",
+      guard: "返回复制出的单个价格，避免保存对临时缓冲区的引用。",
+      firstAppearance: true,
+    },
+    {
+      id: "r00-result-qmark",
+      match: '.last().copied().ok_or("empty feed")?',
+      label: "Option 转 Result 与 ? 传播",
+      plain: "last() 取末尾元素返回 Option<&i64>，copied() 复制出 i64，ok_or(...) 把空切片变成带原因的 Err，最后用 ? 提前返回错误。",
+      guard: "彻底消灭空行情切片直接下标索引触发的越界 panic，并把“暂无数据”与“价格非法”拆成两种错误语义。",
+      firstAppearance: true,
+    },
+    {
+      id: "r00-unit-test",
+      match: '#[test]',
+      label: "内置单元测试属性",
+      plain: "标注在函数上方后，运行 cargo test 即可自动编译执行，无需配置额外测试框架。",
+      guard: "把边界条件（空输入、零价、合法最新价）固化为回归断言，后续改代码一旦破坏边界立刻红灯。",
+      firstAppearance: true,
+    },
+  ]}
 />
 
 ## 从空目录写到第一个集成测试
@@ -92,6 +110,8 @@ cargo run --locked --manifest-path code/Cargo.toml --bin demo
 ```
 
 第一条应命中一个领域测试；若显示 0 tests，检查过滤词。第二条末尾应出现 `equity_closed=true`。找到 `Reject(StaleMarketData)`，它是预期的故障演练，不是构建失败。
+
+> **选哪条路线继续？** 如果你是第一次接触 Rust 或想先配合交易主书毕业项目写完日频回测，建议直接走**入门路线 A（R15–R22，无并发、代码精炼）**；如果已有 Rust 基础想深入生产级交易引擎，直接顺读**进阶路线 B（R01–R14，订单簿 / OMS / 硬风控 / 异步背压）**。页尾提供了两条路线的直达入口。
 
 <PredictQuiz
   quizId="R00"

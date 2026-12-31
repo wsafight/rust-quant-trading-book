@@ -32,7 +32,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 2. 核心 Rust 设计与在线语法点读
 
-下面这段核心领域模型定义了 `PriceTicks`、`QtyLots` 与 `MoneyTicks` 三个零开销包装类型，并演示了如何安全地计算一笔订单的名义成交额（Notional）。点击代码中的高亮语法即可原地查看大白话解释。
+下面这段核心领域模型定义了 `PriceTicks`、`QtyLots` 与 `MoneyTicks` 三个零开销包装类型，并演示了如何安全地计算一笔订单的名义成交额（Notional）。结构体顶部常见的 `#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]` 是编译器自动生成标准能力的快捷写法：`Copy` 允许按位轻量拷贝（传参不消耗所有权），`Eq` / `Ord` 让整数刻度可直接比较大小并作为 `BTreeMap` 的键。点击代码中的高亮语法即可原地查看大白话解释。
 
 <AnnotatedCode
   client:visible
@@ -100,9 +100,9 @@ pub fn calc_notional(price: PriceTicks, qty: QtyLots) -> Option<MoneyTicks> {
     {
       id: 'r01-checked-mul',
       match: 'p.checked_mul(q).map(MoneyTicks)',
-      label: 'checked_mul 溢出会报错',
-      plain: '普通乘法在 Release 编译下溢出后会静默回绕成负数；checked_mul 在溢出时返回 None，再用 map 包装成 MoneyTicks。',
-      guard: '先升维到 i128 再做受检乘法，哪怕遇到天价合约乘以巨量持仓也不会发生整数回绕，杜绝“买爆了反而算出负金额”的灾难。',
+      label: 'checked_mul 与量纲尺度',
+      plain: '虽然单个正 i64×i64 升维到 i128 后在数学上不会溢出，但养成 checked_mul 习惯能在后续多笔累加与有理数通分（R03）中拦截溢出；同时留意 MoneyTicks 的单位是 price_tick × qty_lot，跨品种汇总前必须换算回统一计价币种。',
+      guard: '先升维到 i128 再走受检运算，把“静默整数回绕”与“不同合约 tick/lot 缩放混加”两类记账隐患一并挡在类型边界之外。',
       firstAppearance: true,
     },
   ]}
@@ -192,4 +192,4 @@ impl QtyLots {
 cargo test --locked --manifest-path code/Cargo.toml rejects_invalid_units
 ```
 
-练习：在 `code/src/ledger.rs` 或单测构造 `Fill` 结构体（含 `price: PriceTicks` 与 `qty: Quantity` 字段）时把价格和数量互换，观察编译错误；恢复类型后在 `PriceTicks::new(0)` / `Quantity::new(0)` 传入 0，比较编译期拒绝与运行时拒绝的区别。
+练习：在 `code/src/ledger.rs` 或单测构造 `Fill` 结构体（含 `price: PriceTicks` 与 `qty: QtyLots` 字段）时把价格和数量互换，观察编译错误；恢复类型后在 `PriceTicks::new(0)` / `QtyLots::new(0)` 传入 0，比较编译期拒绝与运行时拒绝的区别。

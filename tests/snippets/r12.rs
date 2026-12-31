@@ -25,15 +25,23 @@ fn ofi_guards_crossed_books_and_pairs_fails_closed_on_clock_rollback_or_nan_limi
     );
 
     let pending = PairState::SingleLegPending {
-        filled_leg: 1,
+        filled_leg: PairLeg::LegA,
         entered_ms: 1000,
     };
     assert_eq!(
         on_pair_tick(pending, 999, 0.5, 500, 3.0),
         (PairState::ForcedUnwind, PairAction::UnwindSingleLegTimeout)
     );
+    assert_eq!(
+        on_pair_tick(pending, 1200, 5.0, 500, 3.0),
+        (PairState::ForcedUnwind, PairAction::StopLossCointegrationBreak)
+    );
+    assert_eq!(
+        on_pair_tick(PairState::ForcedUnwind, 1300, 0.1, 500, 3.0),
+        (PairState::ForcedUnwind, PairAction::ContinueUnwind)
+    );
 
-    let hedged = PairState::Hedged { direction: 1 };
+    let hedged = PairState::Hedged { direction: SpreadDir::LongSpread };
     assert_eq!(
         on_pair_tick(hedged, 1200, 0.5, 500, f64::NAN),
         (PairState::ForcedUnwind, PairAction::StopLossCointegrationBreak)
@@ -41,5 +49,11 @@ fn ofi_guards_crossed_books_and_pairs_fails_closed_on_clock_rollback_or_nan_limi
     assert_eq!(
         on_pair_tick(hedged, 1200, 0.5, 500, 0.0),
         (PairState::ForcedUnwind, PairAction::StopLossCointegrationBreak)
+    );
+
+    // Zero top-of-book quantity is not a valid active quote
+    assert_eq!(
+        compute_normalized_ofi(normal, TopOfBook { bid_qty: 0, ..normal }),
+        None
     );
 }

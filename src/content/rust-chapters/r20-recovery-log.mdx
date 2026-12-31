@@ -21,7 +21,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 练习与生产的边界
 
-这是可重算的研究日志，不是持久化交易网关。生产还要记录原始回报、输入版本、配置与快照水位，处理同步落盘（`fsync`）、原子替换（先写临时文件再 `rename`，避免直接重定向覆盖旧文件导致崩溃时半截残文件）和撤单在途。恢复时先锁定增险，再重放快照之后的事件并与外部账户核对。独立备份之前，不要覆盖唯一日志。
+这是可重算的研究日志，不是持久化交易网关。生产还要记录原始回报、输入版本、配置与快照水位，处理同步落盘（`fsync`）、原子替换（先写临时文件再 `rename`，避免直接重定向覆盖旧文件导致崩溃时半截残文件）和撤单在途。恢复时先锁定增险，再重放快照之后的事件并与外部账户核对。独立备份之前，不要覆盖唯一日志。若你在独立沙盒里复现下方代码，记得在 `Cargo.toml` 的 `[dependencies]` 中添加 `serde = { version = "1.0", features = ["derive"] }` 与 `serde_json = "1.0"`（仓库根目录的 `code/Cargo.toml` 已预配好）。
 
 ## 代码点读：JSON Lines 序列化与迭代器完整比对
 
@@ -63,7 +63,7 @@ pub fn verify_jsonl(expected: &[DailyMark], raw_jsonl: &str) -> Result<(), &'sta
       id: "r20-practice",
       match: 'expected.iter().eq(restored.iter())',
       label: "迭代器严格等价",
-      plain: "Iterator::eq 同时核对元素顺序、逐项值与两端是否同时结束。",
+      plain: "Iterator::eq 同时核对元素顺序、逐项值与两端是否同时结束（内存切片也可直接用 expected == restored，而对流式迭代器必须用 .eq() 或显式探测残余行）。",
       guard: "仅用 zip().all() 会在较短一侧提前停止，静默放过被截断的尾部日志。",
       firstAppearance: true,
     },
@@ -107,12 +107,13 @@ cargo run --locked --manifest-path code/Cargo.toml --example trend_report -- --v
 <PredictQuiz
   quizId="R20"
   client:visible
-  question="只对 zip 结果做 all 比较会漏掉什么？"
+  question="在重启日志校验中，如果误把核对写成 `expected.iter().zip(restored.iter()).all(|(a, b)| a == b)`，哪种日志损坏会被静默放行？"
   options={[
-    { label: "A", text: "尾部截断" },
-    { label: "B", text: "首行值不同" },
-    { label: "C", text: "首行类型错误" }
+    { label: "A", text: "尾部截断或末尾多出额外脏行（zip 在较短一侧结束时就会停止迭代）" },
+    { label: "B", text: "第一行净值数字被篡改" },
+    { label: "C", text: "第一行 JSON 格式残缺无法反序列化" },
+    { label: "D", text: "两条日志中间某一日的价格不相等" }
   ]}
   correctIndex={0}
-  explanation="zip 到较短的一侧就停止，必须另查长度或使用序列相等。"
+  explanation="Iterator::zip 只要任意一侧耗尽就立刻终止，因此 24 行期望日志对上只写了 20 行的截断文件，或对上多出 3 行残余记录的文件，zip().all() 都会错误返回 true！必须改用 Iterator::eq 或显式检查两端同时耗尽。"
 />

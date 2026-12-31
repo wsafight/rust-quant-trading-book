@@ -62,8 +62,12 @@ pub fn summarize_performance(initial: f64, nav: &[f64], total_fees: f64) -> Opti
         max_drawdown = max_drawdown.max(1.0 - v / peak);
     }
     let net_pnl = last - initial;
+    let gross_pnl = net_pnl + total_fees;
+    if !net_pnl.is_finite() || !gross_pnl.is_finite() {
+        return None;
+    }
     Some(PerfReport {
-        gross_pnl: net_pnl + total_fees,
+        gross_pnl,
         total_fees,
         net_pnl,
         max_drawdown,
@@ -82,8 +86,8 @@ pub fn summarize_performance(initial: f64, nav: &[f64], total_fees: f64) -> Opti
       id: "r19-finite-guard",
       match: '!v.is_finite() || v < 0.0',
       label: "非法净值拒收",
-      plain: "在迭代每条净值记录时拦截 NaN、无穷大与负值，任一异常立即返回 None。",
-      guard: "防止单个脏数据把 f64::max 污染或静默吞掉真实最大回撤。",
+      plain: "在迭代每条净值记录时拦截 NaN、无穷大与负值（并在返回前检查 net_pnl/gross_pnl 有限性）。在 IEEE-754 与 Rust 中，f64::max(peak, NaN) 会返回非 NaN 的一侧从而静默吞掉坏数据，必须先显式拦截。",
+      guard: "防止单个脏数据被 f64::max 静默吞掉或把最大回撤污染成虚假数字。",
       firstAppearance: true,
     },
     {
@@ -99,7 +103,7 @@ pub fn summarize_performance(initial: f64, nav: &[f64], total_fees: f64) -> Opti
 
 ## 峰值口径差异与工程检查清单
 
-留意一个容易忽略的起始峰值细节：上方 `drawdown()` 以序列第一项 `*nav.first()?` 作为初始峰值（适合只拿到一条已估值净值曲线的场景）；而配套源码 `code/src/trend.rs` 的 `performance()` 从初始本金常量 `INITIAL`（`1_000 * SCALE = 10_000_000`，以万分之一元为单位代表 1,000 元）开始追踪峰值，这样如果策略在第一天建仓扣费后净值就跌破初始资金，首日亏损同样会被计入最大回撤。
+留意两处统计口径边界：① 上方 `drawdown()` 以序列第一项 `*nav.first()?` 作为初始峰值（适合只拿到一条已估值净值曲线的场景）；而配套源码 `code/src/trend.rs` 的 `performance()` 从初始本金常量 `INITIAL`（`1_000 * SCALE = 10_000_000`，以万分之一元为单位代表 1,000 元）开始追踪峰值，这样如果策略在第一天建仓扣费后净值就跌破初始资金，首日亏损同样会被计入最大回撤。② `gross_pnl = net_pnl + total_fees` 仅在**固定手数、无复利再投资且扣费不触发资金不足改变换仓路径**的前提下等于“零费毛盈亏”；按净值比例动态调仓的策略必须另跑一次 `cost_bps = 0` 的独立回放来做毛/净拆解。
 
 - **回撤必须严格按时间顺向扫描**：绝不能拿全期最高点与最低点直接相除，否则会把“先跌后涨”算成虚假暴跌。
 - **同时保留零费与扣费两组指标**：拆分“信号本身的毛盈亏”和“换手成本拖累”，快速定位亏损来自策略失效还是过度交易。
@@ -118,12 +122,13 @@ cargo test --locked --manifest-path code/Cargo.toml measured_performance
 <PredictQuiz
   quizId="R19"
   client:visible
-  question="100、80、120、108 的最大回撤？"
+  question="某账户按时间顺序记录的四期净值依次为 `100、80、120、108`。按时间顺向扫描，该序列的最大回撤是多少？"
   options={[
-    { label: "A", text: "10%" },
-    { label: "B", text: "20%" },
-    { label: "C", text: "33.3%" }
+    { label: "A", text: "10%（仅看末段从 120 回落到 108）" },
+    { label: "B", text: "20%（先在第一段从 100 跌至 80，大于末段 10% 回撤）" },
+    { label: "C", text: "33.3%（拿全局最高 120 与全局最低 80 直接相除）" },
+    { label: "D", text: "0%（因为期末净值 108 高于期初 100）" }
   ]}
   correctIndex={1}
-  explanation="第一段从 100 跌到 80 最大。"
+  explanation="最大回撤必须按时间顺向比较“此前峰值”与当前净值：80 发生在 120 之前，对应峰值是 100（回撤 20%）；108 对应峰值是 120（回撤 10%）。两者取较大值为 20%，绝不能拿未来的 120 去减过去的 80。"
 />

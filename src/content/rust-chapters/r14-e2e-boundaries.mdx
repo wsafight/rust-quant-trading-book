@@ -30,7 +30,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 2. 核心 Rust 设计与在线语法点读
 
-下面只演示运行模式架构骨架（教学模板，不含真实路由与对账逻辑；配套源码里的 `code/src/bin/demo.rs` 则采用过程式脚本按步骤串行演练离线闭环）。把内核放在独立模块内，外部不能直接写 mode。只有 Reconciling 可以接收对账结果；失败后本实例保持 Halted，需要人工核查后重建实例，再从锁定态开始。迟到的成功回报不能解除急停。
+下面只演示运行模式架构骨架（教学模板，不含真实路由与对账逻辑；配套源码里的 `code/src/bin/demo.rs` 则采用过程式脚本按步骤串行演练离线闭环，文末再单独用 `Replay` 演示事件全序排序）。把内核放在独立模块内，外部不能直接写 mode；五个泛型成员通过只读/可变访问器暴露给路由层以体现所有权独占。只有 Reconciling 可以接收对账结果；失败后本实例保持 Halted，需要人工核查后重建实例，再从锁定态开始。迟到的成功回报不能解除急停。
 
 <AnnotatedCode
   client:visible
@@ -90,6 +90,10 @@ impl<B, S, R, O, L> TradingKernel<B, S, R, O, L> {
             SystemMode::LiveTrading => Ok(()),
             other => Err(StepOutcome::BlockedByMode(other)),
         }
+    }
+
+    pub fn parts(&self) -> (&B, &S, &R, &O, &L) {
+        (&self.book, &self.strategy, &self.risk, &self.oms, &self.ledger)
     }
 }`}
   annotations={[

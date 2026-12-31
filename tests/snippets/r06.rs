@@ -19,8 +19,9 @@ fn oms_handles_cancel_before_ack_and_rejects_overfill() {
         .apply(OrderEvent::Timeout)
         .unwrap();
     assert_eq!(s, OrderState::Uncertain { orig_qty: 100, filled_qty: 0 });
+    // Partial fill while Uncertain records filled_qty without prematurely unlocking Uncertain
     let s = s.apply(OrderEvent::Fill { qty: 40 }).unwrap();
-    assert_eq!(s, OrderState::Live { orig_qty: 100, filled_qty: 40 });
+    assert_eq!(s, OrderState::Uncertain { orig_qty: 100, filled_qty: 40 });
     assert!(s.clone().apply(OrderEvent::Fill { qty: 61 }).is_err());
 
     let filled = s.apply(OrderEvent::Fill { qty: 60 }).unwrap();
@@ -31,4 +32,11 @@ fn oms_handles_cancel_before_ack_and_rejects_overfill() {
     );
     assert!(filled.clone().apply(OrderEvent::Fill { qty: 1 }).is_err());
     assert!(filled.apply(OrderEvent::Fill { qty: 0 }).is_err());
+
+    // Late fill after Canceled must not be silently swallowed
+    assert!(
+        OrderState::Canceled { filled_qty: 0 }
+            .apply(OrderEvent::Fill { qty: 10 })
+            .is_err()
+    );
 }

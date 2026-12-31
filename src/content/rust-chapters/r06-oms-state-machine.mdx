@@ -33,7 +33,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 Rust 的带数据枚举（Algebraic Data Types）加上编译器强制的 `match` 穷尽检查，加上按值转移所有权（Move），天生就是写 OMS 状态机的神器。
 
-下方是独立讲解枚举与所有权的简化示例，不是完整 OMS：它省略成交键、撤单在途状态，也不处理撤单后的迟到成交；完整工程 `code/src/oms.rs` 为了方便统一读取字段、执行键去重与区分“下单超时”和“撤单超时”，采用扁平 `struct Order` + `OrderStatus` + `cancel_pending` + `reduce()` 写法（在撤单超时 `Uncertain` 下，迟到的 `NewAck` 或部分成交都不会提前解除风险锁，且 `cancel_pending` 期间会拒收 `Reject` 防止误释敞口；`Open`/`PendingCancel` 则幂等吸收重复 `NewAck`）。完整状态机只忽略相同成交键且数量相同的重传；同键不同数量必须报告冲突，不能当作合法重传。撤单后的新成交仍须补记数量，而任何超额成交（含已全成 `Filled` 后再到的新成交）或零数量成交都必须返回 `Err` 拒绝，绝不能用饱和加法或通配符静默掩盖。
+下方是独立讲解枚举与所有权的简化示例，不是完整 OMS：它省略成交键、撤单在途状态（`PendingCancel`）和撤单被拒（`CancelReject`），也不处理撤单后补记迟到成交（而是显式报错交由对账层接管）；完整工程 `code/src/oms.rs` 为了方便统一读取字段、执行键去重与区分“下单超时”和“撤单超时”，采用扁平 `struct Order` + `OrderStatus` + `cancel_pending` + `reduce()` 写法（拼写为英式 `Cancelled`）。注意两处关键风控语义完全一致：**处于 `Uncertain` 时收到部分成交只记录 `filled_qty`，绝不提前解除 `Uncertain` 风险锁**（因为部分成交无法证明剩余未成交量是否仍存活在撮合引擎中，只有全部成交 `Filled` 或收到明确 `Ack`/`Canceled` 才能收口；在 `code/src/oms.rs` 的撤单超时 `cancel_pending` 场景下，甚至迟到的 `NewAck` 与 `Reject` 也一律不解锁）。完整状态机只忽略相同成交键且数量相同的重传；同键不同数量必须报告冲突；撤单后补到的迟到成交仍须按最终 `CumQty` 补记并核账，而任何超额成交或零数量成交都必须返回 `Err` 拒绝，绝不能用饱和加法或通配符静默掩盖。
 
 <AnnotatedCode
   client:visible
@@ -62,7 +62,11 @@ impl OrderState {
             (OrderState::Filled { .. }, OrderEvent::Fill { qty }) => {
                 Err(if qty == 0 { "zero fill" } else { "overfill" })
             }
-            // 终态单调不回退：忽略迟到的 Ack / Timeout / Canceled（本简化模型不处理撤单后补记新成交）
+            // 撤单终态后迟到的新成交绝不能静默丢单，本简化模型显式报错交由对账层按 CumQty 补记
+            (OrderState::Canceled { .. }, OrderEvent::Fill { .. }) => {
+                Err("late fill after cancel requires reconciliation")
+            }
+            // 终态单调不回退：忽略迟到的 Ack / Timeout / Canceled（s @ 为模式绑定，保留匹配到的原枚举值）
             (s @ OrderState::Filled { .. }, _) | (s @ OrderState::Canceled { .. }, _) => Ok(s),
 
             // PendingNew 的全部 4 种事件显式穷尽
@@ -97,8 +101,7 @@ impl OrderState {
             | (OrderState::Uncertain { orig_qty, filled_qty }, OrderEvent::Ack) => {
                 Ok(OrderState::Live { orig_qty, filled_qty })
             }
-            (OrderState::Live { orig_qty, filled_qty }, OrderEvent::Fill { qty })
-            | (OrderState::Uncertain { orig_qty, filled_qty }, OrderEvent::Fill { qty }) => {
+            (OrderState::Live { orig_qty, filled_qty }, OrderEvent::Fill { qty }) => {
                 if qty == 0 {
                     return Err("zero fill");
                 }
@@ -110,6 +113,21 @@ impl OrderState {
                     Ok(OrderState::Filled { orig_qty })
                 } else {
                     Ok(OrderState::Live { orig_qty, filled_qty: total })
+                }
+            }
+            // 保守风控：Uncertain 收到部分成交只记账，不提前解锁风险锁（与 code/src/oms.rs 一致）
+            (OrderState::Uncertain { orig_qty, filled_qty }, OrderEvent::Fill { qty }) => {
+                if qty == 0 {
+                    return Err("zero fill");
+                }
+                let total = filled_qty.checked_add(qty).ok_or("overfill")?;
+                if total > orig_qty {
+                    return Err("overfill");
+                }
+                if total == orig_qty {
+                    Ok(OrderState::Filled { orig_qty })
+                } else {
+                    Ok(OrderState::Uncertain { orig_qty, filled_qty: total })
                 }
             }
             (OrderState::Live { orig_qty, filled_qty }, OrderEvent::Timeout)
@@ -166,15 +184,15 @@ impl OrderState {
 <PredictQuiz
   quizId="R06"
   client:visible
-  question="一笔 100 股的买单刚发出处于 `PendingNew`，3 秒未收到 Ack 触发 `Timeout` 进入了 `Uncertain`。200 毫秒后网络恢复，交易所推来一笔 40 股的 `Fill` 回报。按照上面的状态机，这笔订单会变成什么状态？"
+  question="一笔 100 股的买单刚发出处于 `PendingNew`，3 秒未收到 Ack 触发 `Timeout` 进入了 `Uncertain`。200 毫秒后网络恢复，交易所推来一笔 40 股的部分 `Fill` 回报。按照上面的状态机（与配套源码 `code/src/oms.rs` 一致），这笔订单会变成什么状态？"
   options={[
     { label: 'A', text: '被拒绝忽略，因为订单已经超时失败。' },
-    { label: 'B', text: '保持 Uncertain，但 filled_qty 不会更新。' },
+    { label: 'B', text: '记录已成交 40 股，同时继续保持 Uncertain { orig_qty: 100, filled_qty: 40 } 风险锁。' },
     { label: 'C', text: '自动解除未知态，推进为 Live { orig_qty: 100, filled_qty: 40 }。' },
     { label: 'D', text: '直接跳到 Canceled { filled_qty: 40 }。' },
   ]}
-  correctIndex={2}
-  explanation="收到交易所真实的 Fill 回报，就证明这笔订单确凿无疑已在交易所撮合引擎里存活且成交了 40 股！因此状态机精准吸收这份事实，将 Uncertain 推进为 Live { orig_qty: 100, filled_qty: 40 }，既不丢单也不永久锁死。"
+  correctIndex={1}
+  explanation="部分成交只能证明这笔订单曾到达撮合引擎并成交了 40 股，并不能证明剩下 60 股当前仍然安全存活（可能已触发 IOC/防自成交自动撤余量，或正处在撤单超时竞态中）。因此严谨的 OMS 会立刻记下 filled_qty = 40，但继续维持 Uncertain 风险锁，直到全额成交 Filled 或收到权威确认/撤单对账结果才解锁。"
 />
 
 ---

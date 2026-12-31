@@ -21,7 +21,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 三种统计量不能混用
 
-移入 107、移出 100 后，窗口和从 502 变为 509。滑动和每次只需一次加减；EMA 用 `新值 = α × 观测 + (1 − α) × 旧值`，没有硬截断，必须约定初始值。标准差描述离散度，样本估计分母用 n−1。大数相减易丢精度，可用两遍计算作为参考。配套信号直接比较整数和的交叉乘积，不需要浮点除法。
+移入 107、移出 100 后，窗口和从 502 变为 509。滑动和每次只需一次加减；EMA 用 `新值 = α × 观测 + (1 − α) × 旧值`，没有硬截断，必须约定初始值（下方教学版 `ema` 每次从首日重算，适合单点核对，若在长回测循环中逐日调用会退化为 $O(T^2)$，生产应维护单个滚动状态变量做 $O(1)$ 更新）。标准差描述离散度，样本估计分母用 `n−1`；大数相减易丢精度，先用两遍计算作参考，流式增量场景则改用 Welford 算法。另注：将 `i64` 转为 `f64` 在小额日频价格下精确，但超过 $2^{53}$ 的超大整数刻度会损失低位精度；配套引擎 `code/src/trend.rs` 的双均线信号直接比较整数和交叉乘积，全程无需浮点除法（不包含下方教学用的 `sma`/`ema`/`sample_std`）。
 
 ## 代码点读：切片窗口、EMA 与两遍标准差
 
@@ -73,8 +73,8 @@ pub fn sample_std(last: &[i64], n: usize) -> Option<f64> {
       id: "r16-ema-guard",
       match: '!alpha.is_finite() || alpha <= 0.0 || alpha > 1.0',
       label: "平滑系数边界守卫",
-      plain: "在迭代前拦截 NaN、无穷大以及超出 (0, 1] 范围的平滑因子 alpha。",
-      guard: "防止脏配置让 EMA 静默扩散为 NaN，污染整段后续信号。",
+      plain: "在迭代前用 is_finite() 拦截 IEEE-754 的 NaN 与无穷大（普通大小比较对 NaN 全返回 false，极易漏网），并限制平滑因子 alpha 严格落在 (0, 1] 区间；文末 .then(|| var.sqrt()) 仅在条件成立时惰性开方。",
+      guard: "防止脏配置让 EMA 或标准差静默扩散为 NaN，污染整段后续信号。",
       firstAppearance: true,
     },
     {
@@ -120,12 +120,13 @@ cargo test --locked --manifest-path code/Cargo.toml signal_warmup_and_ties
 <PredictQuiz
   quizId="R16"
   client:visible
-  question="5 日均线需要几条完整收盘？"
+  question="计算 5 日简单移动平均线（SMA-5）时，至少需要多少条已完成的日收盘价才能产出第一个有效数值？"
   options={[
-    { label: "A", text: "4" },
-    { label: "B", text: "5" },
-    { label: "C", text: "6" }
+    { label: "A", text: "4 条（第 5 日开盘即可补 0 凑满）" },
+    { label: "B", text: "5 条（前 4 日处于预热期返回 None，第 5 日收盘后首次就绪）" },
+    { label: "C", text: "6 条（必须多留一天才能做除法）" },
+    { label: "D", text: "1 条（从首日起直接用已有天数取平均即可）" }
   ]}
   correctIndex={1}
-  explanation="第 5 个收盘后才能计算；若次日执行，第 6 日才可能成交。"
+  explanation="5 日均线严格需要 5 条完整收盘价；预热期内（前 4 日）返回 None 保持空仓，切忌填 0 或用短窗口替代。若信号在第 5 日收盘确认、按次日执行约定，则最早第 6 日收盘才成交。"
 />

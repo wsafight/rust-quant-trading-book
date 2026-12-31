@@ -23,42 +23,52 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 改动窗口算法前记录测试结果和基准分布，再在相同工具链、输入长度、编译选项下对比。写微基准时要同时防住两类编译器过度优化：用 `std::hint::black_box` 包住输入防止常量折叠；同时确保返回值被消费（Criterion 的 `b.iter(|| ...)` 会自动对闭包返回值再套一层 `black_box`，防止整段计算被死代码消除 DCE 直接删掉）。24 行不能代表百万行，放大样本时要控制输入分布、缓存预热和分配次数。Criterion 的耗时估计不能直接解释成线上 P99；后者需要真实负载下带时间戳的端到端样本。
 
-## 代码点读：black_box 与热路径缓冲区复用
+## 代码点读：调用点 `black_box` 与热路径缓冲区复用
+
+**重要工程纪律**：`std::hint::black_box` 只应写在**基准测试的调用点**（例如 Criterion 的 `b.iter(|| ...)` 内部），绝不要写进生产业务函数体里，否则会永久关闭生产代码的编译器优化。下面用独立最小函数演示“业务纯函数 + 基准调用点包 `black_box` + 复用预分配 `Vec`”的正确写法（完整 Criterion 驱动见 `code/benches/trend.rs`，在 `Cargo.toml` 中通过 `[[bench]] harness = false` 注册）：
 
 <AnnotatedCode
   client:visible
-  title="固定输入、隔离计时边界并避免每次迭代重复堆分配"
+  title="在基准调用点隔离输入输出，并复用预分配缓冲区"
   filePath="独立教学示例 · R21"
   code={`use std::hint::black_box;
 
+// 业务函数保持干净，绝不在库函数内部夹带 black_box
 pub fn sum(prices: &[i64]) -> i128 {
-    black_box(prices).iter().map(|&v| i128::from(v)).sum()
+    prices.iter().map(|&v| i128::from(v)).sum()
 }
 
-// 反例：每次迭代都分配新 Vec，测出来的其实是系统分配器耗时
+// 反例：每次迭代都分配新 Vec，测出来的往往是系统分配器耗时
 pub fn rolling_diff_alloc(prices: &[i64]) -> Vec<i64> {
-    prices.windows(2).map(|w| w[1] - w[0]).collect()
+    prices.windows(2).map(|w| w[1].saturating_sub(w[0])).collect()
 }
 
-// 优化：调用方在计时循环外预分配 Vec，热路径只 clear() 复用容量
+// 优化：调用方在计时循环外预分配 Vec，热路径只 clear() 复用已有容量
 pub fn rolling_diff_into(prices: &[i64], out: &mut Vec<i64>) {
     out.clear();
-    out.extend(black_box(prices).windows(2).map(|w| w[1] - w[0]));
+    out.extend(prices.windows(2).map(|w| w[1].saturating_sub(w[0])));
+}
+
+// 模拟 Criterion 的 b.iter(|| ...) 调用点：仅在基准侧包裹输入与输出
+pub fn bench_step(prices: &[i64], scratch: &mut Vec<i64>) -> i128 {
+    rolling_diff_into(black_box(prices), scratch);
+    black_box(scratch.as_slice());
+    black_box(sum(black_box(prices)))
 }`}
   annotations={[
     {
       id: "r21-practice",
       match: 'black_box(prices)',
-      label: "black_box 防常量折叠",
-      plain: "让优化器把固定样本视为运行时未知输入；配合 Criterion 的 b.iter 返回值黑盒保护，防止基准循环被常量折叠或死代码消除。",
-      guard: "只是编译器优化提示，不能代替真实负载或正确性回归测试。",
+      label: "基准调用点 black_box",
+      plain: "仅在基准循环调用点用 black_box 包住输入与结果（生产业务函数 sum / rolling_diff_into 保持纯净），防止优化器把固定样本常量折叠或把无返回值写入直接死代码消除（DCE）。",
+      guard: "既不污染生产代码优化，又能确保基准测到的不是“编译器把循环删光后剩下的 0 纳秒”。",
       firstAppearance: true,
     },
     {
       id: "r21-alloc-cost",
-      match: 'prices.windows(2).map(|w| w[1] - w[0]).collect()',
+      match: 'prices.windows(2).map(|w| w[1].saturating_sub(w[0])).collect()',
       label: "识别隐性堆分配",
-      plain: "collect() 每次调用都会向堆申请新缓冲区，短序列下分配开销往往盖过算术本身。",
+      plain: "collect() 每次调用都会向堆申请新缓冲区，短序列下分配开销往往盖过算术本身；同时用 saturating_sub 避开极端 i64 差值溢出。",
       guard: "把解析、计算和堆分配拆开测，才能看清优化到底省在了哪一层。",
       firstAppearance: true,
     },
@@ -66,7 +76,7 @@ pub fn rolling_diff_into(prices: &[i64], out: &mut Vec<i64>) {
       id: "r21-reuse-buf",
       match: 'out.clear();',
       label: "切片与缓冲区复用",
-      plain: "clear() 只把长度归零而保留已申请的堆容量 capacity，后续 extend 零系统调用。",
+      plain: "clear() 只把长度归零而保留已申请的堆容量 capacity；只要调用方在循环外用 Vec::with_capacity 预分配足够空间且后续输入不超该上限，热路径 extend 就不会再触发 realloc 系统调用。",
       guard: "大幅削减低延迟热路径上的分配器抖动，改善长尾延迟。",
       firstAppearance: true,
     },
@@ -76,8 +86,8 @@ pub fn rolling_diff_into(prices: &[i64], out: &mut Vec<i64>) {
 ## 工程检查清单
 
 - **先正确、后加速**：任何性能优化提交都必须先通过全部单元与回归测试，确保输出按位不变。
-- **把解析、计算与堆分配拆开计时**：在循环外准备好固定输入，必要时分别测量“首次分配版”与“复用缓冲区版”。
-- **不把微基准数字当线上 P99**：微基准不覆盖网络抖动、内核调度、锁竞争与 GC/缺页中断，只能用于定位纯 CPU/内存热点。
+- **把解析、计算与堆分配拆开计时**：在循环外准备好固定输入，必要时分别测量“首次分配版”与“复用缓冲区版”，且只在基准调用点使用 `black_box`。
+- **不把微基准数字当线上 P99**：微基准不覆盖网络抖动、内核调度、锁竞争、缺页中断（Page Fault）与 CPU 缓存冷启动（Rust 无 GC 停顿，但同样受操作系统与内存层次影响），只能用于定位纯 CPU/内存热点。
 
 ## 本地实践
 
@@ -93,12 +103,13 @@ cargo bench --locked --manifest-path code/Cargo.toml --bench parse_level
 <PredictQuiz
   quizId="R21"
   client:visible
-  question="想隔离回放耗时，何时解析 CSV？"
+  question="如果想用 Criterion 单独隔离测量策略回放与指标计算耗时，不混入字符串切分成本，应该在什么时候解析 CSV？"
   options={[
-    { label: "A", text: "每次计时循环开始后" },
-    { label: "B", text: "每次成交时" },
-    { label: "C", text: "计时循环外" }
+    { label: "A", text: "在 b.iter(...) 每次计时迭代开始时重新读取并解析 CSV" },
+    { label: "B", text: "只在发生买卖换仓的交易日按需解析 CSV" },
+    { label: "C", text: "在计时循环外提前解析成固定 &[PriceTicks] 切片，循环内只测回放逻辑" },
+    { label: "D", text: "把解析函数标记为 black_box 后直接放进循环，耗时就会自动抵消" }
   ]}
   correctIndex={2}
-  explanation="复用同一份输入，仅对回放和输出分配计时。"
+  explanation="解析 CSV 属于 I/O 与文本解码成本。将解析移到计时循环外、复用同一份内存切片，才能把解析耗时与策略回放耗时拆开定位，且基准结果必须配合回归测试确认输出按位不变。"
 />

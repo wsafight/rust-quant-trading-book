@@ -23,7 +23,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 接口只接收截至昨日的历史切片，不让策略持有完整数据。R18 的调用者负责切片。类型系统不会替你辨认未来数据，所以还要比较截短历史前后的共同前缀。
 
-从 Rust 抽象角度看，`&impl Target` 属于编译期静态分发（单态化），零虚表开销且便于内联，适合单一核心回测循环；若同一引擎要在运行时动态加载多种策略组合（如 `Vec<Box<dyn Target>>`），则改用 Trait Object 动态分发，两者共享同一份 `Target` 契约。
+对初次接触 Rust `trait`（类似其他语言的接口 Interface）的读者：写法 `&impl Target` 意思是“接受任何实现了 `Target` 接口的策略类型”，编译器会为每种具体策略各生成一份专用机器码（称为**静态分发 / 单态化**），没有运行时查表开销且易于内联，非常适合回测热循环；只有当你想把多种不同策略放进同一个动态数组里统一轮询（如 `Vec<Box<dyn Target>>`）时，才需要动态分发。无论哪种写法，它们共享同一份 `Target` 契约。
 
 ## 代码点读：trait、静态分发与目标仓位差额
 
@@ -119,12 +119,13 @@ cargo test --locked --manifest-path code/Cargo.toml --test project_workbook comp
 <PredictQuiz
   quizId="R17"
   client:visible
-  question="昨日持有一手，今日目标还是一手，且没有在途，应交易多少？"
+  question="策略接口输出的是“目标仓位”。如果昨日收盘账户已持有 1 手多仓，今日策略依据最新历史再次输出“目标持有 1 手”，且当前没有任何在途挂单，执行层应该下多少手新买单？"
   options={[
-    { label: "A", text: "0" },
-    { label: "B", text: "1" },
-    { label: "C", text: "2" }
+    { label: "A", text: "0 手（目标仓位 − 当前持仓 = 0，继续持有不重复发单）" },
+    { label: "B", text: "1 手（每次信号看多都再加买 1 手）" },
+    { label: "C", text: "2 手（先卖 1 手再买 2 手刷新持仓成本）" },
+    { label: "D", text: "−1 手（连续两日同向信号自动平仓止盈）" }
   ]}
   correctIndex={0}
-  explanation="目标减实际持有量为零。存在未确认订单时还需预占容量。"
+  explanation="策略层只表达“目标持仓”，执行层用“目标 − 实际持有 − 带符号在途量”计算增量委托。昨日已持 1 手且今日目标仍为 1 手时，差额为 0，绝不重复加仓。"
 />

@@ -54,12 +54,17 @@ pub struct RestingBuyOrder {
     pub model: FillModel,
 }
 
+#[derive(Debug, Default)]
 pub struct SimMatcher {
     last_ts_ns: u64,
     next_fill_id: u64,
 }
 
 impl SimMatcher {
+    pub const fn new() -> Self {
+        Self { last_ts_ns: 0, next_fill_id: 0 }
+    }
+
     pub fn on_market_trade(
         &mut self,
         ts_ns: u64,
@@ -68,6 +73,9 @@ impl SimMatcher {
         trade_qty: u64,
         order: &mut RestingBuyOrder,
     ) -> Result<Option<(u64, u64)>, &'static str> {
+        if best_ask <= 0 || trade_price <= 0 {
+            return Err("invalid non-positive price");
+        }
         if ts_ns < self.last_ts_ns {
             return Err("non-monotonic clock detected");
         }
@@ -137,7 +145,7 @@ impl SimMatcher {
       label: 'checked_add 序号分配',
       plain: '单写者按顺序分配成交编号，在修改订单、队列和时钟之前检查下一序号是否溢出。',
       guard: '溢出时返回 Err，避免编号回绕与部分状态更新；确定性来自稳定的输入顺序，而不是原子操作。',
-      firstAppearance: true,
+      firstAppearance: false,
     },
   ]}
 />
@@ -172,7 +180,7 @@ impl SimMatcher {
 
 ## 5. 本地实践：排队消耗
 
-配套源码：[code/src/simulator.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/simulator.rs)、[code/examples/simulator_fill_before_ack.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/simulator_fill_before_ack.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。另外提醒：配套源码 `code/src/simulator.rs` 的模拟手续费按 `value * fee_bps / 10_000` 整数向下整除计算，极小名义额下会截断为 `0`；真实交易所常设最低手续费或向上取整规则，接实盘前须按场所口径校准。
+配套源码：[code/src/simulator.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/simulator.rs)、[code/examples/simulator_fill_before_ack.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/simulator_fill_before_ack.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照差异：完整工程中 `FillModel::L2Queue` 为无字段变体，队前挂单量放在 `SimOrderRequest.queue_ahead_lots: i64` 中并区分买卖主动方向（`aggressor`）；另外 `code/src/simulator.rs` 的模拟手续费按 `value * fee_bps / 10_000` 整数向下整除计算，极小名义额下会截断为 `0`，真实交易所常设最低手续费或向上取整规则，接实盘前须按场所口径校准。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml queue_model_consumes_ahead

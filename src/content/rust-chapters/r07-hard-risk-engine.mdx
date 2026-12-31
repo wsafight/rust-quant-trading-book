@@ -143,7 +143,7 @@ pub fn pre_trade_check(
       id: 'r07-fail-closed',
       match: 'return RiskDecision::Reject(RejectReason::ExposureOverflow);',
       label: 'fail-closed 默认拒绝',
-      plain: '无论是时钟倒流（now_ms < last_quote_ms）、行情过期还是敞口算术溢出，全部一律返回 Reject，绝不放行。敞口计算升维到 i128 且只按新单推动的那一侧校验，避免对向极端挂单误触发溢出而堵死减仓单。',
+      plain: '无论是时钟倒流（now_ms < last_quote_ms）、行情过期还是敞口算术溢出，全部一律返回 Reject，绝不放行。注：对三个 i64 升维到 i128 加减时此处溢出分支在当前类型范围下不可达，保留受检算术是为了固化 fail-closed 范式——一旦日后扩展为 i128 名义金额敞口或杠杆乘数就能直接防住溢出。',
       guard: '守住量化风控最高原则：系统只要看不清现状，就自动关闸保护本金。',
       firstAppearance: true,
     },
@@ -185,7 +185,7 @@ pub fn pre_trade_check(
 
 ## 5. 本地实践：最坏敞口
 
-配套源码：[code/src/risk.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/risk.rs)、[code/examples/hard_risk.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/hard_risk.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+配套源码：[code/src/risk.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/risk.rs)、[code/examples/hard_risk.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/hard_risk.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照接口差异：完整工程签名为 `check(OrderIntent, RiskSnapshot)`，由调用方传入 `book_fresh`/`book_tradable` 布尔状态、拆分 `active_*` 与 `uncertain_*` 挂单量，并在超限时可返回 `Resize`（生产若要求对超单笔上限的胖手指单严格整单拒收而非缩量放行，须单独返回 `Reject`）；此外 `OrderIntent.price` 尚未校验价格笼子（Price Collar）与名义额上限，实盘网关须再叠加价格偏离与下单频率闸门。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml --test trading_boundaries invalid_open_exposure

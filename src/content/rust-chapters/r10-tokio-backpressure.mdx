@@ -127,9 +127,11 @@ pub async fn submit_with_boundary(
     tokio::spawn(async move {
         let mut processed: u64 = 0;
         while let Some(req) = rx.recv().await {
-            processed += 1;
-            // 实际项目中在此执行异步网络发单，并将结果发回 reply_tx
-            let _ = req.reply_tx.send(Ok(req.cl_ord_id + 10_000));
+            processed = processed.saturating_add(1);
+            // 实际项目中在发出网络报文前还应检查 req.reply_tx.is_closed() 或请求 deadline，
+            // 避免把已在本地排队超时废弃的陈旧买单继续发往交易所。
+            let venue_id = req.cl_ord_id.checked_add(10_000).ok_or_else(|| "id overflow".to_string());
+            let _ = req.reply_tx.send(venue_id);
         }
         processed
     })
@@ -172,7 +174,7 @@ pub async fn submit_with_boundary(
 
 ## 4. 工程检查清单
 
-- **一切队列皆有界**：行情和发单通道统一使用 `tokio::sync::mpsc::channel(N)`，并用 `try_send` 明确过载时的丢弃或限流策略。
+- **一切队列皆有界，且按通道职责隔离策略**：发单通道用有界 `mpsc::channel(N)` + `try_send` 限流；L1 顶档行情可丢旧保新，L2 增量行情一旦丢包必须主动触发快照重同步；**撤单与成交回报通道必须高优隔离且绝不静默丢包**。
 - **超时不等于失败**：把 `tokio::time::timeout` 的 `Err` 严格映射为 `LocalWaitTimedOut` / `Uncertain`，严禁自动盲目重发。
 - **跨任务只传 Owned 消息**：通过 `async move` 和 `oneshot` 传递所有权，满足 `Send + 'static`，让编译器替你挡住数据竞争与悬垂引用。
 

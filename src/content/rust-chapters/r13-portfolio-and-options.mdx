@@ -35,7 +35,7 @@ Rust 的 **`const N: usize` 常量泛型** 能把“输入 N 个资产、输出�
 
 <AnnotatedCode
   client:visible
-  title="Const Generics 风险平价权重：编译期锁死资产维度"
+  title="Const Generics 逆波动率权重（等相关假设下等价于风险平价）"
   filePath="组合风险平价权重"
   code={`pub fn inverse_vol_weights<const N: usize>(vols: [f64; N]) -> Option<[f64; N]> {
     if N == 0 {
@@ -86,7 +86,7 @@ Rust 的 **`const N: usize` 常量泛型** 能把“输入 N 个资产、输出�
       label: "非正波动率守卫",
       plain: "只要有任意一个标的停牌（波动率为 0）、数据缺失（NaN）或符号错误（负波动率），立刻返回 None 拒算。",
       guard: "防止 1.0 / 0.0 产出 Infinity 把全部资金孤注一掷塞给一只停牌股票。",
-      firstAppearance: false,
+      firstAppearance: true,
     },
   ]}
 />
@@ -176,7 +176,7 @@ pub fn call_greeks(spot: f64, strike: f64, rate: f64, vol: f64, time_yr: f64) ->
 
 核对口径与数值边界：
 - 取现价与执行价 100、年化利率 5%、波动率 20%、剩余一年、无分红，`d1 = 0.35`，Delta 约 0.63683。这里 Vega 对应波动率变化 1.0；除以 100 才对应 1 个百分点。配套引擎假设零利率，比较前应把本例利率也设为零。
-- `std_norm_cdf` 采用 Abramowitz & Stegun 7.1.26 多项式近似，最大绝对误差低于 `1.5e-7`；但在极深虚值尾部（`x <= -8.5`）受 `1.0 - poly * exp(-ax^2)` 中大数吃小数造成的有效数字抵消（catastrophic cancellation，例如 `1.0 - 1.92e-17` 在 `f64` 中舍入为 `1.0`）影响会直接归零，极端尾部风控应改用直接计算尾部渐近展开的高精度互补误差函数（如 `erfc`）。
+- `std_norm_cdf` 采用 Abramowitz & Stegun 7.1.26 多项式近似，最大绝对误差低于 `1.5e-7`；但在极深虚值尾部（精确归零点约 `x <= -8.38`，如 `x = -8.4` 已归零）受 `1.0 - poly * exp(-ax^2)` 中大数吃小数造成的有效数字抵消（catastrophic cancellation，例如 `1.0 - 4.5e-17` 在 `f64` 中舍入为 `1.0`）影响会直接归零，极端尾部风控应改用直接计算尾部渐近展开的高精度互补误差函数（如 `erfc`）。
 - `<const N: usize>` 适合资产篮子规模在编译期固定且不大的场景（如 3–16 类大类资产）；若组合标的数每天动态增减或高达上千只股票，强行用定长数组会导致单态化代码膨胀与栈帧过大，此时应改用切片与带长度校验的动态容器。
 - 同样提醒：`inverse_vol_weights` 是简化版逆波动率加权（仅在各资产两两相关性相等时等价于严格风险平价）；当我们要在给定统一相关系数 `corr` 下衡量组合真实波动率时，配套源码 `code/src/portfolio.rs` 提供了 `portfolio_vol_uniform_corr`，并且会自动拦截破坏半正定性的非法相关系数（`corr < -1.0 / (N - 1)`）。
 

@@ -49,10 +49,10 @@ pub struct TopOfBook {
 pub fn compute_normalized_ofi(prev: TopOfBook, curr: TopOfBook) -> Option<f64> {
     if prev.bid_px >= prev.ask_px
         || curr.bid_px >= curr.ask_px
-        || prev.bid_qty < 0
-        || prev.ask_qty < 0
-        || curr.bid_qty < 0
-        || curr.ask_qty < 0
+        || prev.bid_qty <= 0
+        || prev.ask_qty <= 0
+        || curr.bid_qty <= 0
+        || curr.ask_qty <= 0
     {
         return None;
     }
@@ -69,11 +69,15 @@ pub fn compute_normalized_ofi(prev: TopOfBook, curr: TopOfBook) -> Option<f64> {
         Ordering::Greater => -i128::from(prev.ask_qty),
     };
 
-    let depth: i128 = i128::from(curr.bid_qty) + i128::from(curr.ask_qty);
-    if depth <= 0 {
+    // 采用前后两帧的平均顶档深度做归一化（类似 Cont-Kukanov-Stoikov 思路），
+    // 避免档位被砸穿后分母骤缩导致特征剧烈爆表。
+    let prev_depth: i128 = i128::from(prev.bid_qty) + i128::from(prev.ask_qty);
+    let curr_depth: i128 = i128::from(curr.bid_qty) + i128::from(curr.ask_qty);
+    let avg_depth = (prev_depth + curr_depth) as f64 / 2.0;
+    if !avg_depth.is_finite() || avg_depth <= 0.0 {
         return None;
     }
-    Some((bid_flow - ask_flow) as f64 / depth as f64)
+    Some((bid_flow - ask_flow) as f64 / avg_depth)
 }`}
   annotations={[
     {
@@ -82,22 +86,22 @@ pub fn compute_normalized_ofi(prev: TopOfBook, curr: TopOfBook) -> Option<f64> {
       label: "栈上 Copy 零分配",
       plain: "TopOfBook 仅含 4 个 i64（共 32 字节），实现 Copy 后直接按值在 CPU 寄存器/栈上传递，不触发任何堆内存分配。",
       guard: "在每秒十万次盘口更新的热路径上保持恒定纳秒级延迟，避免堆分配器锁竞争与内存碎片引发的 P99 尖刺。",
-      firstAppearance: false,
+      firstAppearance: true,
     },
     {
       id: "r12-ordering-match",
       match: "match curr.bid_px.cmp(&prev.bid_px)",
       label: "Ordering 三路匹配",
-      plain: "先拦截交叉盘口（bid_px >= ask_px）与负挂单量，再用 cmp() 一次比较产出 Ordering::{Greater, Equal, Less} 三种互斥结果并在 i128 下计算流量避免溢出。",
+      plain: "先拦截交叉盘口（bid_px >= ask_px）与非正顶档挂单量（挂单量为 0 不构成有效最优价），再用 cmp() 一次比较产出 Ordering::{Greater, Equal, Less} 三种互斥结果并在 i128 下计算流量避免溢出。",
       guard: "精准覆盖“买一抬升（新买力涌入）”、“买一不变（挂单增减）”、“买一被砸穿（原买单撤离或吃光）”三种微观结构语义，绝不漏分支。",
       firstAppearance: true,
     },
     {
       id: "r12-zero-div-guard",
-      match: "if depth <= 0",
-      label: "除零守卫返回 Option",
-      plain: "在归一化除法前显式拦截盘口深度小于等于 0 的异常快照，返回 None 而非产生 NaN / Inf。",
-      guard: "当交易所盘口瞬间被清空或推送空档位时，上游信号模块不会把 NaN 喂进移动平均线，防止整条信号链中毒。",
+      match: "if !avg_depth.is_finite() || avg_depth <= 0.0",
+      label: "双帧深度归一化与除零守卫",
+      plain: "使用前后两帧顶档深度的均值做归一化，并在除法前显式拦截非有限或非正分母返回 None（单帧深度在档位击穿时会骤缩，容易把 OFI 放大到数百倍）。",
+      guard: "当交易所盘口瞬间变薄或清空时，上游信号模块既不会收到 NaN/Inf，也不会被极端失真的异常倍率带偏。",
       firstAppearance: true,
     },
   ]}
@@ -110,10 +114,22 @@ pub fn compute_normalized_ofi(prev: TopOfBook, curr: TopOfBook) -> Option<f64> {
   title="配对套利状态机：单腿超时强平与协整破裂止损"
   filePath="配对双腿状态机"
   code={`#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PairLeg {
+    LegA,
+    LegB,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpreadDir {
+    LongSpread,
+    ShortSpread,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PairState {
     Flat,
-    SingleLegPending { filled_leg: u8, entered_ms: u64 },
-    Hedged { direction: i8 },
+    SingleLegPending { filled_leg: PairLeg, entered_ms: u64 },
+    Hedged { direction: SpreadDir },
     ForcedUnwind,
 }
 
@@ -122,6 +138,7 @@ pub enum PairAction {
     Hold,
     UnwindSingleLegTimeout,
     StopLossCointegrationBreak,
+    ContinueUnwind,
 }
 
 pub fn on_pair_tick(
@@ -131,30 +148,31 @@ pub fn on_pair_tick(
     leg_timeout_ms: u64,
     z_stop_limit: f64,
 ) -> (PairState, PairAction) {
+    let regime_broken = !z_stop_limit.is_finite()
+        || z_stop_limit <= 0.0
+        || !z_score.is_finite()
+        || z_score.abs() >= z_stop_limit;
+
     match state {
         PairState::SingleLegPending { entered_ms, .. }
             if now_ms < entered_ms || now_ms - entered_ms >= leg_timeout_ms =>
         {
             (PairState::ForcedUnwind, PairAction::UnwindSingleLegTimeout)
         }
-        PairState::Hedged { .. }
-            if !z_stop_limit.is_finite()
-                || z_stop_limit <= 0.0
-                || !z_score.is_finite()
-                || z_score.abs() >= z_stop_limit =>
-        {
+        PairState::SingleLegPending { .. } | PairState::Hedged { .. } if regime_broken => {
             (PairState::ForcedUnwind, PairAction::StopLossCointegrationBreak)
         }
+        PairState::ForcedUnwind => (PairState::ForcedUnwind, PairAction::ContinueUnwind),
         other => (other, PairAction::Hold),
     }
 }`}
   annotations={[
     {
       id: "r12-pair-state-enum",
-      match: "SingleLegPending { filled_leg: u8, entered_ms: u64 }",
-      label: "双腿状态枚举",
-      plain: "只有当状态处于 SingleLegPending 时，才携带 filled_leg 和 entered_ms 时间戳；Flat 或 Hedged 状态下根本不存在多余字段。",
-      guard: "把“单腿裸露必须绑定入场时间戳”编码在枚举中，避免布尔标志位组合出“已对冲但只有一条腿”的非法幽灵状态。",
+      match: "SingleLegPending { filled_leg: PairLeg, entered_ms: u64 }",
+      label: "双腿状态与强类型枚举",
+      plain: "用 PairLeg / SpreadDir 枚举替代易填出非法值的裸 u8/i8，且只有处于 SingleLegPending 时才携带已成腿与入场时间戳；Flat 或 Hedged 状态下根本不存在多余字段。",
+      guard: "把“单腿裸露必须绑定入场时间戳”以及“只允许 LegA/LegB、多空价差两种方向”同时编码进类型系统，杜绝非法幽灵状态。",
       firstAppearance: true,
     },
     {
@@ -163,14 +181,14 @@ pub fn on_pair_tick(
       label: "单调时钟与超时守卫",
       plain: "若时钟倒退（now_ms < entered_ms）或滞留时长达到 leg_timeout_ms，均按 fail-closed 立即切入 ForcedUnwind（绝不能用 saturating_sub 把时钟倒退静音成 0 毫秒而永远不触发超时！）。",
       guard: "一旦时钟异常或第二条腿超时未成，果断把第一条腿市价平掉，绝不让瘸腿敞口失控。",
-      firstAppearance: false,
+      firstAppearance: true,
     },
     {
       id: "r12-coint-break",
       match: "!z_stop_limit.is_finite()",
       label: "协整破裂止损守卫",
-      plain: "同时校验止损阈值 z_stop_limit（防止配置误传 NaN 或非正数导致 >= 恒为 false 而静默失效）与实时 z_score，异常或越界均立即强平。",
-      guard: "防止两只原本相关的资产因突发基本面公告彻底脱钩或止损配置失真时，策略继续死扛均值回归直到爆仓。",
+      plain: "同时校验止损阈值 z_stop_limit（防止配置误传 NaN 或非正数）与实时 z_score；无论当前处于 SingleLegPending 还是 Hedged，只要脱钩或数据异常一律立即转入 ForcedUnwind；已处于 ForcedUnwind 时持续输出 ContinueUnwind 而非误返回 Hold。",
+      guard: "防止两只原本相关的资产因突发基本面公告彻底脱钩时策略继续死扛，也防止已进入强平态后在下一个 tick 静默暂停清仓。",
       firstAppearance: true,
     },
   ]}
@@ -200,7 +218,7 @@ pub fn on_pair_tick(
 
 ## 5. 本地实践：单腿风险
 
-配套源码：[code/src/ofi.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/ofi.rs)、[code/src/pairs.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/pairs.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照口径差异：`code/src/ofi.rs` 提供的是未归一化整数版本 `try_compute_ofi` / `compute_ofi`（避免浮点除法）；`code/src/pairs.rs` 采用纳秒时间戳并以严格大于（`>`）判定单腿超时，聚焦单腿超时与零标准差守卫，未内置上方的 Z-score 协整破裂止损分支。
+配套源码：[code/src/ofi.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/ofi.rs)、[code/src/pairs.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/pairs.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照口径差异：`code/src/ofi.rs` 提供未归一化整数版本——生产请优先使用带交叉盘口与溢出检查的 `try_compute_ofi`（另有演示用的 `compute_ofi` 采用饱和算术且不做盘口校验）；`code/src/pairs.rs` 将信号判定与单腿超时拆分为两个纯函数：`evaluate_spread` 负责输出 `SpreadSignal::StopLossRegimeBreak` 协整破裂止损，`check_legging_timeout` 采用纳秒时间戳并以严格大于（`>`）判定单腿超时强平。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml ofi::tests

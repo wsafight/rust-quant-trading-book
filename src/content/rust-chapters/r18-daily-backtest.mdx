@@ -58,7 +58,12 @@ pub fn run_daily_backtest(
             if cash < 0 { return Err("insufficient cash"); }
             held = target;
         }
-        let equity = cash.checked_add(if held { px * SCALE } else { 0 }).ok_or("equity overflow")?;
+        let holding_val = if held {
+            px.checked_mul(SCALE).ok_or("equity overflow")?
+        } else {
+            0
+        };
+        let equity = cash.checked_add(holding_val).ok_or("equity overflow")?;
         equities.push(equity);
     }
     Ok(equities)
@@ -123,12 +128,13 @@ cargo test --locked --manifest-path code/Cargo.toml delayed_fills_and_prefix_inv
 <PredictQuiz
   quizId="R18"
   client:visible
-  question="第 5 日收盘确认信号，约定何时成交？"
+  question="在日频收盘回测中，若第 5 日收盘后快线首次严格高于慢线确认买入信号，按照本课前缀切片 `&prices[..i]` 的因果律约定，买入订单应在何时成交？"
   options={[
-    { label: "A", text: "第 5 日开盘" },
-    { label: "B", text: "第 5 日收盘" },
-    { label: "C", text: "第 6 日收盘" }
+    { label: "A", text: "第 5 日开盘（提前用当日尚未发生的收盘信号交易）" },
+    { label: "B", text: "第 5 日收盘（收盘瞬间同时算完信号并以同一价格成交）" },
+    { label: "C", text: "第 6 日收盘（仅当 i = 5 时，前缀切片 &prices[..5] 才包含第 5 日收盘）" },
+    { label: "D", text: "第 7 日收盘（必须额外再空等一整天）" }
   ]}
   correctIndex={2}
-  explanation="策略不能提前知道第 5 日的收盘，示例统一延迟一日。"
+  explanation="第 5 日收盘价出炉后才能确认信号；用当日收盘成交构成前视偏差。在半开区间 &prices[..i] 契约下，索引 i = 5（第 6 个交易日）首次完整看到前 5 日收盘，因此在第 6 日收盘执行成交。"
 />

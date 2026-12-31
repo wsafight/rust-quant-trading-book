@@ -39,6 +39,8 @@ pub struct StudyAudit {
     pub initial_scaled: i128,
     pub dev_end_scaled: i128,
     pub final_end_scaled: i128,
+    pub dev_net_pnl_scaled: i128,
+    pub oos_net_pnl_scaled: i128,
     pub gross_pnl_scaled: i128,
     pub fees_scaled: i128,
 }
@@ -56,9 +58,17 @@ impl StudyAudit {
         if expected_end != self.final_end_scaled {
             return Err("equity identity broken");
         }
-        let dev_delta = self.dev_end_scaled - self.initial_scaled;
-        let oos_delta = self.final_end_scaled - self.dev_end_scaled;
-        if dev_delta + oos_delta != self.final_end_scaled - self.initial_scaled {
+        let dev_delta = self.dev_end_scaled.checked_sub(self.initial_scaled).ok_or("audit overflow")?;
+        let oos_delta = self.final_end_scaled.checked_sub(self.dev_end_scaled).ok_or("audit overflow")?;
+        let total_net = self.final_end_scaled.checked_sub(self.initial_scaled).ok_or("audit overflow")?;
+        let reported_sum = self
+            .dev_net_pnl_scaled
+            .checked_add(self.oos_net_pnl_scaled)
+            .ok_or("audit overflow")?;
+        if dev_delta != self.dev_net_pnl_scaled
+            || oos_delta != self.oos_net_pnl_scaled
+            || reported_sum != total_net
+        {
             return Err("split conservation broken");
         }
         Ok(())
@@ -71,34 +81,37 @@ fn report_reconciles() {
         initial_scaled: 10_000_000,
         dev_end_scaled: 9_947_910,
         final_end_scaled: 9_763_830,
+        dev_net_pnl_scaled: -52_090,
+        oos_net_pnl_scaled: -184_080,
         gross_pnl_scaled: -230_000,
         fees_scaled: 6_170,
     };
     assert_eq!(audit.verify(), Ok(()));
-    assert_eq!(audit.final_end_scaled - audit.dev_end_scaled, -184_080);
+    let tampered = StudyAudit { dev_end_scaled: 10_000_000, ..audit };
+    assert_eq!(tampered.verify(), Err("split conservation broken"));
 }`}
   annotations={[
     {
       id: "r22-practice",
       match: 'assert_eq!(audit.verify(), Ok(()));',
       label: "可复算验收断言",
-      plain: "以万分之一元整数尺度一次性核对期初、毛盈亏、手续费与期末权益的严格守恒。",
-      guard: "展示层保留两位或四位小数四舍五入，底层验收绝不容忍任何 1 分钱误差。",
+      plain: "以万分之一元整数尺度一次性核对期初、毛盈亏、手续费与期末权益的严格守恒，并校验篡改切分点权益时立刻报错。",
+      guard: "展示层保留两位或四位小数四舍五入，底层验收绝不容忍任何 1 分钱误差或恒真假校验。",
       firstAppearance: true,
     },
     {
       id: "r22-oos-conservation",
-      match: 'let oos_delta = self.final_end_scaled - self.dev_end_scaled;',
+      match: 'let oos_delta = self.final_end_scaled.checked_sub(self.dev_end_scaled).ok_or("audit overflow")?;',
       label: "样本外真实起点守恒",
-      plain: "验证段净变动直接以第 12 日开发段末真实权益 994.791 元为起点，绝不暗中重新注资。",
-      guard: "防止靠“在分界点清零重算”悄悄稀释真实跌幅。",
+      plain: "验证段净变动直接以第 12 日开发段末真实权益 994.791 元为起点，并与独立汇总的 dev_net_pnl_scaled / oos_net_pnl_scaled 交叉核对。",
+      guard: "防止靠“在分界点清零重算”悄悄稀释真实跌幅，也避免写成永远成立的代数恒等式。",
       firstAppearance: true,
     },
     {
       id: "r22-checked-audit",
       match: '.checked_add(self.gross_pnl_scaled)',
-      label: "受检算术核账",
-      plain: "连验收函数本身也使用 checked_add / checked_sub，避免超大资金下核账溢出。",
+      label: "全链路受检算术核账",
+      plain: "连验收函数内部的所有加减法也全部使用 checked_add / checked_sub，避免超大资金下核账溢出。",
       guard: "保持整条研究管线从输入解析到最终报告的工程严谨度一致。",
       firstAppearance: true,
     },
@@ -125,12 +138,13 @@ cargo run --locked --manifest-path code/Cargo.toml --example trend_report
 <PredictQuiz
   quizId="R22"
   client:visible
-  question="验证段亏损后，哪种记录正确？"
+  question="在固定窗口 `2/5` 与 10 bps 费率冻结揭晓后，保留验证段出现 −18.408 元亏损。为了守住科研可复现性与统计纪律，正确的处理方式是？"
   options={[
-    { label: "A", text: "换个盈利参数覆盖结果" },
-    { label: "B", text: "保留失败记录并为新假设准备新样本" },
-    { label: "C", text: "删掉亏损日" }
+    { label: "A", text: "立即在原 24 日数据上重新扫描参数，选出盈利窗口覆盖原报告" },
+    { label: "B", text: "完整保留本次负结果记录与未取整日志，若提出新假设则另备独立新样本重新走一遍流程" },
+    { label: "C", text: "把验证段里亏损最大的两笔交易标注为“极端异常日”后从报告中剔除" },
+    { label: "D", text: "将验证段起点重置为 1,000 元并调低费率直到总净值转正" }
   ]}
   correctIndex={1}
-  explanation="验证集参与决策后便不再独立。"
+  explanation="保留验证集一旦被看过并参与调参决策，就立刻失去“样本外”的独立性。完整归档负结果既能防止团队重复踩坑，也能让同伴用同一份 JSONL 日志逐行复算验证。"
 />
