@@ -210,3 +210,21 @@ test('study freezes before reveal, respects extra delay and separates longer sce
   assert.match(report(),/24\|99\|0\|0\|976.383/);
   click('返回探索'); assert.equal(document.querySelector('a[download]'),null);
 });
+
+test('index enhancement reconciles attribution, drift and compounding across tilts', () => {
+  const {enhance}=load('src/lib/factors');
+  for(const v of [0,50,60,100]) for(const w of [1,3,10]) {
+    const {periods}=enhance(v,w,10);
+    for(const p of periods) {
+      assert.ok(Math.abs((p.gross-p.benchmark)*100-p.cost-p.active)<1e-9);
+      assert.ok(Math.abs(p.rows.reduce((s,r)=>s+r.weight,0)-1)<1e-9);
+      assert.ok(p.rows.every(r=>r.weight>=0));
+    }
+    assert.ok(Math.abs(periods[0].cost-4*w/10)<1e-9);
+  }
+  const {periods}=enhance(60,3,10);
+  assert.deepEqual(periods[0].rows.slice(0,2).map(r=>r.name), ['H','D']);
+  assert.deepEqual(periods[0].rows.slice(-2).map(r=>r.name), ['I','E']);
+  mount('projects/Factors'); answer(26); answer(-8); answer(28.8);
+  assert.match(report(), /复利/);
+});

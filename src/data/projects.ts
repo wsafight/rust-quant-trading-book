@@ -20,5 +20,12 @@ export const PROJECTS = [
     output: '样本外研究报告',
     codes: ['08C', '22', '23', '24', '25', '26', '27', 'R15', 'R18', 'R22'],
   },
+  {
+    id: 'factors',
+    title: '多因子选股与指数增强',
+    brief: '用盈利收益率和动量构建五组组合。指数增强的超额来自高分股、低分股，还是换手成本？',
+    output: '分组回测与归因表',
+    codes: ['08B', '17B', '18C', '18E', '09C', 'R11'],
+  },
 ] as const;
 export type ProjectId = (typeof PROJECTS)[number]['id'];
