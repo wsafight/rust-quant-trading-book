@@ -102,6 +102,9 @@ checkMetadataSync(RUST_CURRICULUM, 'src/content/rust-chapters', 'quantLessonSlug
 const glossaryIds = new Set(GLOSSARY.map((entry) => entry.id));
 if (glossaryIds.size !== GLOSSARY.length) errors.push('Duplicate glossary term id');
 for (const entry of GLOSSARY) {
+  if (![entry.id, entry.term, entry.short, entry.analogy, entry.category].every(text => text?.trim())) {
+    errors.push(`Incomplete glossary entry: ${entry.id}`);
+  }
   if (entry.lessonSlug && !curSlugs.includes(entry.lessonSlug)) {
     errors.push(`Invalid lessonSlug="${entry.lessonSlug}" in glossary term ${entry.id}`);
   }
@@ -249,6 +252,26 @@ for (const [code, item] of Object.entries(EXERCISES)) {
 }
 if (numeric < 32 || patches < 12) errors.push('Missing calculation or code exercises');
 console.log(`${numeric} calculations, ${patches} code repairs; ${questions.size} total questions.`);
+
+const { PROJECTS } = await loadData('src/data/projects.ts');
+const readme = fs.readFileSync('README.md', 'utf8');
+if (PROJECTS.length < 5 || new Set(PROJECTS.map(p => p.id)).size !== PROJECTS.length) {
+  errors.push('Missing projects or duplicate project IDs');
+}
+for (const project of PROJECTS) {
+  if (!/^[a-z][a-z0-9-]*$/.test(project.id) || !project.title || !project.output || !project.brief ||
+      !project.codes.length || !project.codes.every(code => codes.has(code)) ||
+      !readme.includes(`/projects/${project.id}/`)) errors.push(`Invalid project or missing README link: ${project.id}`);
+}
+const stats = [
+  `${lessonFiles.length} 篇交易课`, `${labFiles.length} 个交互实验`, `${rustFiles.length} 章 Rust`,
+  `${glossaryIds.size} 个术语`, `${questions.size} 道测验`, `${PROJECTS.length} 个综合实践项目`,
+];
+if (!readme.includes(stats.join('、'))) errors.push(`README counts should be: ${stats.join('、')}`);
+for (const label of [`${numeric} 道计算填空`, `${patches} 道 Rust 纠错题`]) {
+  if (!readme.includes(label)) errors.push(`Update exercise counts: ${label}`);
+}
+console.log(`Verified ${PROJECTS.length} project reading lists and README counts.`);
 
 if (errors.length > 0) {
   console.error(`Content verification failed with ${errors.length} error(s):`);

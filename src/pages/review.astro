@@ -1,14 +1,17 @@
 ---
+import { EXERCISES } from '../data/exercises';
 import StudyNav from '../components/ui/StudyNav.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ReviewDesk from '../components/ui/ReviewDesk';
 import { withBase } from '../lib/url';
+const items = Object.values(EXERCISES);
+const numeric = items.filter(item => 'answer' in item).length;
 ---
 <BaseLayout title="双书阶段测验与错题回顾">
   <main class="mx-auto max-w-3xl px-5 py-10 text-slate-900 dark:text-slate-100">
     <StudyNav books />
     <h1 class="mt-8 text-3xl font-bold">阶段测验与错题回顾</h1>
-    <p class="mt-3">每章一道阶段题，另有 32 道计算填空和 12 道 Rust 纠错题。阶段统计不含章内选择题。首答错误或最近答错的题可在错题回顾中找到。记录保存在本机，首页重置进度时一并清除。</p>
+    <p class="mt-3">每章一道阶段题，另有 {numeric} 道计算填空和 {items.length - numeric} 道 Rust 纠错题。阶段统计不含章内选择题。首答错误或最近答错的题可在错题回顾中找到。记录保存在本机，首页重置进度时一并清除。</p>
     <ReviewDesk client:load base={withBase('/')} />
   </main>
 </BaseLayout>
