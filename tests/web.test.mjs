@@ -153,7 +153,10 @@ test('Progress persistence handles toggles, deduplication, reset, and malformed 
 
     assert.equal(eventCount, 6);
     progress.recordAnswer('01', false);
+    assert.equal(eventCount, 7);
+    assert.deepEqual(progress.loadProgress().attempts['01'], { first: false, latest: false });
     progress.recordAnswer('01', true);
+    assert.equal(eventCount, 8);
     assert.deepEqual(progress.loadProgress().attempts['01'], { first: false, latest: true });
 
     assert.deepEqual(progress.loadLastVisited(), {});
@@ -178,7 +181,7 @@ test('Progress persistence handles toggles, deduplication, reset, and malformed 
       attempts: {},
     });
     assert.deepEqual(progress.loadLastVisited(), {});
-    assert.equal(eventCount, 7);
+    assert.equal(eventCount, 9);
   } finally {
     dom.window.close();
     for (const [key, descriptor] of previous) {
