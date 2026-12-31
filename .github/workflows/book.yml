@@ -35,7 +35,7 @@ jobs:
       - name: Build interactive site for GitHub Pages
         env:
           SITE_BASE: /rust-quant-trading-book
-        run: pnpm build
+        run: pnpm build && pnpm run check:site
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@1.98.0
