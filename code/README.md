@@ -41,5 +41,32 @@ cargo bench --locked --manifest-path code/Cargo.toml --bench parse_level
 - 行情旧包幂等忽略，重叠区间只要覆盖下一个期望序号即可继续；真正的缺口、无效区间与交叉盘口必须重新加载快照。
 - OMS 核对成交键与数量，账本进一步核对价格、方向与费用；冲突回报必须进入错误处理，不能按成功重传吞掉。
 - `demo` 将 order book、hard risk、模拟 venue、OMS、ledger 和 replay 串联，依次注入 fill-before-ack、duplicate fill、sequence gap 与 cancel timeout，仅验证离线状态边界，不代表实盘盈利策略。
-- 当前 crate 刻意保持最小离线核，不包含实盘连接器、事件日志持久化或生产风控告警平台；任何实盘接入都应另建独立 adapter，并默认从公开数据、只读权限或测试网起步。
+- 当前 crate 刻意保持最小离线核，不包含实盘连接器、生产级事件日志持久化或生产风控告警平台；任何实盘接入都应另建独立 adapter，并默认从公开数据、只读权限或测试网起步。
 - 回放事件的 `local_sequence` 必须来自输入事件日志并在同一 `(at_ns, priority)` 下唯一，不可用读取器插入顺序替代。
+
+## 从 Rust 入门到研究报告
+
+R00 介绍环境、所有权、错误与测试。所有命令均在仓库根目录执行，不是 `code/` 子目录。以下学习路线使用一个独立于微观撮合器的日频模型：
+
+| 章节 | 入口 | 练习 |
+| --- | --- | --- |
+| R15 | [trend.csv](fixtures/trend.csv)、[prices](src/trend.rs) | 两列无引号正整数，检查缺行、重号和价格 |
+| R16–R17 | [Signal / Crossover](src/trend.rs) | 预热、相等时空仓、只传入已结束的窗口 |
+| R18–R19 | [replay / performance](src/trend.rs) | 次日收盘成交、万分之一现金单位、峰值回撤 |
+| R20、R22 | [trend_report](examples/trend_report.rs) | 输出、重算和核对每一行研究日志 |
+| R21 | [trend 基准](benches/trend.rs) | 分开测解析和策略回放，不含网络 I/O |
+
+```bash
+cargo test --locked --manifest-path code/Cargo.toml --lib trend
+# 以下为 POSIX shell。用新临时文件保存，避免覆盖旧报告。
+report=$(mktemp)
+cargo run --locked --manifest-path code/Cargo.toml --example trend_report > "$report"
+cargo run --locked --manifest-path code/Cargo.toml --example trend_report -- --verify < "$report"
+# 反例：预期报 incomplete replay log 且退出码非零
+head -n 23 "$report" | cargo run --locked --manifest-path code/Cargo.toml --example trend_report -- --verify
+cargo bench --locked --manifest-path code/Cargo.toml --bench trend
+```
+
+标准输出只写 JSONL；摘要发往标准错误。`day` 从 1 开始，`close` 以元计，`fee` 和 `equity` 要除以 10,000。基准运行在第 6、10、14、17、21、23 日换仓，费用 0.617 元，期末权益 976.383 元。核对的是固定数据和固定参数下的研究状态，不是持久化实盘系统或自动恢复服务。
+
+其余七个示例可把 `trend_report` 换成 `ledger_round_trip`、`parent_execution`、`simulator_fill_before_ack`、`oms_out_of_order`、`hard_risk`、`venue_fixture` 或 `multiple_testing`。部分示例只做断言，成功时没有标准输出。
