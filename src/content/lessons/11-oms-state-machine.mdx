@@ -16,6 +16,7 @@ rustChapterTitle: "R06：OMS 乱序状态机与 Uncertain 风险锁"
 ---
 
 import Term from '../../components/ui/Term';
+import LessonLink from '../../components/ui/LessonLink.astro';
 import OmsStateMachineLab from '../../components/labs/OmsStateMachineLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
@@ -56,11 +57,11 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 其实不管后台多复杂，一个靠谱的订单大管家（OMS），核心就是死守这 4 条小学生也能听懂的规矩：
 
 1. **「超时」不等于「失败」，只等于「不知道」**
-   就像转账转圈圈时，银行可能已经扣款、只是回执堵在路上了。所以一旦超时，这笔订单必须立刻贴上 <Term client:visible id="uncertain-order">未知单（Uncertain）</Term> 的封条：**在去交易所查清真实账单之前，禁止自动重发，并且按最坏情况（假设它已经全买成了）把你的资金额度先锁住。**
+   就像转账转圈圈时，银行可能已经扣款、只是回执堵在路上了。所以一旦超时，这笔订单必须立刻贴上 <Term client:visible id="uncertain-order">未知单（Uncertain）</Term> 的封条：**在去交易所查清真实账单之前，禁止自动重发，并且按最坏情况（假设它已经全买成了）把你的资金额度先锁住**（如何用它算账户最坏敞口，见下一课 <LessonLink slug="12-hard-risk-kill-switch">第 12 课硬风控</LessonLink>）。
 2. **每笔成交都有「身份证号」，来两遍只记一次**
-   先查场所对成交编号唯一性的约定。配套工程用场所、账户、品种和成交编号组成键。同键且业务字段相同才是重复回报；同键异量或异价要隔离核查。
-3. **人生只能往前走，不能时光倒流**
-   一张订单一旦「全部成交」或「确认撤销」，就不允许被迟到的 `NewAck` 改回“排队中”。但实盘还有一条关键细节：交易所的 `CancelAck` 会携带最终累计成交量 `CumQty`——如果本地收到的逐笔成交合计小于回报里的 `CumQty`，说明仍有在途成交回报在路上，必须把缺失成交补记完整后才算彻底核对完毕并释放剩余额度。
+   先查场所对成交编号唯一性的约定。配套工程用场所、账户、品种和成交编号组成键。同键且业务字段相同才是重复回报；同键异量或异价要隔离核查（上方沙盒与最小 `oms.rs` 简化为仅按数量查重，价格核对由账本层补足）。
+3. **终态单调不回退，并区分「撤单被拒」与「CumQty 对账」**
+   一张订单一旦进入「全部成交（`Filled`）」或「确认撤销（`Cancelled`）」终态，就不允许被迟到的 `NewAck` 改回“排队中”（注：但若处于在途撤单 `PendingCancel` 收到交易所**撤单被拒 `CancelReject`** 且订单仍在盘口存活，则必须合法退回 `Open / PartiallyFilled` 继续监管）。另外实盘还有一条关键细节：交易所的 `CancelAck` 会携带最终累计成交量 `CumQty`——如果本地收到的逐笔成交合计小于回报里的 `CumQty`，说明仍有在途成交回报在路上，必须把缺失成交补记完整后才算彻底核对完毕并释放剩余额度（上方教学沙盒为简化演示省略了 `CancelReject` 与 `CumQty` 字段）。
 4. **绝不允许「买超了」还装作没事**
    如果你只下了 10 份的订单，回报累加起来却变成了 12 份，这说明账本或交易所对接出了严重异常。系统必须当场拉响警报并停手对账，绝不能偷偷把 12 截断成 10 蒙混过关。
 

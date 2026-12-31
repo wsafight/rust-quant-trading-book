@@ -16,6 +16,7 @@ rustChapterTitle: "R07：独立硬风控、最坏敞口与 Kill Switch"
 ---
 
 import Term from '../../components/ui/Term';
+import LessonLink from '../../components/ui/LessonLink.astro';
 import WorstCaseRiskLab from '../../components/labs/WorstCaseRiskLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
@@ -30,7 +31,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 - 你给账户定死规矩：**最多只能拿 10 份货**；
 - 当前手里已经买到 **4 份**；
-- 盘口上还挂着 **3 份**没成交的买单，另外还有 **2 份**因为网络卡顿处于 <Term client:visible id="uncertain-order">未知状态</Term> 的买单；
+- 盘口上还挂着 **3 份**没成交的买单，另外还有 **2 份**因为网络卡顿处于 <LessonLink slug="11-oms-state-machine">第 11 课 OMS</LessonLink> 讲过的 <Term client:visible id="uncertain-order">未知状态</Term> 的买单；
 - 如果风控只看“手里只有 4 份”，放行了你新下的 5 份买单——下一秒行情暴跌，把你挂着的 3 份、未知的 2 份和新下的 5 份**一口气全砸成交了**，你的持仓瞬间飙到 **14 份**，直接撞穿红线！
 
 所以，专业机构从不指望“策略自己乖乖守规矩”，而是在发单前设了一道完全独立的安检门：用 <Term client:visible id="worst-case-risk">最坏敞口（Worst-Case Risk）</Term> 算账，并且配上一颗随时能一巴掌拍下去的工厂级 <Term client:visible id="kill-switch">红色急停按钮（Kill Switch）</Term>。
@@ -59,8 +60,8 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
    一旦触发 <Term client:visible id="kill-switch">Kill Switch 熔断</Term>（比如单日亏超上限、程序异常、人工发现不对劲），所有新增风险请求一概无条件拦截，只允许「撤单」或**绝不反手的严格减仓单**——注意一个实盘暗坑：哪怕是反向卖单，如果手里有 `+4` 持仓且盘口已挂 `3` 份在途卖单，此时再放行 `3` 份卖单最坏会成交 `6` 份而反手成 `-2` 空头！因此减仓放行同样必须满足 `position − active_sell − uncertain_sell − new_sell ≥ 0`。
 2. **第二道门：你看到的行情还是新鲜的吗？**
    如果行情已经卡住好几秒没更新了，就像蒙着眼睛过马路——安检门必须立刻**拒绝所有新开仓报价**，同时**继续放行撤单请求**（绝不能把撤单也一起拦截，否则盘口残留的旧挂单会沦为全市场逆向选择的活靶子）。
-3. **第三道门：单笔下单是不是“手滑多打了个零”？**
-   专门防乌龙指。平时每次买 1 份，突然要买 100 份，当场拦截。
+3. **第三道门：防乌龙指与失控发单（单笔上限 + 价格笼子 + 下单频率限制）**
+   专门防胖手指和死循环 Bug：平时每次买 1 份，突然要买 100 份直接拦截；报单价偏离当前市场中间价过远（**价格笼子 Price Collar**，例如手滑少打一个零）或 1 秒内狂发几十笔同向小单（**频率限制 Rate Limit**）同样当场拒收（上方简化教学台聚焦最坏仓位敞口，未额外展示单笔上限、价格笼子与频率闸门）。
 4. **第四道门：算清楚「最坏情况」会不会超仓？**
    <Term client:visible id="worst-case-risk">最坏敞口</Term> 有一条反直觉的铁律：**买卖两边的挂单绝不能互相抵消！**
    - 算「最坏多头」时，假设你所有挂着的买单、未知买单**全部成交**，而所有卖单**一个都没成交**；
@@ -74,15 +75,15 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 <PredictQuiz
   quizId="12"
   client:visible
-  question="你给自己定的最大持仓红线是 10 份。目前手里有 4 份多单，盘口还挂着 3 份买单、2 份超时未知买单，同时还挂着 5 份卖单。现在想再新买 3 份，硬风控应该怎么判？"
+  question="按本课允许缩量（Resize）的风控计算器规则，账户最大持仓红线是 10 份。目前手里有 4 份多单，盘口还挂着 3 份买单、2 份超时未知买单，同时还挂着 5 份卖单。现在想再新买 3 份，硬风控应该怎么判？"
   options={[
     { label: "A", text: "直接放行买 3 份，因为盘口挂着的 5 份卖单可以抵消买单敞口" },
     { label: "B", text: "按最坏多头敞口扣减全部已持、在途买单与未知买单后，最多仅缩量放行 1 份" },
     { label: "C", text: "超时未知的 2 份尚未确认不算持仓，放行买 3 份" },
-    { label: "D", text: "判定当前已超限，直接整笔拒单且不允许缩量" }
+    { label: "D", text: "判定最坏敞口已超过 10 份（认为剩余可用额度为 0），拒绝一切买入" }
   ]}
   correctIndex={1}
-  explanation="极端行情下完全可能先暴跌把你所有买单全部砸成交，而高处的卖单纹丝不动！所以绝对不能用未成交的卖单去抵消买单的风险额度，最坏多头敞口必须是 4 + 3 + 2 = 9 份，只剩 1 份安全空间。"
+  explanation="极端行情下完全可能先暴跌把你所有买单全部砸成交，而高处的卖单纹丝不动！所以绝对不能用未成交的卖单去抵消买单的风险额度，最坏多头敞口必须是 4 + 3 + 2 = 9 份，剩余 1 份安全空间（注：部分严苛机构风控会选择整笔 Reject 替代 Resize，避免缩量破坏配对比例，前提须在制度中明确约定）。"
 />
 
 ---

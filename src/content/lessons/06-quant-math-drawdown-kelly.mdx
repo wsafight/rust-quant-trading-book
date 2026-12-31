@@ -52,7 +52,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 3. 用白话看懂 3 个仓位核心词
 
-- **<Term client:visible id="sharpe">夏普比率（Sharpe Ratio）</Term>**：简单说就是“扣掉无风险利率后的风险调整性价比”——公式为 `(策略平均收益 − 无风险利率) ÷ 收益标准差`。策略 A 和策略 B 一年都赚 20%，A 每天稳稳涨一点，B 动不动先腰斩再涨回来——A 的夏普比率远高于 B（具体月度公式、Sortino 与 Calmar 对比见 <LessonLink slug="06d-performance-ratios">06D 课</LessonLink>）。
+- **<Term client:visible id="sharpe">夏普比率（Sharpe Ratio）</Term>**：简单说就是“扣掉无风险利率后的风险调整性价比”——公式为 `(同周期策略平均收益 − 同周期无风险利率) ÷ 同周期超额收益标准差`（分子分母必须同频率，切忌拿年化收益去除日波动率；具体月度公式、年化换算以及与 Sortino、Calmar 的对比见 <LessonLink slug="06d-performance-ratios">06D 课</LessonLink>）。
 - **凯利公式（Kelly Criterion）**：最大化长期期望对数增长率的下注比例（关于对数收益与期望值的基础推导，见 <LessonLink slug="06b-compound-returns">06B 课</LessonLink> 与 <LessonLink slug="06c-expectancy">06C 课</LessonLink>）。
 - **何时要打折？** 胜率和赔率都是历史估计值。若胜率从 60% 降到 52%，等赔率下理论仓位就从 20% 降到 4%。半凯利只是对估计误差的一种折中，回撤还取决于亏损发生的顺序。
 

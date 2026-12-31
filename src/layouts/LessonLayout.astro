@@ -5,7 +5,7 @@ import Term from '../components/ui/Term';
 import ReadingNotes from '../components/ui/ReadingNotes.astro';
 import BaseLayout from './BaseLayout.astro';
 import BrandIcon from '../components/ui/BrandIcon.astro';
-import { CURRICULUM, STAGES } from '../data/curriculum';
+import { CURRICULUM, STAGES, formatLessonOrder } from '../data/curriculum';
 import { withBase } from '../lib/url';
 
 interface Props {
@@ -29,6 +29,7 @@ const chapterTerms = GLOSSARY.filter(term => term.lessonSlug === props.slug);
 const tocHeadings = (props.headings ?? []).filter((h) => h.depth === 2 || h.depth === 3);
 const liveLessons = CURRICULUM.filter((l) => l.status === 'live');
 const currentLiveIndex = liveLessons.findIndex((l) => l.slug === props.slug);
+const currentOrder = formatLessonOrder(props.slug);
 const prevLesson = currentLiveIndex > 0 ? liveLessons[currentLiveIndex - 1] : null;
 const nextLesson =
   currentLiveIndex >= 0 && currentLiveIndex < liveLessons.length - 1
@@ -59,7 +60,7 @@ const nextLesson =
         </a>
         <span class="text-slate-300 dark:text-slate-700">/</span>
         <span class="truncate text-sm text-slate-600 dark:text-slate-400">
-          {props.lessonCode} · {props.title}
+          第 {currentOrder}/{liveLessons.length} 课 · {props.lessonCode} · {props.title}
         </span>
       </div>
 
@@ -175,8 +176,11 @@ const nextLesson =
                           class="mt-1 inline-block h-2 w-2 shrink-0 rounded-full bg-slate-300 dark:bg-slate-700"
                         />
                         <span class="flex-1">
-                          <span class="font-mono text-[11px] opacity-60 mr-1">
-                            {item.lessonCode}
+                          <span class="font-mono text-[11px] font-semibold text-emerald-600/80 dark:text-emerald-400/80 mr-1">
+                            {formatLessonOrder(item.slug)}
+                          </span>
+                          <span class="font-mono text-[10px] opacity-50 mr-1">
+                            [{item.lessonCode}]
                           </span>
                           {item.title}
                         </span>
@@ -235,8 +239,11 @@ const nextLesson =
                             class="mt-1 inline-block h-2 w-2 shrink-0 rounded-full bg-slate-300 dark:bg-slate-700"
                           />
                           <span class="flex-1">
-                            <span class="font-mono text-[11px] opacity-60 mr-1">
-                              {item.lessonCode}
+                            <span class="font-mono text-[11px] font-semibold text-emerald-600/80 dark:text-emerald-400/80 mr-1">
+                              {formatLessonOrder(item.slug)}
+                            </span>
+                            <span class="font-mono text-[10px] opacity-50 mr-1">
+                              [{item.lessonCode}]
                             </span>
                             {item.title}
                           </span>
@@ -259,6 +266,9 @@ const nextLesson =
         <div class="flex flex-wrap items-center gap-2 text-xs font-medium mb-4">
           <span class="inline-flex items-center rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 px-2.5 py-1 border border-emerald-500/25">
             阶段 {props.stage} · {props.stageName}
+          </span>
+          <span class="inline-flex items-center rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2.5 py-1 font-mono">
+            第 {currentOrder} / {liveLessons.length} 课 · 代号 {props.lessonCode}
           </span>
           <span class="inline-flex items-center rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2.5 py-1 font-mono">
             约 {props.readMinutes} 分钟 · 零代码阅读
@@ -338,7 +348,7 @@ const nextLesson =
             >
               <div class="text-xs text-slate-400 mb-1">← 上一篇</div>
               <div class="font-semibold text-slate-900 dark:text-slate-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400">
-                {prevLesson.lessonCode}：{prevLesson.title}
+                第 {formatLessonOrder(prevLesson.slug)} 课（{prevLesson.lessonCode}）：{prevLesson.title}
               </div>
             </a>
           ) : (
@@ -360,7 +370,7 @@ const nextLesson =
             >
               <div class="text-xs text-slate-400 mb-1">下一篇 →</div>
               <div class="font-semibold text-slate-900 dark:text-slate-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400">
-                {nextLesson.lessonCode}：{nextLesson.title}
+                第 {formatLessonOrder(nextLesson.slug)} 课（{nextLesson.lessonCode}）：{nextLesson.title}
               </div>
             </a>
           ) : (

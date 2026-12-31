@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PROJECTS } from '../../data/projects';
-import { CURRICULUM } from '../../data/curriculum';
+import { CURRICULUM, formatLessonOrder } from '../../data/curriculum';
 import { GLOSSARY, type GlossaryEntry } from '../../data/glossary';
 import { RUST_CURRICULUM, RUST_PARTS } from '../../data/rustCurriculum';
 import { loadProgress, markTermExplored, PROGRESS_EVENT } from '../../lib/progress';
@@ -108,16 +108,17 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
 
     const lessonItems: SearchResultItem[] = CURRICULUM.filter((l) => {
       if (!q) return true;
-      return [l.lessonCode, l.title, l.subtitle, l.quantCore, l.labName, l.stageName]
+      const order = formatLessonOrder(l.slug);
+      return [`第${order}课`, `第 ${order} 课`, `#${order}`, order, l.lessonCode, l.title, l.subtitle, l.quantCore, l.labName, l.stageName]
         .join(' ')
         .toLowerCase()
         .includes(q);
     }).map((l) => ({
       key: `lesson-${l.slug}`,
-      badge: l.lessonCode,
+      badge: formatLessonOrder(l.slug),
       badgeClass: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
       title: l.title,
-      subtitle: `${l.stageName} · ${l.labName}`,
+      subtitle: `[${l.lessonCode}] ${l.stageName} · ${l.labName}`,
       href: lessonUrl(l.slug),
       done: completedLessons.includes(l.slug),
     }));

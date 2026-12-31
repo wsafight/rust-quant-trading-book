@@ -2,7 +2,7 @@
 import StudyNav from '../components/ui/StudyNav.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import BrandIcon from '../components/ui/BrandIcon.astro';
-import { CURRICULUM, STAGES } from '../data/curriculum';
+import { CURRICULUM, STAGES, formatLessonOrder } from '../data/curriculum';
 import { GLOSSARY } from '../data/glossary';
 import { withBase } from '../lib/url';
 
@@ -93,7 +93,7 @@ const totalTerms = GLOSSARY.length;
             data-base={withBase('/')}
             class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors"
           >
-            从 00A 开始：用菜市场看懂交易所 →
+            从第 01 课（00A）开始：用菜市场看懂交易所 →
           </a>
           <a
             href="#roadmap"
@@ -151,7 +151,7 @@ const totalTerms = GLOSSARY.length;
           全书 {totalLessons} 篇零基础学习路线
         </h2>
         <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          初学者从 00A 开始。有交易经验可从 06–09C 补齐仓位数学和回测验证，最后用 22–27 的同一份行情完成策略报告。
+          全书按推荐阅读顺序编排为第 01–{totalLessons} 课（括号内为稳定课程代号，如 00A、06B、18C，方便与习题及笔记对应）。初学者从第 01 课开始；有交易经验可从 06B–09C 补齐仓位数学和回测验证，最后用 22–27 完成毕业研究报告。
         </p>
       </div>
 
@@ -183,7 +183,10 @@ const totalTerms = GLOSSARY.length;
                     <div>
                       <div class="flex items-center justify-between gap-2 mb-2">
                         <span class="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                          {lesson.lessonCode}
+                          <span>第 {formatLessonOrder(lesson.slug)} 课</span>
+                          <span class="text-[10px] font-medium text-slate-400 dark:text-slate-500" title={`课程代号 ${lesson.lessonCode}`}>
+                            ({lesson.lessonCode})
+                          </span>
                           <span class="rounded bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-medium">
                             {lesson.labName}
                           </span>
@@ -235,7 +238,7 @@ const totalTerms = GLOSSARY.length;
 
   <script>
     import { loadProgress, loadLastVisited, resetProgress, PROGRESS_EVENT } from '../lib/progress';
-    import { CURRICULUM } from '../data/curriculum';
+    import { CURRICULUM, formatLessonOrder } from '../data/curriculum';
     import { GLOSSARY } from '../data/glossary';
 
     const total = CURRICULUM.length;
@@ -270,7 +273,7 @@ const totalTerms = GLOSSARY.length;
           const base = primaryCta.dataset.base || '/';
           const normalizedBase = base.endsWith('/') ? base : `${base}/`;
           primaryCta.setAttribute('href', `${normalizedBase}lessons/${lastLesson.slug}`);
-          primaryCta.textContent = `继续阅读 ${lastLesson.lessonCode}：${lastLesson.title} →`;
+          primaryCta.textContent = `继续阅读 第 ${formatLessonOrder(lastLesson.slug)} 课（${lastLesson.lessonCode}）：${lastLesson.title} →`;
         } else {
           primaryCta.setAttribute('href', defaultCtaHref);
           primaryCta.textContent = defaultCtaText;

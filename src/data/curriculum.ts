@@ -906,3 +906,16 @@ export const CURRICULUM: CurriculumLesson[] = [
 ];
 
 export const LIVE_LESSONS = CURRICULUM.filter((l) => l.status === 'live');
+
+export const LESSON_ORDER_MAP: Record<string, number> = Object.fromEntries(
+  CURRICULUM.map((lesson, index) => [lesson.slug, index + 1]),
+);
+
+export function getLessonOrder(slug: string): number {
+  return LESSON_ORDER_MAP[slug] ?? 0;
+}
+
+export function formatLessonOrder(slug: string): string {
+  const order = getLessonOrder(slug);
+  return order > 0 ? String(order).padStart(2, '0') : '';
+}

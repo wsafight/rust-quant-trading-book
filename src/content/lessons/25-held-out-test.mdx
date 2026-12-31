@@ -60,4 +60,4 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 ## 5. 新手避坑清单
 
 - **别把“在开发段里亏得最少”当成“有正 Alpha”**：全员都在亏钱的 9 组参数里挑出第一名，照样可能是纯粹的噪音赢家。
-- **24 天合成样本只验收研究纪律，不代表长期统计显著性**：真实市场往往需要跨多轮牛熊周期的滚动验证（<LessonLink slug="09b-walk-forward">09B 课</LessonLink>）。
+- **24 天合成样本只验收研究与防偷看纪律，绝不构成统计显著性证明**：前 12 天扣除 <Term client:visible id="warmup">预热期</Term> 后仅有 1 轮完整交易，后 12 天仅 2 轮交易，样本量远不足以推断策略长期盈亏。想体验多轮行情表现，可前往实践项目中心「双均线策略研究」切换内置的 **60 日合成路径**；真实实盘前更必须经过跨多轮牛熊周期的 <Term client:visible id="walk-forward">滚动验证（Walk-Forward）</Term>（<LessonLink slug="09b-walk-forward">09B 课</LessonLink>）。
