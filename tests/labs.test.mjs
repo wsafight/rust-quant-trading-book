@@ -53,6 +53,7 @@ function setInput(index, value, type = 'input') {
 beforeEach(() => {
   act(() => root.render(null));
   window.localStorage.clear();
+  window.history.replaceState(null, '', '/');
 });
 after(() => { act(() => root.unmount()); window.close(); });
 
@@ -271,6 +272,7 @@ test('calculation and Rust repairs reject malformed input and keep first vs late
   assert.equal(grade(items.R16,'xs.len()-n'),true);
   assert.equal(grade(items.R10,'mo ve'),false);
   assert.equal(grade(items.R18,'..=i'),false);
+  assert.equal(grade(items.R18,'. .i'),false);
   mount('ui/ReviewDesk', {base:'/book/'});
   const first=document.querySelector('#quiz-practice-00A');
   setInput(0,'8份'); click('提交答案',first);

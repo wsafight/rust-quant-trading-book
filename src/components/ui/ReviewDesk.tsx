@@ -14,8 +14,9 @@ export default function ReviewDesk({ base }: { base: string }) {
     refresh();
     const target = new URLSearchParams(window.location.search).get('group');
     if (target && (target === 'mistakes' || groups.some((g) => g.id === target))) setFilter(target);
-    window.addEventListener(PROGRESS_EVENT, refresh);
-    return () => window.removeEventListener(PROGRESS_EVENT, refresh);
+    const events = [PROGRESS_EVENT, 'storage', 'pageshow'];
+    events.forEach((event) => window.addEventListener(event, refresh));
+    return () => events.forEach((event) => window.removeEventListener(event, refresh));
   }, []);
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get('question');
@@ -40,7 +41,10 @@ export default function ReviewDesk({ base }: { base: string }) {
         <select
           className="mt-2 block w-full rounded-lg border p-3 dark:bg-slate-900"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          onChange={(e) => {
+            setFilter(e.target.value);
+            window.history.replaceState(null, '', `?group=${e.target.value}`);
+          }}
         >
           <option value="mistakes">错题回顾（{mistakes.length}）</option>
           {groups.map((g) => (
@@ -64,8 +68,8 @@ export default function ReviewDesk({ base }: { base: string }) {
                   type="button"
                   className="ml-3 cursor-pointer underline"
                   onClick={() => {
+                    window.history.replaceState(null, '', `?group=${m.group}&question=${m.id}`);
                     setFilter(m.group);
-                    requestAnimationFrame(() => document.getElementById(`quiz-${m.id}`)?.scrollIntoView());
                   }}
                 >
                   {m.id.startsWith('stage-') ? '重做阶段题' : '重做填空或纠错题'}

@@ -300,7 +300,7 @@ const nextLesson =
       <article class="lesson-prose">
         <slot />
       </article>
-    <StudyNav />
+      <StudyNav code={props.lessonCode} />
       {chapterTerms.length > 0 && (
         <section aria-label="本课术语" class="my-5 flex flex-wrap items-center gap-3 text-sm">
           <strong>复习术语</strong>

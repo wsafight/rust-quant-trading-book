@@ -1,9 +1,14 @@
 ---
 import { withBase } from '../../lib/url';
-const { books = false } = Astro.props;
+import { PROJECTS } from '../../data/projects';
+interface Props { books?: boolean; code?: string }
+const { books = false, code } = Astro.props;
 const links = [
   ...(books ? [['/', '交易主书'], ['/rust/', 'Rust 实战书']] : []),
-  ['/review/', '阶段测验与错题回顾'], ['/projects/', '实践项目'], ['/progress/', '学习仪表盘'],
+  ['/review/', '阶段测验与错题回顾'],
+  ['/projects/', '实践项目'],
+  ['/progress/', '学习仪表盘'],
+  ...PROJECTS.filter(p => p.codes.some(c => c === code)).map(p => [`/projects/${p.id}/`, `实作：${p.title}`]),
 ];
 ---
 <nav aria-label="学习工具" class="flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold text-teal-800 dark:text-teal-300">

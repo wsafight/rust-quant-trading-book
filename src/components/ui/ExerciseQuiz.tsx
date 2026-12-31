@@ -10,7 +10,11 @@ export function grade(item: Exercise, raw: string): boolean | null {
     return n === null ? null : Math.abs(n - item.answer) < 1e-8;
   }
   // Only normalize spacing around punctuation, never join two identifiers.
-  const normalize = (s: string) => s.trim().replace(/\s*([.()\[\]<>\-])\s*/g, '$1');
+  const normalize = (s: string) =>
+    s
+      .trim()
+      .replace(/\s*([()\[\]<>\-])\s*/g, '$1')
+      .replace(/\s*\.\.\s*/g, '..');
   return item.fixes.some((s) => normalize(s) === normalize(raw));
 }
 export default function ExerciseQuiz({ item, id }: { item: Exercise; id: string }) {
