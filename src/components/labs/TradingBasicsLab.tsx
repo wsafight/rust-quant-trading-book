@@ -192,6 +192,9 @@ export default function TradingBasicsLab() {
           >
             {stats.netPnl >= 0 ? '+' : ''}¥{stats.netPnl.toFixed(0)}
           </div>
+          {stats.liquidated && (
+            <div className="text-[10px] text-rose-500 mt-0.5">按线性跌幅计（实盘于强平线截断）</div>
+          )}
         </div>
         <div
           className={`rounded-xl border p-3 ${

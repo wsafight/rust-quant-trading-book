@@ -29,6 +29,9 @@ export default function WalkForwardLab() {
               <text x="90" y="54" className="fill-amber-600 dark:fill-amber-400 text-[8px] font-mono">■ Purge 清除带（{b} 日）</text>
               <text x="235" y="54" className="fill-indigo-600 dark:fill-indigo-400 text-[8px] font-mono">■ 样本外验证（{a}–{total}）</text>
             </svg>
+            <span className="mt-2 block text-xs text-slate-500 dark:text-slate-400">
+              注：单向滚动验证（验证段恒在训练段之后）只需清除重叠标签（Purging）；若采用 K 折交叉验证（测试集可能位于训练集之前），还须在测试集之后追加隔离带（Embargo）阻断后向自相关泄漏。
+            </span>
           </>
         );
       }}

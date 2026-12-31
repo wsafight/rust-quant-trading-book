@@ -18,13 +18,14 @@ quantLessonTitle: "07：赚了还是亏了？交易账户到底怎么算账才�
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
+import Term from '../../components/ui/Term';
 
 ## 1. 工程痛点：单列持仓改写与重复成交为何让账本飘移？
 
 成交回报（Fill）是整个交易系统里最值钱的数据流，也是最容易算糊涂的地方。实盘里常见的账本崩坏场景有三类：
 
-1. **网络重传导致重复记账**：交易所断线重连后，经常会把同一笔 `fill_id` 重新推送一次。如果没有幂等去重，账本会记两遍成交，持仓凭空翻倍，风控和策略全线错乱。
-2. **多空直接反手（Flip）时均价算错**：当前持有 `+10` 手多单（均价 100），突然成交一笔 `-15` 手卖单（价格 102）。很多新手直接用加权平均公式套上去，结果把平仓盈亏和新开空仓的成本混成一团烂账——正确做法必须拆成“先平掉 `+10` 手并结算已实现盈亏，再以 `102` 为成本新开 `-5` 手空单”。
+1. **网络重传导致重复记账**：交易所断线重连后，经常会把同一笔 `fill_id` 重新推送一次。如果没有 <Term client:visible id="idempotent">幂等</Term> 去重，账本会记两遍成交，持仓凭空翻倍，风控和策略全线错乱。
+2. **多空直接 <Term client:visible id="reversal">反手（Flip）</Term> 时均价算错**：当前持有 `+10` 手多单（均价 100），突然成交一笔 `-15` 手卖单（价格 102）。很多新手直接用加权平均公式套上去，结果把 <Term client:visible id="realized">已实现盈亏</Term> 和新开空仓的 <Term client:visible id="cost-basis">持仓成本基础</Term> 混成一团烂账——正确做法必须拆成“先平掉 `+10` 手并结算已实现盈亏，再以 `102` 为成本新开 `-5` 手空单”。
 3. **只改内存余额、不留不可变流水**：一旦盘后对账差了 1 块钱，如果账本只有覆盖更新后的最终数字，根本无从回溯到底是哪笔手续费还是哪次反手算错了。
 
 ---
@@ -208,7 +209,16 @@ cargo test --locked --manifest-path code/Cargo.toml --test project_workbook audi
 
 ## 5. 本地实践：分数成本
 
-配套源码：[code/src/ledger.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/ledger.rs)、[code/examples/ledger_round_trip.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/ledger_round_trip.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照关键差异：① 教学版 `realized()` 给出**扣除手续费后的累计已实现净盈亏**，而 `code/src/ledger.rs` 将**不含费用的价差已实现盈亏（`realized_price_pnl_quote`）**与**累计费用（`fees_quote`）**分开列账，便于独立核对毛盈亏与费率；② 完整工程采用 `BTreeMap<ExecutionKey, Fill>` 存储已入账成交，用于幂等去重与确定性对账校验和，并不在内存中另存一份 `journal` 副本；需要留意的是，该 `BTreeMap` 按 `ExecutionKey` 字典序而非真实成交时间排序，因此**不能直接遍历它来重放还原均价与反手盈亏**——历史重放必须依赖按时间/序号严格追加的外部事件日志。此外，`ledger_round_trip` 是纯断言验收示例，通过后以退出码 0 静默结束（无标准输出）。
+配套源码：[code/src/ledger.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/ledger.rs)、[code/examples/ledger_round_trip.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/ledger_round_trip.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+
+<details>
+<summary>对照说明：教学片段 vs 配套源码 code/src/ledger.rs</summary>
+
+- **口径拆分**：教学版 `realized()` 给出**扣费后的累计已实现净盈亏**，而 `code/src/ledger.rs` 将**不含费用的价差已实现盈亏（`realized_price_pnl_quote`）**与**累计费用（`fees_quote`）**分开列账，便于独立核对毛盈亏与费率。
+- **幂等结构与流水边界**：完整工程使用 `BTreeMap<ExecutionKey, Fill>` 存储已入账成交，用于 <Term client:visible id="execution-key">ExecutionKey</Term> 去重与确定性 `state_checksum()` 核账，内存中不另存一份 `journal` 向量；注意该 `BTreeMap` 按 `ExecutionKey` 字典序而非成交时间排序，不可遍历它重放均价，历史重放须依赖外部按时序追加的 WAL 日志。
+- **术语边界**：本模块是借鉴 <Term client:visible id="double-entry">双式记账</Term> 恒等式校验思路的单账户单品种仓位子账，不含完整会计借贷科目表。`ledger_round_trip` 为纯断言验收示例，通过后以退出码 0 静默结束。
+
+</details>
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml ledger::tests

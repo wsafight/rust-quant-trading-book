@@ -157,7 +157,7 @@ pub struct SimulatedVenue {
     next_sequence: u64,
     next_execution: u64,
     last_market_ns: u64,
-    last_committed_cancel_ns: u64,
+    last_committed_report_ns: u64,
 }
 
 impl SimulatedVenue {
@@ -174,15 +174,16 @@ impl SimulatedVenue {
             next_sequence: 0,
             next_execution: 0,
             last_market_ns: 0,
-            last_committed_cancel_ns: 0,
+            last_committed_report_ns: 0,
         }
     }
 
     fn monotonic_floor_ns(&self) -> u64 {
-        self.last_market_ns.max(self.last_committed_cancel_ns)
+        self.last_market_ns.max(self.last_committed_report_ns)
     }
 
-    /// Configures an explicit taker fee rate for marketable fills that cross the spread.
+    /// Configures an explicit taker fee rate for immediately marketable fills under `FillModel::Touch`.
+    /// (`FillModel::TradeThrough` and `FillModel::L2Queue` model passive limit orders matched against trades.)
     pub fn with_taker_fee_bps(mut self, taker_fee_bps: u32) -> Self {
         self.taker_fee_bps = taker_fee_bps;
         self
@@ -475,9 +476,7 @@ impl SimulatedVenue {
         let mut pending = Vec::new();
         for report in self.reports.drain(..) {
             if report.at_ns <= through_ns {
-                if matches!(report.report, VenueReport::CancelAck) {
-                    self.last_committed_cancel_ns = self.last_committed_cancel_ns.max(report.at_ns);
-                }
+                self.last_committed_report_ns = self.last_committed_report_ns.max(report.at_ns);
                 ready.push(report);
             } else {
                 pending.push(report);
@@ -613,6 +612,9 @@ fn preview_fill(
                     Side::Sell => trade.price > order.request.price,
                 };
                 if through {
+                    if available_trade_lots <= 0 {
+                        return unchanged(0);
+                    }
                     let fill_lots = order.remaining_lots.min(available_trade_lots);
                     return FillPreview {
                         fill_lots,
@@ -1029,7 +1031,7 @@ mod tests {
         venue.next_sequence = u64::MAX;
 
         assert_eq!(
-            venue.cancel(&id, 10),
+            venue.cancel(&id, 30),
             Err(SimulatorError::ArithmeticOverflow)
         );
         assert_eq!(
@@ -1053,7 +1055,7 @@ mod tests {
         venue.submit(order, 0).unwrap();
         venue.drain_reports(u64::MAX);
         let observation = MarketObservation {
-            at_ns: 5,
+            at_ns: 30,
             best_bid: price(100),
             best_ask: price(101),
             trade: Some(MarketTrade {
@@ -1243,6 +1245,74 @@ mod tests {
                     price: price(101),
                     qty: qty(2),
                 }),
+            }),
+            Err(SimulatorError::InvalidMarketTime { .. })
+        ));
+    }
+
+    #[test]
+    fn l2_queue_exhausted_trade_through_preserves_queue_ahead() {
+        let mut venue = SimulatedVenue::new(config(FillModel::L2Queue), "SIM", "paper", "BTC");
+        // Better buy order absorbs the entire 2-lot sell trade; worse buy order below it
+        // should NOT have its queue_ahead_lots zeroed out when zero trade volume reaches it.
+        venue
+            .submit(request("better", Side::Buy, 102, 2), 0)
+            .unwrap();
+        let mut lower = request("lower", Side::Buy, 101, 2);
+        lower.queue_ahead_lots = 5;
+        venue.submit(lower, 1).unwrap();
+
+        venue
+            .on_market(MarketObservation {
+                at_ns: 10,
+                best_bid: price(100),
+                best_ask: price(103),
+                trade: Some(MarketTrade {
+                    aggressor: Side::Sell,
+                    price: price(100),
+                    qty: qty(2),
+                }),
+            })
+            .unwrap();
+        // Next trade at 101 of 3 lots must still sit behind the preserved 5-lot queue (0 fill).
+        venue
+            .on_market(MarketObservation {
+                at_ns: 11,
+                best_bid: price(100),
+                best_ask: price(102),
+                trade: Some(MarketTrade {
+                    aggressor: Side::Sell,
+                    price: price(101),
+                    qty: qty(3),
+                }),
+            })
+            .unwrap();
+        assert_eq!(
+            venue
+                .reconcile(&ClientOrderId::new("lower").unwrap(), 11)
+                .unwrap()
+                .filled_lots,
+            0
+        );
+    }
+
+    #[test]
+    fn drain_reports_advances_floor_for_new_ack_as_well() {
+        let mut venue = SimulatedVenue::new(config(FillModel::L2Queue), "SIM", "paper", "BTC");
+        venue
+            .submit(request("order-ack-floor", Side::Buy, 100, 2), 0)
+            .unwrap();
+        let drained = venue.drain_reports(100);
+        assert_eq!(drained.len(), 1);
+        assert_eq!(drained[0].report, VenueReport::NewAck);
+        assert_eq!(drained[0].at_ns, 25);
+        // Market tick at t=15 (earlier than delivered NewAck at t=25) must be rejected.
+        assert!(matches!(
+            venue.on_market(MarketObservation {
+                at_ns: 15,
+                best_bid: price(100),
+                best_ask: price(101),
+                trade: None,
             }),
             Err(SimulatorError::InvalidMarketTime { .. })
         ));

@@ -17,7 +17,16 @@ const snapshots = [
   },
 ];
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-const rank = (xs: number[], x: number) => 1 + xs.filter((y) => y < x).length;
+// Average-rank tie handling (aligned with lesson 17B Spearman Rank IC).
+const rank = (xs: number[], x: number) => {
+  let less = 0;
+  let equal = 0;
+  for (const y of xs) {
+    if (y < x) less++;
+    else if (y === x) equal++;
+  }
+  return less + (equal + 1) / 2;
+};
 
 export function enhance(valuePct: number, tiltPct: number, bps: number) {
   if (!Number.isFinite(valuePct) || valuePct < 0 || valuePct > 100) {

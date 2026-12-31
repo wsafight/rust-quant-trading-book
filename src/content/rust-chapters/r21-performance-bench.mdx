@@ -14,6 +14,7 @@ quantLessonTitle: "15：平时网速很快，为什么暴跌那天软件直接�
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
+import Term from '../../components/ui/Term';
 
 ## 同一秒数可能回答不同问题
 
@@ -83,9 +84,31 @@ pub fn bench_step(prices: &[i64], scratch: &mut Vec<i64>) -> i128 {
   ]}
 />
 
+## 路线 A 语法台阶：共享借用 `&T` 与独占可变借用 `&mut T`
+
+留意上方 `rolling_diff_into(prices: &[i64], out: &mut Vec<i64>)` 的两个参数签名——它们恰好体现了 Rust 最核心的借用互斥铁律：
+- **`&T`（共享只读借用）**：像 `prices: &[i64]`，同一时刻可以存在任意多个只读借用，谁都不能修改原数据；
+- **`&mut T`（独占可变借用）**：像 `out: &mut Vec<i64>`，同一时刻对同一份数据只能存在**唯一一个**可变借用，且不能与任何 `&T` 同时活跃。
+
+因此，`prices` 和 `out` 指向各自独立的数据时可以安全并存：`rolling_diff_into` 一边只读遍历 `prices`，一边原地覆写调用方预先分配好的 `out` 缓冲区，既免去了每次 `collect()` 的堆分配，又由编译器在编译期彻底消灭读写重叠和悬垂指针。
+
 ## 如何读懂一段 Criterion 输出与关键配置
 
-配套 `code/benches/trend.rs` 用 Criterion 的 `c.bench_function`、`BenchmarkGroup` 与 `BenchmarkId::new` 注册了 24 日与 1,000 日规模对比基准。写生产微基准时还要牢记三条 Criterion 实战要点：
+配套 `code/benches/trend.rs` 用 Criterion 的 `c.bench_function`、`BenchmarkGroup` 与 `BenchmarkId::new` 注册了 24 日与 1,000 日规模对比基准。实际基准代码写法精简如下（在计时循环外提前解析输入并预分配 `scratch`，循环内仅包 `black_box`）：
+
+```rust
+// 节选自 Criterion 基准写法参考（真实入口见 code/benches/trend.rs）
+let prices = parse_series(CSV).unwrap();
+let mut scratch = Vec::with_capacity(prices.len());
+c.bench_function("trend/replay_reuse", |b| {
+    b.iter(|| {
+        replay_into(black_box(&prices), black_box(&signal), black_box(10), &mut scratch).unwrap();
+        black_box(scratch.as_slice());
+    });
+});
+```
+
+写生产微基准时还要牢记三条 Criterion 实战要点：
 - **有状态 setup 用 `b.iter_batched`**：当被测对象会在单次迭代里被原地修改（例如对 `OrderBook` 执行增量更新或清空再回放）时，应用 `b.iter_batched(setup, routine, BatchSize::SmallInput)` 把构造/重置成本排除在计时外；
 - **大批量输入标明 `group.throughput(Throughput::Elements(n))`**：让报告同时输出 `Melem/s` 吞吐量，避免只看总耗时忽略样本规模差异；
 - **确认编译配置一致**：`cargo bench` 默认启用 `--release` 优化，但跨机器或改动 LTO / `target-cpu` 选项后的耗时不可直接横向比较。
@@ -105,7 +128,7 @@ Found 4 outliers among 100 measurements (4.00%)
 
 - **先正确、后加速**：任何性能优化提交都必须先通过全部单元与回归测试，确保输出按位不变。
 - **把解析、计算与堆分配拆开计时**：在循环外准备好固定输入，必要时分别测量“首次分配版”与“复用缓冲区版”，且只在基准调用点使用 `black_box`。
-- **不把微基准数字当线上 P99**：微基准不覆盖网络抖动、内核调度、锁竞争、缺页中断（Page Fault）与 CPU 缓存冷启动（Rust 无 GC 停顿，但同样受操作系统与内存层次影响），只能用于定位纯 CPU/内存热点。
+- **不把微基准数字当线上 P99**：微基准不覆盖网络抖动、内核调度、通道<Term client:visible id="queue-capacity">队列容量</Term>打满触发的<Term client:visible id="backpressure">背压</Term>、锁竞争、缺页中断（Page Fault）与 CPU 缓存冷启动（Rust 无 GC 停顿，但同样受操作系统与内存层次影响），只能用于定位纯 CPU/内存热点。
 
 ## 本地实践
 

@@ -50,7 +50,7 @@ const SCENARIOS: Scenario[] = [
     dividendYield: 4.5,
     indexPrice: -25.0,
     indexYield: 1.3,
-    leveragedSpotMove: -22.0,
+    leveragedSpotMove: -25.0,
   },
   {
     id: 'rate-cut',
@@ -149,9 +149,10 @@ export default function AssetClassesLab() {
     const totalReturnPct = (totalPnl / PRINCIPAL) * 100;
 
     // Portfolio volatility using stylized correlation matrix:
-    // bonds are negatively correlated with equities in normal regimes, but flip positive during inflation/rate-hike shocks.
+    // 10Y Treasury bond vol (~6.5%) matches rate-hike/cut price swings (-8.5% / +6.2%);
+    // 5x leveraged sleeve (~100%) reflects amplified index exposure.
     const weights = [wb, wd, wi, wl];
-    const vols = [3.5, 13, 22, 85];
+    const vols = [6.5, 13, 22, 100];
     const bondEqCorr = scenario.id === 'rate-hike' ? 0.35 : -0.22;
     const corr = [
       [1.0, bondEqCorr, bondEqCorr, bondEqCorr],

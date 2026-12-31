@@ -163,9 +163,10 @@ impl Order {
                 self.cancel_pending = false;
             }
             OrderEvent::CancelReject if self.status.is_terminal() => {}
-            OrderEvent::ReconcileWorking
-                if self.status == OrderStatus::Uncertain && !self.cancel_pending =>
-            {
+            OrderEvent::ReconcileWorking if self.status == OrderStatus::Uncertain => {
+                // Authoritative venue query confirming the order is still Working supersedes
+                // any stale local cancel_pending flag (for example when CancelReject was lost).
+                self.cancel_pending = false;
                 self.uncertain_origin = None;
                 self.status = if self.filled_qty == 0 {
                     OrderStatus::Open
@@ -403,5 +404,23 @@ mod tests {
         assert_eq!(order.status(), OrderStatus::Uncertain);
         order.apply_event(OrderEvent::ReconcileWorking).unwrap();
         assert_eq!(order.status(), OrderStatus::PartiallyFilled);
+    }
+
+    #[test]
+    fn reconcile_working_clears_stale_cancel_pending_when_cancel_reject_is_lost() {
+        let mut order = Order::pending(
+            ClientOrderId::new("lost-cxl-rej-1").unwrap(),
+            QtyLots::new(10).unwrap(),
+        );
+        order.apply_event(OrderEvent::NewAck).unwrap();
+        order.apply_event(OrderEvent::CancelRequested).unwrap();
+        order.apply_event(OrderEvent::Timeout).unwrap();
+        assert_eq!(order.status(), OrderStatus::Uncertain);
+        assert!(order.cancel_pending());
+
+        // Even if CancelReject was dropped, authoritative venue query ReconcileWorking unlocks cleanly.
+        order.apply_event(OrderEvent::ReconcileWorking).unwrap();
+        assert_eq!(order.status(), OrderStatus::Open);
+        assert!(!order.cancel_pending());
     }
 }

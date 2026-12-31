@@ -115,7 +115,7 @@ test('example values and breach guidance match lesson instructions', () => {
   mount('labs/AlphaDecayMonitorLab');
   assert.match(text(), /99\.0 vs 警报下沿 92\.2/);
   click('情景 3'); assert.match(text(), /橙灯：假设市场环境切换/);
-  click('情景 1'); setInput(0, 16); assert.match(text(), /88\.2 vs 警报下沿 92\.2/);
+  click('情景 1'); setInput(0, 16); assert.match(text(), /84\.6 vs 警报下沿 92\.2/);
   assert.match(text(), /暂停新增风险/); assert.doesNotMatch(text(), /继续按原计划/);
   // Regression guards for lab math & state-machine fixes
   mount('labs/TrendVsReversionLab');
@@ -1199,4 +1199,113 @@ test('quiz controls stay focusable after answering and ExerciseQuiz moves focus 
   );
   assert.equal(options.length, 2);
   assert.ok(options.every((b) => b.getAttribute('aria-disabled') === 'true' && !b.disabled));
+});
+
+test('eighth-pass audit optimization: labs, grading, ETF risk parity, review desk, and search ranking', async () => {
+  // PortfolioRiskParityLab locks correlation slider in asymmetric mode
+  mount('labs/PortfolioRiskParityLab');
+  const corrSlider = () => document.querySelectorAll('input[type="range"]')[0];
+  assert.equal(corrSlider().disabled, false);
+  click('检验 IVW ≠ 真 ERC');
+  assert.equal(corrSlider().disabled, true);
+  assert.match(text(), /已锁定（A\/B 0\.85, C 0）/);
+
+  // MarketDataSyncLab does not claim valid book when stalled after sequence gap
+  mount('labs/MarketDataSyncLab');
+  click('注入 Sequence Gap');
+  click('注入行情卡顿');
+  assert.match(text(), /盘口已处于作废状态，同时叠加行情心跳滞后/);
+  assert.doesNotMatch(text(), /盘口结构有效但数据已过期/);
+
+  // AlphaDecayMonitorLab scenario 1 at default 0 bps matches theoretical NAV 99.0
+  mount('labs/AlphaDecayMonitorLab');
+  assert.match(text(), /零额外滑点理论（99\.0）/);
+  assert.match(text(), /模拟实盘（99\.0）/);
+  assert.match(text(), /\+0 bps/);
+
+  // PerformanceRatiosLab 3rd slider (r_f) reduces Sharpe and Sortino
+  mount('labs/PerformanceRatiosLab');
+  const getSharpe = () => Number(text().match(/夏普\s+([-\d.]+)/)[1]);
+  const getSortino = () => Number(text().match(/Sortino\s+([-\d.]+)/)[1]);
+  const sharpe0 = getSharpe();
+  const sortino0 = getSortino();
+  setInput(2, 6);
+  assert.ok(getSharpe() < sharpe0, 'higher risk-free rate must reduce Sharpe');
+  assert.ok(getSortino() < sortino0, 'higher risk-free rate must reduce Sortino');
+  assert.match(text(), /无风险利率/);
+
+  // CompoundReturnsLab -50% / +100% preset recovers exactly to 100.000
+  mount('labs/CompoundReturnsLab');
+  click('−50% / +100%');
+  assert.match(text(), /期末 100\.000 元/);
+  assert.match(text(), /累计收益 0\.000%/);
+
+  // MarketBasicsLab supports exceeding total ask depth (88) with partial fill notice
+  mount('labs/MarketBasicsLab');
+  setInput(0, 100);
+  assert.match(text(), /合计只有 88 斤已被你扫空/);
+  assert.match(text(), /剩下 12 斤因流动性不足未能成交/);
+
+  // ExerciseQuiz grading tolerances, full-width minus & rejection of full-width code chars
+  const { grade } = load('src/components/ui/ExerciseQuiz');
+  const { EXERCISES: items } = load('src/data/exercises');
+  assert.equal(grade(items['02'], '－0.15'), true);
+  assert.equal(grade(items.R13, 'then()'), true);
+  assert.equal(grade(items.R13, '.then()'), true);
+  assert.equal(grade(items.R10, 'async  move'), true);
+  assert.equal(grade(items.R02, '. checked_add(1)'), true);
+  assert.equal(grade(items.R16, 'xs.len() - n..'), true);
+  assert.equal(grade(items.R20, 'a.eq(b)'), true);
+  assert.equal(grade(items.R10, 'ａsync move'), null);
+  assert.equal(grade(items.R10, 'async\u3000move'), null);
+  assert.equal(grade(items.R18, '. .i'), false);
+
+  // ETF weight sum enforcement, riskContributions, and cap truncation warning
+  const etf = load('src/lib/etf');
+  assert.throws(() => etf.volatility([50, 50, 50], 0.15));
+  assert.throws(() => etf.rebalance([30, 30, 30], 1, 10, '股债同跌'));
+  const rc = etf.riskContributions([26, 40, 34], 0.15);
+  assert.ok(Math.abs(rc.reduce((a, b) => a + b, 0) - 100) < 1e-6);
+  assert.ok(Math.max(...rc) - Math.min(...rc) > 10, 'capped weights should not have equal risk contributions');
+  mount('projects/Etf');
+  assert.match(text(), /风险贡献/);
+  setInput(1, '40', 'select');
+  assert.match(text(), /单项上限 40% 截断了低波债券/);
+
+  // ReviewDesk shows question-kind badges, dual-track label, and scope note
+  window.localStorage.clear();
+  progress.recordAnswer('00A', false);
+  progress.recordAnswer('stage-00A', false);
+  progress.recordAnswer('practice-00A', false);
+  progress.recordAnswer('practice-R00', false);
+  mount('ui/ReviewDesk', { base: '/book/' });
+  assert.match(text(), /仅计本页阶段题与填空\/纠错/);
+  setInput(0, 'mistakes', 'select');
+  assert.match(text(), /章内自测/);
+  assert.match(text(), /阶段题/);
+  assert.match(text(), /计算填空/);
+  assert.match(text(), /Rust 纠错/);
+  assert.match(text(), /第 01 课（00A）/);
+
+  // CommandPalette ranks exact lessonCode match [11] above sequential lesson #11 [05B], and indexes projects/
+  window.__quantPaletteQueue = ['search'];
+  const { default: CommandPalette } = load('src/components/ui/CommandPalette.tsx');
+  await act(async () => {
+    root.render(createElement(CommandPalette, { baseUrl: '/book/' }));
+  });
+  for (let i = 0; i < 10 && !document.querySelector('[role="option"]'); i++) {
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  }
+  const input = document.querySelector('input[role="combobox"]');
+  setInput(0, '11');
+  const firstOption = document.querySelector('[role="option"]');
+  assert.ok(firstOption, 'search for 11 must return options');
+  assert.match(firstOption.textContent, /代号 \[11\]/);
+  assert.equal(input.value, '11');
+  setInput(0, '实践项目中心');
+  assert.ok(
+    [...document.querySelectorAll('[role="option"]')].some((o) => o.getAttribute('href') === '/book/projects/'),
+    'CommandPalette must index /projects/',
+  );
+  window.__quantPaletteQueue = [];
 });

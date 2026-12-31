@@ -19,12 +19,18 @@ export default function ValidationLab() {
   const oosPath = fixed.log.slice(11).map((r, i) => `${i === 0 ? 'M' : 'L'} ${toX(i + 11).toFixed(1)} ${toY(r.equity).toFixed(1)}`).join(' ');
   const splitX = toX(11);
 
-  return <section className="my-6 grid gap-3 rounded-xl border border-teal-500/40 p-5 text-sm">
-    <div className="grid gap-3 sm:grid-cols-2">
-      <label>快线 {fast} 日 <input type="range" className="mt-1 w-full accent-teal-600" min="1" max="3" value={fast} disabled={revealed} onChange={e => setFast(+e.target.value)} /></label>
-      <label>慢线 {slow} 日 <input type="range" className="mt-1 w-full accent-teal-600" min="4" max="6" value={slow} disabled={revealed} onChange={e => setSlow(+e.target.value)} /></label>
+  return <section className="my-7 grid gap-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1621] p-5 sm:p-6 shadow-sm text-sm">
+    <div>
+      <span className="inline-block rounded-md bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-500/25 px-2 py-0.5 text-[11px] font-semibold mb-1">
+        毕业项目 4/6 · 冻结验证台
+      </span>
+      <h3 className="text-base font-bold text-slate-900 dark:text-white m-0!">开发段参数敏感性比较与一次性样本外揭晓</h3>
     </div>
-    <output className="rounded-lg bg-teal-500/10 p-3 tabular-nums">
+    <div className="grid gap-4 sm:grid-cols-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 p-4">
+      <label className="text-xs">快线 {fast} 日 <input type="range" className="mt-2 w-full accent-teal-600 cursor-pointer" min="1" max="3" value={fast} disabled={revealed} onChange={e => setFast(+e.target.value)} /></label>
+      <label className="text-xs">慢线 {slow} 日 <input type="range" className="mt-2 w-full accent-teal-600 cursor-pointer" min="4" max="6" value={slow} disabled={revealed} onChange={e => setSlow(+e.target.value)} /></label>
+    </div>
+    <output className="rounded-xl border border-teal-500/25 bg-teal-500/8 p-3.5 tabular-nums">
       候选 ({fast}/{slow}) 开发段末值 {cand.split.toFixed(3)} · 事前登记 2/5 基准开发末值 {fixed.split.toFixed(3)}
     </output>
     <svg viewBox="0 0 370 98" className="w-full max-w-lg h-24 rounded-lg bg-slate-50/70 dark:bg-[#0b1017] border border-slate-200 dark:border-slate-800 select-none" aria-label="开发段与保留验证段净值曲线">

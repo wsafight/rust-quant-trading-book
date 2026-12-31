@@ -167,63 +167,110 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
     const { projects, curriculum, formatLessonOrder, glossary, rustCurriculum } = data;
     const q = query.trim().toLowerCase();
 
-    const lessonItems: SearchResultItem[] = curriculum.filter((l) => {
-      if (!q) return true;
-      const order = formatLessonOrder(l.slug);
-      return [`第${order}课`, `第 ${order} 课`, `#${order}`, order, l.lessonCode, l.title, l.subtitle, ...l.quantFocus, l.labName, l.stageName]
-        .join(' ')
-        .toLowerCase()
-        .includes(q);
-    }).map((l) => ({
-      key: `lesson-${l.slug}`,
-      badge: formatLessonOrder(l.slug),
-      badgeClass: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
-      title: l.title,
-      subtitle: `[${l.lessonCode}] ${l.stageName} · ${l.labName}`,
-      href: lessonUrl(l.slug),
-      done: completedLessons.includes(l.slug),
-    }));
+    const lessonItems: Array<SearchResultItem & { rank: number }> = curriculum
+      .filter((l) => {
+        if (!q) return true;
+        const order = formatLessonOrder(l.slug);
+        return [
+          `第${order}课`,
+          `第 ${order} 课`,
+          `#${order}`,
+          order,
+          l.lessonCode,
+          l.title,
+          l.subtitle,
+          ...l.quantFocus,
+          l.labName,
+          l.stageName,
+        ]
+          .join(' ')
+          .toLowerCase()
+          .includes(q);
+      })
+      .map((l) => {
+        const order = formatLessonOrder(l.slug);
+        const codeLower = l.lessonCode.toLowerCase();
+        const rank =
+          !q
+            ? 0
+            : codeLower === q
+              ? 3
+              : order === q || `第${order}课` === q || `第 ${order} 课` === q
+                ? 2
+                : l.title.toLowerCase().includes(q)
+                  ? 1
+                  : 0;
+        return {
+          key: `lesson-${l.slug}`,
+          badge: order,
+          badgeClass: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
+          title: l.title,
+          subtitle: `第 ${order} 课 · 代号 [${l.lessonCode}] · ${l.stageName} · ${l.labName}`,
+          href: lessonUrl(l.slug),
+          done: completedLessons.includes(l.slug),
+          rank,
+        };
+      });
 
-    const termItems: SearchResultItem[] = q
-      ? glossary.filter((g) =>
-          [g.term, g.short, g.analogy, g.category].join(' ').toLowerCase().includes(q),
-        ).map((g) => ({
-          key: `term-${g.id}`,
-          badge: '术语',
-          badgeClass: 'bg-teal-500/12 text-teal-700 dark:text-teal-300',
-          title: g.term,
-          subtitle: g.short,
-          href: g.lessonSlug ? lessonUrl(g.lessonSlug) : normalizedBase,
-        }))
+    const termItems: Array<SearchResultItem & { rank: number }> = q
+      ? glossary
+          .filter((g) => [g.term, g.short, g.analogy, g.category].join(' ').toLowerCase().includes(q))
+          .map((g) => ({
+            key: `term-${g.id}`,
+            badge: '术语',
+            badgeClass: 'bg-teal-500/12 text-teal-700 dark:text-teal-300',
+            title: g.term,
+            subtitle: g.short,
+            href: g.lessonSlug ? lessonUrl(g.lessonSlug) : normalizedBase,
+            rank: g.term.toLowerCase().includes(q) ? 2 : 0,
+          }))
       : [];
 
-    const rustItems: SearchResultItem[] = rustCurriculum.filter((r) => {
-      if (!q) return true;
-      return [r.chapterCode, r.title, r.subtitle, r.engineeringGoal, ...r.rustConcepts]
-        .join(' ')
-        .toLowerCase()
-        .includes(q);
-    }).map((r) => ({
-      key: `rust-${r.slug}`,
-      badge: r.chapterCode,
-      badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-amber-300',
-      title: `[Rust实战] ${r.title}`,
-      subtitle: r.rustConcepts.join(' · '),
-      href: rustUrl(r.slug),
-      done: completedRust.includes(r.slug),
-    }));
+    const rustItems: Array<SearchResultItem & { rank: number }> = rustCurriculum
+      .filter((r) => {
+        if (!q) return true;
+        return [r.chapterCode, r.title, r.subtitle, r.engineeringGoal, ...r.rustConcepts]
+          .join(' ')
+          .toLowerCase()
+          .includes(q);
+      })
+      .map((r) => ({
+        key: `rust-${r.slug}`,
+        badge: r.chapterCode,
+        badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-amber-300',
+        title: `[Rust实战] ${r.title}`,
+        subtitle: r.rustConcepts.join(' · '),
+        href: rustUrl(r.slug),
+        done: completedRust.includes(r.slug),
+        rank: !q ? 0 : r.chapterCode.toLowerCase() === q ? 3 : r.title.toLowerCase().includes(q) ? 1 : 0,
+      }));
 
-    const tools = [
-      { path:'progress/', title:'学习仪表盘', subtitle:'查看掌握情况、导出或导入进度' },
-      { path:'review/', title:'阶段测验与错题回顾', subtitle:'选择、计算填空和 Rust 纠错' },
-      ...projects.map(p=>({path:`projects/${p.id}/`,title:p.title,subtitle:`实践项目：${p.output}`})),
-    ].filter(t=>q && `${t.title} ${t.subtitle}`.toLowerCase().includes(q)).map(t=>({
-      key:t.path, title:t.title, subtitle:t.subtitle, badge:'实践',
-      href:`${normalizedBase}${t.path}`, badgeClass:'bg-teal-500/12 text-teal-700 dark:text-teal-300',
-    }));
-    return isRustContext
+    const tools: Array<SearchResultItem & { rank: number }> = [
+      { path: 'projects/', title: '实践项目中心', subtitle: '浏览全部 5 个综合实践项目与报告交付' },
+      { path: 'progress/', title: '学习仪表盘', subtitle: '查看掌握情况、导出或导入进度' },
+      { path: 'review/', title: '阶段测验与错题回顾', subtitle: '选择、计算填空和 Rust 纠错' },
+      ...projects.map((p) => ({
+        path: `projects/${p.id}/`,
+        title: p.title,
+        subtitle: `实践项目：${p.output}`,
+      })),
+    ]
+      .filter((t) => q && `${t.title} ${t.subtitle}`.toLowerCase().includes(q))
+      .map((t) => ({
+        key: t.path,
+        title: t.title,
+        subtitle: t.subtitle,
+        badge: '实践',
+        href: `${normalizedBase}${t.path}`,
+        badgeClass: 'bg-teal-500/12 text-teal-700 dark:text-teal-300',
+        rank: t.title.toLowerCase().includes(q) ? 2 : 0,
+      }));
+
+    const combined = isRustContext
       ? [...tools, ...termItems, ...rustItems, ...lessonItems]
       : [...tools, ...termItems, ...lessonItems, ...rustItems];
+    if (q) combined.sort((a, b) => b.rank - a.rank);
+    return combined;
   }, [query, completedLessons, completedRust, isRustContext, data]);
 
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { assets, vol, drift, shocks, volatility, optimize, rebalance } from '../../lib/etf';
+import { assets, vol, drift, shocks, volatility, riskContributions, optimize, rebalance } from '../../lib/etf';
 import { Choice, Delivery, Table, type Sheet } from './Workbook';
 export default function Etf() {
   const [rho, setRho] = useState(0.15),
@@ -44,22 +44,27 @@ export default function Etf() {
       invRem -= 1;
     }
   }
+  const uncappedInv = invRaw.map((r) => (r / invRaw.reduce((a, b) => a + b, 0)) * 100);
+  const invCapped = uncappedInv.some((w) => w > cap + 1e-9);
   const plans = [
     { name: '固定配比', weights: [40, 40, 20] },
     { name: '网格最小方差', weights: optimize(rho, cap) },
     { name: '逆波动率风险平价', weights: invFloored },
   ];
   const weights = plans.find((p) => p.name === method)?.weights;
-  const settings = `初始 100000 元，忽略建仓费，允许分数份额。股、债、金年化波动率依次为 ${vol.join('%、')}%。共同相关系数 ${rho}。每项上限 ${cap}%，只做多，按 5 个百分点枚举满仓方案。`;
+  const settings = `初始 100000 元，忽略建仓费，允许分数份额。股、债、金年化波动率依次为 ${vol.join('%、')}%。共同相关系数 ${rho}。每项上限 ${cap}%，只做多（其中「网格最小方差」按 5 个百分点枚举满仓方案，「逆波动率风险平价」按 1% 取整并水填充截断）。`;
   const rules = `采用${method}，任一偏离严格超过 ${band} 个百分点则全部回到目标。买卖各 ${bps} bps。用扣费后余额乘目标比例，反复重算费用直到收敛。压力场景：${shock}。`;
   const risk: Sheet = {
-    title: '配置与预期年化波动（%）',
-    columns: ['方案', '股票', '债券', '黄金', '给定相关性', '相关性 0.95'],
+    title: '配置、风险贡献与预期年化波动（%）',
+    columns: ['方案', '股票', '债券', '黄金', '给定相关性', '相关性 0.95', '股/债/金风险贡献 %'],
     rows: plans.map((p) => [
       p.name,
       ...p.weights,
       volatility(p.weights, rho).toFixed(4),
       volatility(p.weights, 0.95).toFixed(4),
+      riskContributions(p.weights, rho)
+        .map((rc) => rc.toFixed(1))
+        .join(' / '),
     ]),
   };
   const result = weights && rebalance(weights, band, bps, shock);
@@ -87,6 +92,11 @@ export default function Etf() {
         <Choice label="单项上限 %" options={[40, 50, 60, 75, 100]} value={cap} change={setCap} />
       </div>
       <Table {...risk} />
+      {invCapped && (
+        <p className="text-xs text-amber-700 dark:text-amber-300">
+          注意：当前单项上限 {cap}% 截断了低波债券的原始逆波动率目标权重（约 {uncappedInv[1].toFixed(1)}%），因此「逆波动率风险平价」行实为受限逆波动率配置，各资产风险贡献不再严格均等（见最后一列）。
+        </p>
+      )}
       <div className="controls">
         {plans.map((p) => (
           <button

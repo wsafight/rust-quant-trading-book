@@ -14,6 +14,7 @@ quantLessonTitle: "00A：用菜市场看懂交易所与订单簿"
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
+import Term from '../../components/ui/Term';
 
 ## 从一次报错认识 Cargo
 
@@ -25,7 +26,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 Rust 编译期零成本安全的核心就三条：**每个值同一时刻只有一个所有者（Owner）；把非 `Copy` 类型（如堆上的 `Vec<i64>`）按值传给函数会触发所有权移动（Move），调用者之后再使用就会直接编译报错；而传入不可变借用切片 `&[i64]` 只交出只读视图，函数返回后原所有者可以继续修改或追加**（基本整数 `i64` 实现了 `Copy`，按值返回时直接栈拷贝，不涉及悬垂引用）。
 
-假设采集器持有 `Vec<i64>`，研究函数只需看最后一个价格。传 `&[i64]` 只借用不移动，返回后采集器仍能 `tape.push(...)`。对空输入，直接下标索引会 panic；返回 `Result` 能让调用方选择等待、记录或停机。这里把坏价格与暂时缺数据分开，后续 R01 再把合法性放进类型。
+假设采集器持有 `Vec<i64>`，研究函数只需看最后一个价格。传 `&[i64]` 只借用不移动，返回后采集器仍能 `tape.push(...)`。对空输入，直接下标索引会 panic；返回 `Result` 能让调用方选择等待、记录或停机（落实 <Term client:visible id="fail-closed">Fail-Closed</Term> 边界）。这里把坏价格与暂时缺数据分开，后续 R01 再把 <Term client:visible id="tick-size">最小价格变动单位（Tick）</Term> 合法性放进类型。
 
 ## 代码点读：借用切片
 

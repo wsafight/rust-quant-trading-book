@@ -3,7 +3,7 @@ import { GLOSSARY } from '../../data/glossary';
 import { PROJECTS } from '../../data/projects';
 import { CURRICULUM, STAGES } from '../../data/curriculum';
 import { RUST_CURRICULUM, RUST_PARTS } from '../../data/rustCurriculum';
-import { summarize } from '../../lib/learning';
+import { summarize, topics } from '../../lib/learning';
 import { loadProgress, PROGRESS_EVENT, type LearningProgress } from '../../lib/progress';
 
 const rate = (correct: number, count: number) => (count ? `${Math.round((correct / count) * 100)}%` : '—');
@@ -19,16 +19,23 @@ export default function Dashboard({ base, validLabIds }: { base: string; validLa
   }, []);
   if (!progress) return <p role="status">正在读取本机进度…</p>;
   const { byGroup, pending, next, unanswered } = summarize(progress);
+  const matchesBook = (groupId: string) =>
+    bookFilter === 'all' || (bookFilter === 'quant' ? groupId.startsWith('s') : groupId.startsWith('r'));
+  const visibleGroups = byGroup.filter((g) => matchesBook(g.id));
+  const visiblePending = pending.filter((t) => matchesBook(t.group));
+  const readSet = new Set([...progress.completedLessons, ...progress.completedRustChapters]);
+  const visibleTopics = topics.filter((t) => matchesBook(t.group));
+  const visibleNext = bookFilter === 'all' ? next : visibleTopics.find((t) => !readSet.has(t.slug));
+  const visibleUnanswered =
+    bookFilter === 'all'
+      ? unanswered
+      : visibleTopics.find((t) => t.ids.some((id) => !progress.attempts[id]));
   const answered = byGroup.reduce((s, g) => s + g.answered, 0);
   const total = byGroup.reduce((s, g) => s + g.total, 0);
   const corrected = byGroup.reduce((s, g) => s + g.corrected, 0);
   const completedLabsCount = validLabIds?.length
     ? progress.completedLabs.filter((id) => validLabIds.includes(id)).length
     : progress.completedLabs.length;
-  const visibleGroups =
-    bookFilter === 'all'
-      ? byGroup
-      : byGroup.filter((g) => (bookFilter === 'quant' ? g.id.startsWith('s') : g.id.startsWith('r')));
   const counts: [string, number, number][] = [
     [
       '交易课',
@@ -62,13 +69,13 @@ export default function Dashboard({ base, validLabIds }: { base: string; validLa
       </dl>
       <h2>优先复习</h2>
       <p>
-        最近答错 {pending.length} 道，首答错误后已订正 {corrected} 道。已点读{' '}
+        最近答错 {visiblePending.length} 道，首答错误后已订正 {corrected} 道。已点读{' '}
         {progress.exploredRustConcepts.length} 个 Rust 概念。
       </p>
-      {pending.length > 0 ? (
+      {visiblePending.length > 0 ? (
         <>
           <ol className="my-3 space-y-2 text-sm">
-            {pending.slice(0, 5).map((t) => (
+            {visiblePending.slice(0, 5).map((t) => (
               <li key={t.id}>
                 <a
                   className="underline"
@@ -78,7 +85,7 @@ export default function Dashboard({ base, validLabIds }: { base: string; validLa
                       : `${base}review/?group=${t.group}&question=${t.id}`
                   }
                 >
-                  {t.code} · {t.title}（
+                  {t.label} · {t.title}（
                   {t.id === t.code ? '章内题' : t.id.startsWith('stage-') ? '阶段题' : '填空或纠错'}）
                 </a>
               </li>
@@ -90,24 +97,24 @@ export default function Dashboard({ base, validLabIds }: { base: string; validLa
         </>
       ) : (
         <div className="controls">
-          {next && (
-            <a className="action" href={`${base}${next.path}/`}>
-              下一篇未读：{next.code} · {next.title}
+          {visibleNext && (
+            <a className="action" href={`${base}${visibleNext.path}/`}>
+              下一篇未读：{visibleNext.label} · {visibleNext.title}
             </a>
           )}
-          {unanswered && (
+          {visibleUnanswered && (
             <a
               className="underline"
               href={
-                !progress.attempts[unanswered.code]
-                  ? `${base}${unanswered.path}/#quiz-${unanswered.code}`
-                  : `${base}review/?group=${unanswered.group}&question=${unanswered.ids.find((id) => !progress.attempts[id])}`
+                !progress.attempts[visibleUnanswered.code]
+                  ? `${base}${visibleUnanswered.path}/#quiz-${visibleUnanswered.code}`
+                  : `${base}review/?group=${visibleUnanswered.group}&question=${visibleUnanswered.ids.find((id) => !progress.attempts[id])}`
               }
             >
-              继续未答题：{unanswered.code}
+              继续未答题：{visibleUnanswered.label}
             </a>
           )}
-          {!unanswered && !next && (
+          {!visibleUnanswered && !visibleNext && (
             <a className="underline" href={`${base}projects/`}>
               回到实践项目
             </a>

@@ -7,9 +7,10 @@ function checkWeights(weights: number[]) {
   if (
     !Array.isArray(weights) ||
     weights.length !== vol.length ||
-    !weights.every((w) => Number.isFinite(w) && w >= 0 && w <= 100)
+    !weights.every((w) => Number.isFinite(w) && w >= 0 && w <= 100) ||
+    Math.abs(sum(weights) - 100) > 1e-6
   ) {
-    throw Error('Invalid asset weights');
+    throw Error('Invalid asset weights (must be 3 finite percentages summing to 100)');
   }
 }
 // Percent inputs. For a common correlation rho, variance is
@@ -22,6 +23,18 @@ export function volatility(weights: number[], rho: number) {
   checkWeights(weights);
   const risk = weights.map((w, i) => (w / 100) * vol[i]);
   return Math.sqrt(Math.max(0, (1 - rho) * sum(risk.map((r) => r * r)) + rho * sum(risk) ** 2));
+}
+export function riskContributions(weights: number[], rho: number) {
+  if (!Number.isFinite(rho) || rho < -0.5 || rho > 1) {
+    throw Error('Correlation out of 3-asset PSD range [-0.5, 1]');
+  }
+  checkWeights(weights);
+  const risk = weights.map((w, i) => (w / 100) * vol[i]);
+  const totalRisk = sum(risk);
+  const raw = risk.map((r) => r * ((1 - rho) * r + rho * totalRisk));
+  const variance = sum(raw);
+  if (variance <= 1e-12) return weights.map(() => 0);
+  return raw.map((rc) => (rc / variance) * 100);
 }
 export function optimize(rho: number, cap: number) {
   if (!Number.isFinite(cap) || cap < 0 || cap > 100) throw Error('Weight cap out of range [0, 100]');
@@ -57,8 +70,15 @@ export function rebalance(weights: number[], band: number, bps: number, shock: k
   const cost = (net: number) => (sum(orders(net).map(Math.abs)) * bps) / 10000;
   let net = balance;
   if (trigger) {
-    // Contraction factor <= bps / 10000, at most 0.005 in the worksheet.
-    for (let i = 0; i < 10; i++) net = balance - cost(net);
+    // Fixed-point contraction converges to machine precision even at elevated commission rates.
+    for (let i = 0; i < 64; i++) {
+      const next = balance - cost(net);
+      if (Math.abs(next - net) < 1e-12) {
+        net = next;
+        break;
+      }
+      net = next;
+    }
   }
   const trades = trigger ? orders(net) : current.map(() => 0);
   const pnl = current.map((n, i) => ((n + trades[i]) * shocks[shock][i]) / 100);

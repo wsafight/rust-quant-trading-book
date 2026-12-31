@@ -11,10 +11,16 @@ const lesson = CURRICULUM.find((item) => item.slug === slug);
 const order = formatLessonOrder(slug);
 const fallbackLabel = lesson ? `第 ${order} 课（${lesson.lessonCode}）` : slug;
 const linkTitle = lesson ? `第 ${order} 课（代号 ${lesson.lessonCode}）：${lesson.title}` : undefined;
+const renderedSlot = Astro.slots.has('default') ? (await Astro.slots.render('default')).trim() : '';
+const bareCodeMatch = renderedSlot.match(/^(?:第\s*)?([0-9]+[A-Za-z]?)\s*课?$/);
+const useNormalizedLabel =
+  Boolean(lesson) &&
+  (!renderedSlot ||
+    (bareCodeMatch !== null && bareCodeMatch[1].toUpperCase() === lesson!.lessonCode.toUpperCase()));
 ---
 
 <a
   href={withBase(`/lessons/${slug}`)}
   title={linkTitle}
   class="font-medium text-emerald-700 dark:text-emerald-300 underline decoration-emerald-500/45 underline-offset-4 hover:decoration-emerald-500 transition-colors"
-><slot>{fallbackLabel}</slot></a>
+>{useNormalizedLabel ? fallbackLabel : <Fragment set:html={renderedSlot} />}</a>

@@ -18,16 +18,17 @@ quantLessonTitle: "04：行情卡顿漏了一条消息，为什么必须立刻�
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
+import Term from '../../components/ui/Term';
 
 ## 1. 工程痛点：无序表维护盘口与漏包为何致命？
 
-交易所推送 L2 盘口时，通常先给一份全量快照（Snapshot），再持续推送毫秒级增量变动（Delta）。新手维护本地盘口最容易犯三个致命错误：
+交易所推送 L2 <Term client:visible id="order-book">订单簿</Term> 时，通常先给一份 <Term client:visible id="snapshot">全量快照（Snapshot）</Term>，再持续推送毫秒级增量变动（Delta）。新手维护本地盘口最容易犯三个致命错误：
 
-1. **用 `HashMap` 存价位，查买一卖一需 `O(N)` 全表线性扫描、扫盘深度遍历还需额外排序**：行情剧烈波动时，延迟飙升，策略看到的永远是几毫秒前的旧盘口。
-2. **丢包后硬着头皮继续合并**：网络抖动丢掉第 `105` 号增量包，第 `106` 号包到达时如果只打一条警告日志就继续更新，盘口里会永远残留一笔“幽灵挂单”，策略以为能以 100.00 买到，实际发单瞬间滑点打穿到 100.80。
+1. **用 `HashMap` 存价位，查 <Term client:visible id="bid-ask">买一卖一</Term> 需 `O(N)` 全表线性扫描、扫盘深度遍历还需额外排序**：当活跃档位增多、每帧又高频更新与深度扫描时，不仅白白消耗 CPU 缓存与指令预算，更会放大行情洪峰下的长尾排队延迟抖动。
+2. **丢包后硬着头皮继续合并**：网络抖动丢掉第 `105` 号增量包（<Term client:visible id="sequence-gap">序列断层</Term>），第 `106` 号包到达时如果只打一条警告日志就继续更新，盘口里会永远残留一笔“幽灵挂单”，策略以为能以 100.00 买到，实际发单瞬间 <Term client:visible id="slippage">滑点</Term> 打穿到 100.80。
 3. **出现倒挂盘口（买一 ≥ 卖一）还不停机**：交叉盘口意味着本地状态已经严重腐化，此时如果还允许策略读取买一卖一，做市和套利策略会在几百毫秒内疯狂发单亏光本金。
 
-工业级订单簿的铁律是 **Fail-Closed（故障即封闭）**：一旦发现序列号断档或买一 ≥ 卖一，必须立刻把整本盘口标记为作废，强迫上游重新拉取全量快照。
+工业级订单簿的铁律是 **<Term client:visible id="fail-closed">Fail-Closed（故障即封闭）</Term>**：一旦发现序列号断档或买一 ≥ 卖一，必须立刻把整本盘口标记为作废，强迫上游重新拉取全量快照。
 
 ---
 
@@ -245,7 +246,16 @@ impl OrderBook {
 
 ## 5. 本地实践：断档恢复
 
-配套源码：[code/src/order_book.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/order_book.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照关键差异：完整工程使用强类型 `PriceTicks` 作为键、`last_sequence: Option<u64>`、支持批量区间 `Delta { first_sequence, last_sequence }`，并提供了强类型 L2 深度档位读取（`top_bids` / `top_asks` 返回 `Vec<(PriceTicks, QtyLots)>`）与双向只读扫盘估计（`sweep_ask` / `sweep_bid` 返回成交量、未成交余量、名义成交额与扫穿档数）；未同步/失效错误名为 `BookError::NeedsSnapshot`，且区分了结构有效（`is_valid()`）与双边可交易（`is_tradable()`）；为了与增量复用同一 `apply_levels` 逻辑，完整工程在快照中也允许 `qty == 0` 触发删档（区别于上方教学片段在快照入口直接拒收 `qty <= 0`），并拦截滞后旧快照（`BookError::StaleSnapshot`）。`apply_delta` 先忽略 `last_sequence <= 当前水位` 的旧包，首帧增量允许按绝对量覆写协议与快照重叠续接，进入稳态续传后严格要求 `first_sequence == expected`。另外注意：区间重叠续接（如 `last = 100` 后接 `[100, 102]`）仅适用于**单档绝对量覆写型（replace-level）L2 协议**，不可直接用于增减差值（add/sub）协议。
+配套源码：[code/src/order_book.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/order_book.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+
+<details>
+<summary>对照说明：教学片段 vs 配套源码 code/src/order_book.rs</summary>
+
+- **类型与读取接口**：完整工程以强类型 `BTreeMap<PriceTicks, QtyLots>` 存储买卖盘（零无效空档）、使用 `last_sequence: Option<u64>` 与批量区间 `Delta { first_sequence, last_sequence }`，并提供 `top_bids` / `top_asks`（强类型 L2 深度）与只读扫盘估计 `sweep_ask` / `sweep_bid`。
+- **错误与状态细分**：未同步/失效错误名为 `BookError::NeedsSnapshot`，拦截滞后旧快照（`BookError::StaleSnapshot`），并区分结构有效（`is_valid()`）与双边可交易（`is_tradable()`）。为复用 `apply_levels`，快照入口同样允许 `qty == 0` 删档。
+- **首帧重叠 vs 稳态严格连续**：`apply_delta` 先忽略 `last_sequence <= 当前水位` 的旧包；仅快照后的**首帧增量**允许与 <Term client:visible id="watermark">快照水位</Term> 重叠续接（仅适用于单档绝对量覆写型 L2 协议，不可用于增减差值协议），进入稳态后严格要求 `first_sequence == expected`。
+
+</details>
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml order_book::tests

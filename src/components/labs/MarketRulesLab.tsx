@@ -67,7 +67,7 @@ export default function MarketRulesLab() {
           canExitSameDay: false,
           headline: `免印花税但仍 T+1，预计亏约 ¥${Math.round(etfLoss).toLocaleString()}`,
           lossOrCostYuan: etfLoss,
-          detail: `买一篮子股票不易单只踩雷（模拟次日低开总跌 -${etfNextDayDrop.toFixed(1)}%，较单只个股的 -${aStockNextDayDrop.toFixed(1)}% 更温和，且省去 5 bps 卖出印花税，税费差约 ¥${Math.round(PRINCIPAL * 0.00062)}）；但境内股票类 ETF 同样实行 T+1（注：跨境/债券/黄金/货币 ETF 支持 T+0）。`,
+          detail: `买一篮子股票不易单只踩雷（模拟次日低开总跌 -${etfNextDayDrop.toFixed(1)}%，较单只个股的 -${aStockNextDayDrop.toFixed(1)}% 更温和，且免 5 bps 卖出印花税，叠加佣金与过户费差异总税费差约 ¥${Math.round(PRINCIPAL * 0.00062)}，其中纯印花税差 ¥50）；但境内股票类 ETF 同样实行 T+1（注：跨境/债券/黄金/货币 ETF 支持 T+0）。`,
           frictionNote: '策略启示：想在 A 股做日内回转，需分清哪些 ETF 支持 T+0。',
         },
         {

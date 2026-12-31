@@ -31,7 +31,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 <WalkForwardLab client:visible />
 
-> **术语精确区分**：上述因标签跨界而剔除训练样本的做法称为 **<Term client:visible id="purge">清除重叠标签（Purging）</Term>**；在更严格的交叉验证里，若担心验证段结束后相邻样本仍存在自相关残余，还会在验证段之后额外空出一段缓冲带，那部分才叫 **隔离区（Embargo）**。
+> **术语精确区分（Purging vs Embargo）**：上述因标签跨界而剔除训练样本的做法称为 **<Term client:visible id="purge">清除重叠标签（Purging）</Term>**；在单向滚动验证（Walk-Forward）中，验证段恒位于训练段之后，一般只需 Purging 即可阻断前视泄漏。而当你改用 **K 折 / 组合净化交叉验证（Purged K-Fold / CPCV）** 时，测试段可能位于一部分训练样本**之前**——此时为阻断金融序列的后向自相关残余，还须在测试段结束后额外空出一段缓冲带，那部分才叫 **隔离区（Embargo）**。
 
 ## 3. 滚动验证（Walk-Forward）与防泄漏规则
 

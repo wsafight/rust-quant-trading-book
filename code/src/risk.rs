@@ -166,3 +166,104 @@ pub fn check(intent: OrderIntent, snapshot: RiskSnapshot) -> RiskDecision {
         RiskDecision::Allow
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn base_snapshot() -> RiskSnapshot {
+        RiskSnapshot {
+            enabled: true,
+            book_fresh: true,
+            book_tradable: true,
+            position_lots: 2,
+            active_buy_lots: 1,
+            uncertain_buy_lots: 1,
+            active_sell_lots: 1,
+            uncertain_sell_lots: 0,
+            max_abs_position_lots: 10,
+            max_order_lots: 5,
+        }
+    }
+
+    fn intent(side: Side, qty: i64) -> OrderIntent {
+        OrderIntent {
+            side,
+            price: PriceTicks::new(10_000).unwrap(),
+            qty: QtyLots::new(qty).unwrap(),
+        }
+    }
+
+    #[test]
+    fn allows_resizes_and_rejects_worst_case_limits() {
+        let snap = base_snapshot();
+        // worst_long = 2 + 1 + 1 = 4, capacity = 6, order_cap = 5 -> Allow 4, Resize 8 -> 5
+        assert_eq!(worst_long(snap), 4);
+        assert_eq!(worst_short(snap), 1);
+        assert_eq!(check(intent(Side::Buy, 4), snap), RiskDecision::Allow);
+        assert_eq!(
+            check(intent(Side::Buy, 8), snap),
+            RiskDecision::Resize { max_qty_lots: 5 }
+        );
+
+        let tight = RiskSnapshot {
+            max_abs_position_lots: 4,
+            ..snap
+        };
+        assert_eq!(
+            check(intent(Side::Buy, 1), tight),
+            RiskDecision::Reject(RiskRejectReason::PositionLimit)
+        );
+        // Reducing sell side still has capacity: worst_short = 1, 1 + 4 = 5 -> Allow 3
+        assert_eq!(check(intent(Side::Sell, 3), tight), RiskDecision::Allow);
+    }
+
+    #[test]
+    fn worst_case_uses_i128_without_i64_overflow() {
+        let extreme = RiskSnapshot {
+            position_lots: i64::MAX,
+            active_buy_lots: i64::MAX,
+            uncertain_buy_lots: 1,
+            active_sell_lots: 0,
+            uncertain_sell_lots: 0,
+            max_abs_position_lots: i64::MAX,
+            ..base_snapshot()
+        };
+        assert_eq!(worst_long(extreme), i128::from(i64::MAX) * 2 + 1);
+        assert_eq!(
+            check(intent(Side::Buy, 1), extreme),
+            RiskDecision::Reject(RiskRejectReason::PositionLimit)
+        );
+    }
+
+    #[test]
+    fn gate_precedence_fails_closed() {
+        let disabled_and_stale = RiskSnapshot {
+            enabled: false,
+            book_fresh: false,
+            book_tradable: false,
+            ..base_snapshot()
+        };
+        assert_eq!(
+            check(intent(Side::Buy, 1), disabled_and_stale),
+            RiskDecision::Reject(RiskRejectReason::TradingDisabled)
+        );
+        let negative = RiskSnapshot {
+            uncertain_sell_lots: -1,
+            enabled: false,
+            ..base_snapshot()
+        };
+        assert_eq!(
+            check(intent(Side::Buy, 1), negative),
+            RiskDecision::Reject(RiskRejectReason::InvalidExposure)
+        );
+        let bad_limit = RiskSnapshot {
+            max_abs_position_lots: -1,
+            ..base_snapshot()
+        };
+        assert_eq!(
+            check(intent(Side::Buy, 1), bad_limit),
+            RiskDecision::Reject(RiskRejectReason::InvalidLimits)
+        );
+    }
+}

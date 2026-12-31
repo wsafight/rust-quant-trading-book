@@ -37,6 +37,9 @@ export default function CompoundReturnsLab() {
           <button type="button" onClick={() => applyPreset(-50, 50)} className="rounded-md border border-teal-500/35 bg-teal-500/10 px-2 py-1 cursor-pointer">
             −50% / +50%
           </button>
+          <button type="button" onClick={() => applyPreset(-50, 100)} className="rounded-md border border-teal-500/35 bg-teal-500/10 px-2 py-1 cursor-pointer">
+            −50% / +100%（回本验证）
+          </button>
         </div>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -66,7 +69,7 @@ export default function CompoundReturnsLab() {
             type="range"
             className="mt-2 w-full accent-teal-600"
             min={-50}
-            max={50}
+            max={100}
             step={0.5}
             value={b}
             onChange={(e) => {

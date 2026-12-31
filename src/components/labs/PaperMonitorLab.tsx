@@ -19,14 +19,20 @@ export default function PaperMonitorLab() {
   const paperPath = paper.log.map((r, i) => `${i === 0 ? 'M' : 'L'} ${toX(i).toFixed(1)} ${toY(r.drawdown * 100).toFixed(1)}`).join(' ');
   const done = (touchedCost && touchedLimit) || limit >= 4;
 
-  return <section className="my-6 grid gap-4 rounded-xl border border-teal-500/40 p-5 text-sm">
-    <div className="grid gap-3 sm:grid-cols-2">
-      <label>执行成本 {cost} bps {touchedCost && '✓'}<input type="range" className="mt-1 w-full accent-teal-600" min="10" max="60" value={cost}
+  return <section className="my-7 grid gap-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1621] p-5 sm:p-6 shadow-sm text-sm">
+    <div>
+      <span className="inline-block rounded-md bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-500/25 px-2 py-0.5 text-[11px] font-semibold mb-1">
+        毕业项目 5/6 · 纸面账户监控台
+      </span>
+      <h3 className="text-base font-bold text-slate-900 dark:text-white m-0!">分开监控回撤告警与执行成本漂移</h3>
+    </div>
+    <div className="grid gap-4 sm:grid-cols-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 p-4">
+      <label className="text-xs">执行成本 {cost} bps {touchedCost && '✓'}<input type="range" className="mt-2 w-full accent-teal-600 cursor-pointer" min="10" max="60" value={cost}
         onChange={e => { setCost(+e.target.value); setTouchedCost(true); if (touchedLimit) markLabComplete('project-26'); }} /></label>
-      <label>回撤阈值 {limit.toFixed(1)}% {touchedLimit && '✓'}<input type="range" className="mt-1 w-full accent-rose-500" min="0.5" max="5" step="0.1" value={limit}
+      <label className="text-xs">回撤阈值 {limit.toFixed(1)}% {touchedLimit && '✓'}<input type="range" className="mt-2 w-full accent-rose-500 cursor-pointer" min="0.5" max="5" step="0.1" value={limit}
         onChange={e => { const v = +e.target.value; setLimit(v); setTouchedLimit(true); if (touchedCost || v >= 4) markLabComplete('project-26'); }} /></label>
     </div>
-    <output className="rounded-lg bg-teal-500/10 p-3.5 tabular-nums leading-7">
+    <output className="rounded-xl border border-teal-500/25 bg-teal-500/8 p-4 tabular-nums leading-7">
       基准账本（10 bps）期末 {base.end.toFixed(3)}（{baseAlarm ? `第 ${baseAlarm.day} 日触线` : '未触线'}）｜ 当前账本（{cost} bps）期末 {paper.end.toFixed(3)}（权益差 = 617 × {cost - 10} bps = {extraFees.toFixed(4)}）
       <br />
       额外费用 {extraFees.toFixed(4)} · 最大回撤 {(100 * paper.maxDrawdown).toFixed(3)}% · {alarm ? `第 ${alarm.day} 日首次触线：暂停增险，核对成交` : '未触线，继续监控'}

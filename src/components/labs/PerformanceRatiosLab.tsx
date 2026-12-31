@@ -7,12 +7,17 @@ export default function PerformanceRatiosLab() {
       controls={[
         ['其余 11 个月收益 (%)', 0, 6, 2, 0.5],
         ['第六月跌幅 (%)', 0, 50, 12],
+        ['年化无风险利率 r_f (%)', 0, 6, 0, 0.5],
       ]}>
-      {([a, b]) => {
+      {([a, b, rfAnnual]) => {
+        const rfMonthly = rfAnnual / 100 / 12;
         const r = Array.from({ length: 12 }, (_, i) => (i === 5 ? -b : a) / 100);
-        const mean = r.reduce((v, x) => v + x, 0) / 12;
-        const sd = Math.sqrt(r.reduce((v, x) => v + (x - mean) ** 2, 0) / 11);
-        const down = b / 100 / Math.sqrt(12);
+        const excess = r.map((x) => x - rfMonthly);
+        const meanExcess = excess.reduce((v, x) => v + x, 0) / 12;
+        const sd = Math.sqrt(excess.reduce((v, x) => v + (x - meanExcess) ** 2, 0) / 11);
+        const down = Math.sqrt(
+          excess.reduce((v, x) => v + Math.min(0, x) ** 2, 0) / 12,
+        );
         // Compute path NAV, true peak-to-trough drawdown, and months needed to recover peak after month 6
         let nav = 1;
         let peak = 1;
@@ -49,10 +54,15 @@ export default function PerformanceRatiosLab() {
           <>
             全年 {(100 * total).toFixed(2)}% · 最大回撤 {(maxDd * 100).toFixed(2)}% · 回本：{recoveryText}
             <br />
-            夏普 {ratio(mean * Math.sqrt(12), sd)} · Sortino {ratio(mean * Math.sqrt(12), down)} · Calmar {ratio(total, maxDd)}
-            {b === 0 && a > 0 && (
+            夏普 {ratio(meanExcess * Math.sqrt(12), sd)} · Sortino {ratio(meanExcess * Math.sqrt(12), down)} · Calmar {ratio(total, maxDd)}
+            {b === 0 && a > 0 && rfAnnual === 0 && (
               <span className="block text-xs opacity-80">
                 提示：第 6 月为 0% 而其余 11 月均为 +{a}%，12 个月并非完全相同，样本标准差仍非零，因此夏普有定义且偏高；而下行偏差与最大回撤为 0，Sortino 与 Calmar 未定义。
+              </span>
+            )}
+            {rfAnnual > 0 && (
+              <span className="block text-xs opacity-80">
+                提示：当前扣除年化 {rfAnnual.toFixed(1)}% 无风险利率（月均 {(rfMonthly * 100).toFixed(2)}%）作为目标收益 MAR，观察无风险利率抬升如何压低夏普与 Sortino。
               </span>
             )}
             <svg viewBox="0 0 370 92" className="mt-3 w-full max-w-md h-24 select-none" aria-label="十二个月净值路径图">

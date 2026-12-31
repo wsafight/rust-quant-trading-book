@@ -9,15 +9,24 @@ export function grade(item: Exercise, raw: string): boolean | null {
     const n = decimal(raw);
     return n === null ? null : Math.abs(n - item.answer) < 1e-8;
   }
-  // Reject fullwidth Chinese punctuation & fullwidth ASCII operators as a format warning instead of penalizing first-attempt score.
-  if (/[？，。（）【】「」：；！＞＜－｜＆［］．＋＝]/.test(raw)) return null;
-  // Only normalize spacing around punctuation & Unicode minus, never join two identifiers or collapse '. .'.
-  const normalize = (s: string) =>
-    s
+  // Reject fullwidth Chinese punctuation, fullwidth ASCII letters/operators, and ideographic space without penalizing first-attempt score.
+  if (/[？，。（）【】「」：；！＞＜－｜＆［］．＋＝Ａ-Ｚａ-ｚ０-９\u3000]/.test(raw)) return null;
+  // Normalize whitespace around punctuation & Unicode minus, collapse repeated spaces,
+  // and safely trim spaces around member-access '.' without collapsing invalid '. .' into '..'.
+  const normalize = (s: string) => {
+    let out = s
       .trim()
-      .replace(/−/g, '-')
-      .replace(/\s*([()\[\]<>\-&])\s*/g, '$1')
+      .replace(/[−–]/g, '-')
+      .replace(/\s+/g, ' ')
+      .replace(/\s*([()\[\]<>\-&;,])\s*/g, '$1')
       .replace(/\s*\.\.\s*/g, '..');
+    if (!/\.\s+\./.test(out)) {
+      out = out
+        .replace(/([a-zA-Z0-9_)\]])\s*\.\s*([a-zA-Z_])/g, '$1.$2')
+        .replace(/^\.\s+([a-zA-Z_])/g, '.$1');
+    }
+    return out;
+  };
   return item.fixes.some((s) => normalize(s) === normalize(raw));
 }
 export default function ExerciseQuiz({ item, id }: { item: Exercise; id: string }) {
@@ -48,7 +57,11 @@ export default function ExerciseQuiz({ item, id }: { item: Exercise; id: string 
       }}
     >
       <strong className="text-sm text-teal-800 dark:text-teal-300">
-        {numeric ? '计算填空 · 只填数字' : 'Rust 纠错 · 只填替换片段，不执行代码'}
+        {numeric
+          ? item.unit === '%'
+            ? '计算填空 · 只填百分数数值（如 12% 填 12，不含 %）'
+            : '计算填空 · 只填数字'
+          : 'Rust 纠错 · 只填替换片段，不执行代码'}
       </strong>
       <label className="my-3 block font-medium" htmlFor={`input-${id}`}>
         {item.question}

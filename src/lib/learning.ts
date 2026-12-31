@@ -1,5 +1,5 @@
 import type { LearningProgress } from './progress';
-import { CURRICULUM, STAGES } from '../data/curriculum';
+import { CURRICULUM, STAGES, formatLessonOrder } from '../data/curriculum';
 import { RUST_CURRICULUM, RUST_PARTS } from '../data/rustCurriculum';
 import { EXERCISES } from '../data/exercises';
 
@@ -8,15 +8,22 @@ export const groups = [
   ...RUST_PARTS.map((p) => ({ id: `r${p.part}`, label: `Rust 第 ${p.part} 篇 · ${p.name}` })),
 ];
 export const topics = [
-  ...CURRICULUM.map((l) => ({
-    code: l.lessonCode,
-    title: l.title,
-    slug: l.slug,
-    path: `lessons/${l.slug}`,
-    group: `s${l.stage}`,
-  })),
+  ...CURRICULUM.map((l) => {
+    const order = formatLessonOrder(l.slug);
+    return {
+      code: l.lessonCode,
+      order,
+      label: `第 ${order} 课（${l.lessonCode}）`,
+      title: l.title,
+      slug: l.slug,
+      path: `lessons/${l.slug}`,
+      group: `s${l.stage}`,
+    };
+  }),
   ...RUST_CURRICULUM.map((c) => ({
     code: c.chapterCode,
+    order: '',
+    label: c.chapterCode,
     title: c.title,
     slug: c.slug,
     path: `rust/${c.slug}`,

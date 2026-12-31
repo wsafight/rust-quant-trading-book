@@ -56,7 +56,7 @@ export const STAGES: StageMeta[] = [
   {
     stage: 6,
     name: '实盘自动化与系统避坑常识',
-    tagline: '把策略搬上实盘前的 6 道系统护栏：断网超时、一键急停、协议精度、并发错账与洪峰卡顿（13–15 课可作自动化进阶）。',
+    tagline: '把策略搬上实盘前的 6 道系统护栏：断网超时、一键急停、协议精度、并发错账与洪峰卡顿（第 46–48 课 / 代号 13–15 可作自动化进阶选修）。',
   },
   {
     stage: 7,
@@ -810,6 +810,7 @@ export const CURRICULUM: CurriculumLesson[] = [
     readMinutes: 9,
     rustChapterSlug: 'r08-venue-fixtures',
     rustChapterTitle: 'R08：交易所协议解码与离线固定样本回归',
+    optional: true,
     status: 'live',
   },
   {
@@ -825,6 +826,7 @@ export const CURRICULUM: CurriculumLesson[] = [
     readMinutes: 9,
     rustChapterSlug: 'r09-single-writer-replay',
     rustChapterTitle: 'R09：单写者事件循环与全序确定性回放',
+    optional: true,
     status: 'live',
   },
   {
@@ -840,6 +842,7 @@ export const CURRICULUM: CurriculumLesson[] = [
     readMinutes: 8,
     rustChapterSlug: 'r10-tokio-backpressure',
     rustChapterTitle: 'R10：Tokio 异步管线、有界背压与超时边界',
+    optional: true,
     status: 'live',
   },
   {
