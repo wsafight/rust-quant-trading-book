@@ -76,7 +76,7 @@ export const CURRICULUM: CurriculumLesson[] = [
     stageName: '交易零基础先修',
     title: '用菜市场看懂交易所与订单簿',
     subtitle: '什么是买一卖一、排队限价单、立刻成交市价单，以及为什么抢货会买贵？',
-    quantCore: '买家排队（买一~买五）、卖家挂牌（卖一~卖五）、限价单 vs 市价单、吃穿盘口直觉',
+    quantCore: '买家排队（买一~买三）、卖家挂牌（卖一~卖四）、限价单 vs 市价单、吃穿盘口直觉',
     labName: '菜市场撮合体验台',
     readMinutes: 10,
     rustChapterSlug: 'r02-order-book-sync',

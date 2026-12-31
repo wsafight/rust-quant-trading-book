@@ -32,9 +32,9 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 2. 动手体验：比较简单收益之和与对数收益之和
 
-在下面的计算器里做两步对照：
-1. 先把两天分别设为 `+20%` 和 `−20%`——观察算术和虽然是 `0%`，期末却只剩 `96` 元（`−4%`），且两日对数收益之和为负值。
-2. 保持第一天 `+20%`，把第二天调到 `−16.67%` 附近——观察只有当 `1.2 × (1 − 1/6) = 1` 时，期末资产回到 `100` 元，两日对数收益之和恰好归零。
+在下面的计算器里做两步对照（也可直接点击右上角快捷按钮）：
+1. 先把两天设为 `+20%` 和 `−20%`——观察算术和虽然是 `0%`，期末却只剩 `96` 元（`−4%`），且两日对数收益之和为负值。
+2. 保持第一天 `+20%`，点击 `+20% / −16.67%（回原点）` 或把第二天滑块调到 `−16.5%` 附近——观察只有当 `1.2 × (1 − 1/6) = 1` 时，期末资产回到 `100` 元，两日对数收益之和恰好归零。
 
 <CompoundReturnsLab client:visible />
 
@@ -51,7 +51,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 2. **有中途出入金时必须切分区间**：先按现金流发生日分段计算子期收益率再连乘（时间加权收益率 TWR），不能拿期末减期初直接除以期初；
 3. **跨资产横截面汇总只能用简单收益**：对数收益能跨时间相加，但同一天 50% 股票 + 50% 债券的组合收益，必须用期初权重对**简单收益**加权，不能直接加权对数收益。
 
-打通复利与对数收益后，就可以自然进入 <LessonLink slug="06c-expectancy">06C 课（期望值）</LessonLink> 和 <LessonLink slug="06-quant-math-drawdown-kelly">第 06 课（凯利公式）</LessonLink>。
+打通复利与对数收益后，就可以自然进入 <LessonLink slug="06c-expectancy">06C 课（期望值）</LessonLink> 和 <LessonLink slug="06-quant-math-drawdown-kelly">06 课（凯利公式）</LessonLink>。
 
 ## 4. 检查你的判断
 
@@ -60,9 +60,9 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
   client:visible
   question="本金 100 元，先跌 20% 再涨 20%，两天后账户变成多少？"
   options={[
-    { label: "A", text: "96 元（先剩 80 元，再乘 1.2 得 96 元）" },
-    { label: "B", text: "100 元（一跌一涨正好抵消）" },
-    { label: "C", text: "104 元（反弹时基数放大了）" }
+    { label: "A", text: "96 元" },
+    { label: "B", text: "100 元" },
+    { label: "C", text: "104 元" }
   ]}
   correctIndex={0}
   explanation="下跌 20% 后本金缩水到 80 元，次日上涨 20% 的基数是 80 而不是 100，只涨回 16 元，期末为 80 × 1.2 = 96 元。无论先涨后跌还是先跌后涨，等幅度波动都会通过复利乘法留下 −r² 的净损耗。"

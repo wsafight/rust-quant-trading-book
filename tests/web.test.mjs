@@ -206,3 +206,56 @@ test('Code tokenizer respects identifier boundaries and longest-match priority',
   const matched = segments.filter((s) => s.annotation).map((s) => `${s.annotation.id}:${s.text}`);
   assert.deepEqual(matched, ['mut-self:&mut self', 'i64:i64', 'ok:Ok']);
 });
+
+test('PredictQuiz option lengths across all MDX chapters stay balanced without length giveaway', () => {
+  const dirs = ['src/content/lessons', 'src/content/rust-chapters'];
+  let total = 0;
+  let strictlyLongest = 0;
+  let correctLenSum = 0;
+  let distractorLenSum = 0;
+  let distractorCount = 0;
+
+  for (const dir of dirs) {
+    for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.mdx'))) {
+      const content = fs.readFileSync(`${dir}/${name}`, 'utf8');
+      const m = content.match(/<PredictQuiz[\s\S]*?\/>/);
+      assert.ok(m, `Missing PredictQuiz in ${dir}/${name}`);
+      const sf = ts.createSourceFile('q.tsx', `const x = ${m[0]};`, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+      let correctIndex = -1;
+      let options = [];
+      const evalExpr = (node) => {
+        if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+        if (ts.isNumericLiteral(node)) return Number(node.text);
+        if (ts.isJsxExpression(node) && node.expression) return evalExpr(node.expression);
+        if (ts.isArrayLiteralExpression(node)) return node.elements.map(evalExpr);
+        if (ts.isObjectLiteralExpression(node)) {
+          const obj = {};
+          for (const p of node.properties) if (ts.isPropertyAssignment(p)) obj[p.name.getText(sf)] = evalExpr(p.initializer);
+          return obj;
+        }
+        return null;
+      };
+      const visit = (n) => {
+        if (ts.isJsxAttribute(n)) {
+          const attrName = n.name.getText(sf);
+          const val = n.initializer ? evalExpr(n.initializer) : null;
+          if (attrName === 'correctIndex') correctIndex = val;
+          if (attrName === 'options') options = val;
+        }
+        ts.forEachChild(n, visit);
+      };
+      visit(sf);
+      total++;
+      const cLen = options[correctIndex].text.length;
+      const dLens = options.filter((_, i) => i !== correctIndex).map((o) => o.text.length);
+      if (cLen > Math.max(...dLens)) strictlyLongest++;
+      correctLenSum += cLen;
+      distractorLenSum += dLens.reduce((a, b) => a + b, 0);
+      distractorCount += dLens.length;
+    }
+  }
+
+  const ratio = (correctLenSum / total) / (distractorLenSum / distractorCount);
+  assert.ok(strictlyLongest / total <= 0.45, `Too many strictly-longest correct answers: ${strictlyLongest}/${total}`);
+  assert.ok(ratio <= 1.2, `Correct-to-distractor length ratio too high: ${ratio.toFixed(2)}x`);
+});

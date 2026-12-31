@@ -44,7 +44,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 算清单笔净期望只是第一步，实战里还要补做三道压力检查：
 
 1. **警惕平静样本掩盖左尾**：若历史样本刚好避开了极端暴跌日，真正的最大亏损 `L` 可能还没出现。试着把 `L` 翻倍、胜率 `p` 下调 5 个百分点重算期望，看策略是否还有安全垫。
-2. **连续亏损的资金路径风险**：同样的 10 笔输赢，先赢后输与连续亏损 3 次在固定金额下单时总和相同，但 <Term client:visible id="drawdown">最大回撤</Term> 截然不同；若按账户净值比例下注，就必须进一步结合 <LessonLink slug="06-quant-math-drawdown-kelly">第 06 课的凯利公式</LessonLink> 评估复利增速与爆仓风险。
+2. **连续亏损的资金路径风险**：同样的 10 笔输赢，先赢后输与连续亏损 3 次在固定金额下单时总和相同，但 <Term client:visible id="drawdown">最大回撤</Term> 截然不同；若按账户净值比例下注，就必须进一步结合 <LessonLink slug="06-quant-math-drawdown-kelly">06 课的凯利公式</LessonLink> 评估复利增速与爆仓风险。
 3. **高胜率不等于高期望**：后面在 <LessonLink slug="07b-behavioral-bias-quant-discipline">07B 课（行为偏差）</LessonLink> 和 <LessonLink slug="18b-trend-following-vs-mean-reversion">18B 课（趋势 vs 均值回归）</LessonLink> 中，你会反复见到“胜率 80% 的策略败给胜率 45% 的规则”。
 
 ## 4. 检查你的判断
@@ -54,9 +54,9 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
   client:visible
   question="某策略胜率 80%，每次赢赚 1 元、输亏 4 元，每次完整买卖固定费用 0.2 元。它的单笔净期望是多少？"
   options={[
-    { label: "A", text: "+0.2 元（胜率高达 80%，长期稳定盈利）" },
-    { label: "B", text: "0 元（刚好盈亏平衡）" },
-    { label: "C", text: "−0.2 元（毛期望恰好归零，扣除费用后每做一笔净亏 0.2 元）" }
+    { label: "A", text: "+0.2 元" },
+    { label: "B", text: "0 元" },
+    { label: "C", text: "−0.2 元" }
   ]}
   correctIndex={2}
   explanation="毛期望 = 0.8 × 1 − 0.2 × 4 = 0 元；再减去每笔 0.2 元往返费用，净期望 = −0.2 元。只看 80% 胜率而忽略 1:4 的盈亏比与交易费用，就会在看似顺手的交易里持续流血。"

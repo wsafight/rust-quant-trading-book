@@ -42,7 +42,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 3. 先锁定增险，再恢复状态
 
-1. **保持急停**。默认禁止新增风险，保留查询、对账等必要操作。连接成功不能自动解除急停。
+1. **保持急停**。默认禁止新增风险，保留查询、<Term client:visible id="reconciliation">对账</Term>等必要操作。连接成功不能自动解除急停。
 2. **查明订单终态和余额**。按原始委托号查成交、撤单状态与剩余挂单。区分策略委托和保护性订单，按预案处置，不能无差别撤掉保护单。确认已撤的数量和已成交的数量，逐笔补记遗漏，再核对持仓、现金和费用。
 3. **确认行情新鲜且连续**。重新拉取快照，续接增量，检查时间戳和盘口结构。核对期间若出现新成交，回到上一步。只有当前恢复轮次的检查全部通过，才允许人工解除 <Term client:visible id="kill-switch">急停</Term>。
 
@@ -51,10 +51,10 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
   client:visible
   question="交易软件凌晨意外闪退后重新启动，本例应按什么顺序恢复？"
   options={[
-    { label: "A", text: "立刻启动策略抢行情，同时在后台异步补拉历史持仓" },
-    { label: "B", text: "保持禁止增险锁死 → 查明持仓与遗留订单终态并完成账实核对 → 重新接入新鲜连续行情，最后才人工解锁" },
-    { label: "C", text: "按本地闪退前缓存的持仓直接继续跑策略，节省核账时间" },
-    { label: "D", text: "先向交易所无差别撤销全部委托（含保护性止损单），再直接开仓" }
+    { label: "A", text: "立刻解锁策略抢占行情，同时在后台异步补拉历史持仓" },
+    { label: "B", text: "保持禁增险锁定 → 查清持仓与遗留单核账 → 重建新鲜盘口后解锁" },
+    { label: "C", text: "先按闪退前本地缓存持仓直接恢复交易，等行情平稳后再核账" },
+    { label: "D", text: "先无差别撤销交易所全部委托（含保护性止损单），再直接开仓" }
   ]}
   correctIndex={1}
   explanation="本例先锁定增险，再核对订单、余额与持仓，最后确认行情连续且新鲜。只要还有未知订单，就不能恢复新增风险。"
@@ -79,7 +79,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 5. 新手实盘避坑清单
 
-- **断线重连后先查“交易所真实持仓与挂单”，再启动策略**：永远不要用本地崩溃前的缓存状态继续决策（结合 <LessonLink slug="11-oms-state-machine">第 11 课 OMS</LessonLink> 与 <LessonLink slug="12-hard-risk-kill-switch">第 12 课硬风控</LessonLink>）。
+- **断线重连后先查“交易所真实持仓与挂单”，再启动策略**：永远不要用本地崩溃前的缓存状态继续决策（结合 <LessonLink slug="11-oms-state-machine">11 课 OMS</LessonLink> 与 <LessonLink slug="12-hard-risk-kill-switch">12 课硬风控</LessonLink>）。
 - **平时定期做离线故障演练**：在模拟环境里提前演练断网、漏包和撤单超时，比暴跌夜里临时手忙脚乱可靠一百倍。
 - **区分策略挂单与保护性止损单**：紧急撤单前先确认账户里有哪些用于封顶风险的保护单，避免盲目一键全撤把仓位裸露在极端波动中。
 - 至此，你已掌握实盘交易系统的 6 大保命工程常识。接下来进入 **Stage 5（进阶策略直觉与期权入门）**，我们将从 <LessonLink slug="10-fair-value-inventory-skew">做市商动态报价</LessonLink> 出发，系统拆解 OFI、配对、趋势与网格、多因子、风险平价、期权与实盘衰减监控。

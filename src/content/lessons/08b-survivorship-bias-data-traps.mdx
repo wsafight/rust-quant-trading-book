@@ -35,7 +35,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 在下面的对比器里，基线是十个手工设定的年度收益，开关叠加预设偏移量；这里只演示偏差的可能方向，不能据此估计实际损失，试着依次点击上方 3 个开关：
 1. 只开启 **「① 幸存者偏差」**——看看光是把历史退市公司从数据库里删掉，年化收益如何立刻凭空多出好几个百分点。
-2. 再打开 **「② 偷用未来成分股名单」** 和 **「③ 复权处理错误（缺后复权/错用前复权）」**——亲眼见证同一套策略 10 年净值如何从平庸的 `+0.3%` 年化被“美颜”成令人血脉偾张的 `+20%+` 曲线！
+2. 再打开 **「② 偷用未来成分股名单」** 和 **「③ 复权口径误用（前复权低价筛选 / 等额前复权失真）」**——亲眼见证同一套策略 10 年净值如何从平庸的 `+0.3%` 年化被“美颜”成令人血脉偾张的 `+20%+` 曲线！
 3. 把 3 个开关全部关闭，回归灰线——记住顶级量化基金的那句铁律：**垃圾数据进，幻觉暴利出**。
 
 <SurvivorshipBiasLab client:visible />
@@ -64,16 +64,16 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
    - **等比后复权 / Point-in-Time 动态复权**：以历史起点为锚向后累计复权，无未来函数且价格恒正，用于计算连续收益率与跨除权日的技术指标（注意：多年送转会把老股的后复权价格放大至数百上千元，因此做「绝对低价股筛选」如股价 `< 5` 元时，同样不能直接用后复权，应使用不复权原始价）；
    - **不复权原始价 + 公司行动事件（拆股/分红/配股）**：用于真实撮合成交、涨跌停判定与最小 100 股门槛核算（顺带提醒，回测选股还要检查停牌与 <LessonLink slug="00e-market-rules-trading-friction">涨跌停</LessonLink>，一字涨停买不进、一字跌停卖不出！）。
 3. **财报数据必须按「公告发布日」对齐，而不是「报告期末日」**
-   去年 12 月 31 日的年报，上市公司往往到今年 4 月底才公开发布。如果你在 1 月 2 日的回测里就读到了去年的年报利润，又偷偷踩进了 <LessonLink slug="08-event-driven-backtest-models">第 08 课</LessonLink> 的未来函数大坑。
+   去年 12 月 31 日的年报，上市公司往往到今年 4 月底才公开发布。如果你在 1 月 2 日的回测里就读到了去年的年报利润，又偷偷踩进了 <LessonLink slug="08-event-driven-backtest-models">08 课</LessonLink> 的未来函数大坑。
 
 <PredictQuiz
   quizId="08B"
   client:visible
   question="小明想验证“低价小盘股策略”过去 10 年有没有效，于是从行情网站导出了今天仍在上市的所有股票过去 10 年的前复权日线数据做回测，跑出年化 +26% 的惊人成绩。这份回测同时踩中了哪两类典型数据隐患？"
   options={[
-    { label: "A", text: "10 年回测区间过长，且日线频率太低无法捕捉小盘股收益" },
-    { label: "B", text: "只取今日存续名单导致「幸存者偏差」（过滤掉了退市暴雷股），且直接拿「前复权」历史价做低价筛选会引入未来分红信息并扭曲历史真实价位" },
-    { label: "C", text: "导出数据缺少成交量，导致无法计算每年收益率" }
+    { label: "A", text: "10 年回测区间跨度过长，且日线频率过低难以捕捉小盘股收益" },
+    { label: "B", text: "只取存续股导致幸存者偏差，且前复权历史价筛低价股会引入未来信息" },
+    { label: "C", text: "导出数据缺少逐日换手率与成交量，导致每年收益统计口径偏差" }
   ]}
   correctIndex={1}
   explanation="低价股与小盘股恰恰是退市暴雷重灾区，只用今日存活名单等于挖空了历史雷区；同时前复权用今日价格倒推历史，会改变历史上真实的低价股筛选结果且每次分红都会重写历史。"
@@ -85,4 +85,4 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 - **别人晒年化 30% 的十年股票回测时，先问一句：“你的股票池里包含已退市公司吗？”** 这一句话就能筛掉市面上大半注水策略。
 - **拿到任何免费历史数据，先抽查 3 只曾大比例送股或退市的股票**：看价格有没有断崖假缺口、退市日之后记录怎么处理。
-- **防骗全关联动检查**：用 <LessonLink slug="08d-execution-costs">08D 课</LessonLink> 核清换手成本、用 <LessonLink slug="08-event-driven-backtest-models">第 08 课</LessonLink> 查撮合与延迟、用本课查数据污染、再用 <LessonLink slug="09-multiple-testing-overfitting">第 09 课</LessonLink> 与 <LessonLink slug="09b-walk-forward">09B</LessonLink>/<LessonLink slug="09c-benchmark-uncertainty">09C</LessonLink> 查过度调参与样本不确定性，全部过关才算真正及格。
+- **防骗全关联动检查**：用 <LessonLink slug="08d-execution-costs">08D 课</LessonLink> 核清换手成本、用 <LessonLink slug="08-event-driven-backtest-models">08 课</LessonLink> 查撮合与延迟、用本课查数据污染、再用 <LessonLink slug="09-multiple-testing-overfitting">09 课</LessonLink> 与 <LessonLink slug="09b-walk-forward">09B</LessonLink>/<LessonLink slug="09c-benchmark-uncertainty">09C</LessonLink> 查过度调参与样本不确定性，全部过关才算真正及格。

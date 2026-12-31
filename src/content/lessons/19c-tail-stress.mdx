@@ -19,7 +19,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 1. 不猜概率，先问“最惨那天还能活下来吗”？
 
-正常年份里股票和债券常常此消彼长，但如 <LessonLink slug="05d-interest-rates-asset-pricing">05D 课</LessonLink> 和 <LessonLink slug="19-multi-strategy-correlation-risk-parity">第 19 课</LessonLink> 所示，在高通胀暴力加息或流动性恐慌中，**股债可能罕见地一起大跌**。压力测试不需要先拍脑袋猜“发生概率是 1% 还是 2%”，而是直接构造极端情景算清硬账单：
+正常年份里股票和债券常常此消彼长，但如 <LessonLink slug="05d-interest-rates-asset-pricing">05D 课</LessonLink> 和 <LessonLink slug="19-multi-strategy-correlation-risk-parity">19 课</LessonLink> 所示，在高通胀暴力加息或流动性恐慌中，**股债可能罕见地一起大跌**。压力测试不需要先拍脑袋猜“发生概率是 1% 还是 2%”，而是直接构造极端情景算清硬账单：
 
 10 万元组合，股票 60%、债券 40%。假设极端日股票跌 25%、债券跌 8%：
 - 市场价格冲击直接亏掉 `0.6 × 25% + 0.4 × 8% = 18.2%`（剩余市值 `81,800` 元）；
@@ -71,4 +71,4 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 ## 5. 新手避坑清单
 
 - **别拿平稳期的 VaR 当“最大可能亏损”**：VaR 只告诉你“绝大多数日子亏不过这条线”，从不承诺“越线那天最多亏多少”。
-- **把“紧急平仓摩擦”写进危机预案**：崩盘日盘口深度骤降，平仓成本往往是平时的 5–10 倍（结合 <LessonLink slug="01-order-book-impact">第 01 课</LessonLink> 与 <LessonLink slug="12-hard-risk-kill-switch">第 12 课</LessonLink>）。
+- **把“紧急平仓摩擦”写进危机预案**：崩盘日盘口深度骤降，平仓成本往往是平时的 5–10 倍（结合 <LessonLink slug="01-order-book-impact">01 课</LessonLink> 与 <LessonLink slug="12-hard-risk-kill-switch">12 课</LessonLink>）。

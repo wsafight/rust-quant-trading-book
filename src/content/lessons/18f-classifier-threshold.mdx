@@ -35,7 +35,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 ## 3. 避免把机器学习变成“高级过拟合机器”
 
 - **阈值必须在校准段冻结**：绝不能看着最终验证期净值曲线反复微调门槛 `0.62 → 0.68`；
-- **每次重挑特征或调超参都是一次研究试验**：必须按 <LessonLink slug="09-multiple-testing-overfitting">第 09 课</LessonLink> 计入多重检验次数；
+- **每次重挑特征或调超参都是一次研究试验**：必须按 <LessonLink slug="09-multiple-testing-overfitting">09 课</LessonLink> 计入多重检验次数；
 - **与简单基线对照**：在同样风险预算与覆盖率下，如果复杂模型扣费后的样本外净收益打不过一条简单规则，就没有上线理由。
 
 ## 4. 检查你的判断
@@ -45,9 +45,9 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
   client:visible
   question="在验证期复盘时，模型给出 80% 上涨概率预测的那一桶里，实际只有约一半（50%）真的上涨。此时最应该优先排查什么？"
   options={[
-    { label: "A", text: "模型的概率校准是否失真，以及该高分桶的样本量是否过少" },
-    { label: "B", text: "把单笔仓位调大一倍，等待模型高胜率回归" },
-    { label: "C", text: "只检查训练集上的准确率有没有达到 90% 以上" }
+    { label: "A", text: "概率校准是否失真，以及该高分桶样本是否过少" },
+    { label: "B", text: "将单笔仓位调大一倍，等待模型高胜率向均值回归" },
+    { label: "C", text: "只复核训练集上的分类准确率是否稳定在 90% 以上" }
   ]}
   correctIndex={0}
   explanation="分类器输出的分数并不天然等于真实事件概率。预测 80% 却只命中 50%，典型指向概率未校准、分布漂移或高分桶样本量稀少导致的过拟合。"

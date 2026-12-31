@@ -31,7 +31,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 - 你给账户定死规矩：**最多只能拿 10 份货**；
 - 当前手里已经买到 **4 份**；
-- 盘口上还挂着 **3 份**没成交的买单，另外还有 **2 份**因为网络卡顿处于 <LessonLink slug="11-oms-state-machine">第 11 课 OMS</LessonLink> 讲过的 <Term client:visible id="uncertain-order">未知状态</Term> 的买单；
+- 盘口上还挂着 **3 份**没成交的买单，另外还有 **2 份**因为网络卡顿处于 <LessonLink slug="11-oms-state-machine">11 课 OMS</LessonLink> 讲过的 <Term client:visible id="uncertain-order">未知状态</Term> 的买单；
 - 如果风控只看“手里只有 4 份”，放行了你新下的 5 份买单——下一秒行情暴跌，把你挂着的 3 份、未知的 2 份和新下的 5 份**一口气全砸成交了**，你的持仓瞬间飙到 **14 份**，直接撞穿红线！
 
 所以，专业机构从不指望“策略自己乖乖守规矩”，而是在发单前设了一道完全独立的安检门：用 <Term client:visible id="worst-case-risk">最坏敞口（Worst-Case Risk）</Term> 算账，并且配上一颗随时能一巴掌拍下去的工厂级 <Term client:visible id="kill-switch">红色急停按钮（Kill Switch）</Term>。
@@ -63,7 +63,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 3. **第三道门：防乌龙指与失控发单（单笔上限 + 价格笼子 + 下单频率限制）**
    专门防胖手指和死循环 Bug：平时每次买 1 份，突然要买 100 份直接拦截；报单价偏离当前市场中间价过远（**价格笼子 Price Collar**，例如手滑少打一个零）或 1 秒内狂发几十笔同向小单（**频率限制 Rate Limit**）同样当场拒收（上方简化教学台聚焦最坏仓位敞口，未额外展示单笔上限、价格笼子与频率闸门）。
 4. **第四道门：算清楚「最坏情况」会不会超仓？**
-   <Term client:visible id="worst-case-risk">最坏敞口</Term> 有一条反直觉的铁律：**买卖两边的挂单绝不能互相抵消！**
+   <Term client:visible id="worst-case-risk">最坏敞口</Term> 有一条反直觉的铁律：**买卖两边的挂单 <Term client:visible id="exposure">风险敞口</Term> 绝不能互相抵消！**
    - 算「最坏多头」时，假设你所有挂着的买单、未知买单**全部成交**，而所有卖单**一个都没成交**；
    - 算「最坏空头」时，反过来假设所有卖单**全部成交**，而买单**一个都没成交**。
    只要任何一边会撞破红线，就必须强制缩量（Resize）甚至整笔拒绝（Reject）。
@@ -78,7 +78,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
   question="按本课允许缩量（Resize）的风控计算器规则，账户最大持仓红线是 10 份。目前手里有 4 份多单，盘口还挂着 3 份买单、2 份超时未知买单，同时还挂着 5 份卖单。现在想再新买 3 份，硬风控应该怎么判？"
   options={[
     { label: "A", text: "直接放行买 3 份，因为盘口挂着的 5 份卖单可以抵消买单敞口" },
-    { label: "B", text: "按最坏多头敞口扣减全部已持、在途买单与未知买单后，最多仅缩量放行 1 份" },
+    { label: "B", text: "按最坏多头敞口扣减在途与未知买单后，最多缩量放行 1 份" },
     { label: "C", text: "超时未知的 2 份尚未确认不算持仓，放行买 3 份" },
     { label: "D", text: "判定最坏敞口已超过 10 份（认为剩余可用额度为 0），拒绝一切买入" }
   ]}

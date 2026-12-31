@@ -35,7 +35,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 3. 触发告警后的实盘动作边界
 
-真正的纸面/实盘监控触发熔断后，应立刻执行 <LessonLink slug="12-hard-risk-kill-switch">第 12 课</LessonLink> 与 <LessonLink slug="16-e2e-fault-recovery">第 16 课</LessonLink> 的标准动作：先阻断新增风险，保留撤单、回报接收与对账通道；按「数据断档 → 滑点摩擦扩大 → 持仓对账不符 → 信号自身衰减」的顺序逐层定位，切忌不查原因就重启加仓。需注意，本课阈值只是教学演练参数，并非统计置信水平，也不是通用风险预算。
+真正的纸面/实盘监控触发熔断后，应立刻执行 <LessonLink slug="12-hard-risk-kill-switch">12 课</LessonLink> 与 <LessonLink slug="16-e2e-fault-recovery">16 课</LessonLink> 的标准动作：先阻断新增风险，保留撤单、回报接收与对账通道；按「数据断档 → 滑点摩擦扩大 → 持仓对账不符 → 信号自身衰减」的顺序逐层定位，切忌不查原因就重启加仓。需注意，本课阈值只是教学演练参数，并非统计置信水平，也不是通用风险预算。
 
 ## 4. 检查你的判断
 

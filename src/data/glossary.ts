@@ -353,7 +353,7 @@ export const GLOSSARY: GlossaryEntry[] = [
   },
   {
     id: 'disposition-effect',
-    term: '处置效应（损失厌恶）',
+    term: '处置效应（反射效应与心理账户）',
     short: '人类交易者普遍倾向于过早卖出盈利单落袋为安，却对亏损单死扛不肯止损的心理偏差。',
     analogy: '赚 200 块赶紧跑生怕飞了，亏 2000 块却闭眼装死自我安慰“不卖就不算亏”，结果把盈亏比彻底做反。',
     category: '策略与统计',

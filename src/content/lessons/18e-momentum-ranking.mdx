@@ -48,9 +48,9 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
   client:visible
   question="在某段熊市里，候选池中全部资产过去 6 个月收益都为负，资产 A 跌得最少、横截面动量排名第一。这个“排名第一”能说明什么？"
   options={[
-    { label: "A", text: "说明资产 A 绝对趋势已经转强，下一期大概率正收益" },
-    { label: "B", text: "说明所有动量策略此时都必须满仓买入资产 A" },
-    { label: "C", text: "仅说明资产 A 在观察期内相对同伴最抗跌；若采用只做多时间序列动量，仍可能选择空仓观望" }
+    { label: "A", text: "说明资产 A 的绝对趋势已经转强，下一期大概率录得正收益" },
+    { label: "B", text: "说明横截面与时间序列动量策略此时都必须满仓买入资产 A" },
+    { label: "C", text: "仅说明它相对同伴最抗跌，只做多时间序列动量仍可能空仓" }
   ]}
   correctIndex={2}
   explanation="横截面排名衡量的是相对强弱，并不要求绝对收益为正；在普跌市场里只做多“跌得最少者”依然承担整体系统性下跌风险。"
@@ -59,4 +59,4 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 ## 5. 新手避坑清单
 
 - **做轮动 ETF 时别把“相对最强”误当成“安全避风港”**：若怕熊市硬扛，可把横截面排名与时间序列零轴（绝对动量过滤）结合，全员为负时转入现金或短债。
-- **固定回看窗口与调仓日**：避免反复在 20/30/60/120 天里挑历史最高分（防 <LessonLink slug="09-multiple-testing-overfitting">第 09 课过拟合</LessonLink>）。
+- **固定回看窗口与调仓日**：避免反复在 20/30/60/120 天里挑历史最高分（防 <LessonLink slug="09-multiple-testing-overfitting">09 课过拟合</LessonLink>）。

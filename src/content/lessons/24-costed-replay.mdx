@@ -19,7 +19,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 1. 先在纸上逐笔走完第一轮开平仓
 
-数据通过 <LessonLink slug="23-data-audit">第 23 课</LessonLink> 入口体检后，我们先在开发段（前 12 日）手工核对第一轮完整交易，再交给程序批量回放：
+数据通过 <LessonLink slug="23-data-audit">23 课</LessonLink> 入口体检后，我们先在开发段（前 12 日）手工核对第一轮完整交易，再交给程序批量回放：
 
 - **第 5 日收盘出信号**：快线 `102.5 >` 慢线 `100.4`，决定次日做多 1 手。
 - **第 6 日收盘买入**：成交价 `107`，每边成本 `10` <Term client:visible id="bps">bps</Term> 扣费 `107 × 0.001 = 0.107` 元，现金变为 `1,000 − 107 − 0.107 = 892.893` 元；持仓市值 `107` 元，总权益 `999.893` 元。
@@ -29,13 +29,13 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 2. 动手体验：逐日核对现金、费用与权益守恒
 
-拖动下方日期滑块到第 6 日、第 7 日和第 10 日，对照上面手算数字逐项核验；再把费率滑块拉到 `0 bps`，观察换仓日期完全不变（费用改变的是净值，不改变均线信号）。当前仅回放前 12 天开发段，后半段留待 <LessonLink slug="25-held-out-test">第 25 课</LessonLink> 揭晓：
+拖动下方日期滑块到第 6 日、第 7 日和第 10 日，对照上面手算数字逐项核验；再把费率滑块拉到 `0 bps`，观察换仓日期完全不变（费用改变的是净值，不改变均线信号）。当前仅回放前 12 天开发段，后半段留待 <LessonLink slug="25-held-out-test">25 课</LessonLink> 揭晓：
 
 <CostReplayLab client:visible />
 
 ## 3. 把单日净值变化精确归因给“昨天的仓位”
 
-结合 <LessonLink slug="07-double-entry-ledger-pnl">第 07 课</LessonLink> 的资金守恒恒等式：若按当日收盘价 `P` 调仓 `Δq`、付费 `F`，则现金变动 `−(P × Δq + F)`，持仓市值同时增加 `P × Δq`，两项买卖本金相抵后，单日权益变动严格等于：
+结合 <LessonLink slug="07-double-entry-ledger-pnl">07 课</LessonLink> 的资金守恒恒等式：若按当日收盘价 `P` 调仓 `Δq`、付费 `F`，则现金变动 `−(P × Δq + F)`，持仓市值同时增加 `P × Δq`，两项买卖本金相抵后，单日权益变动严格等于：
 
 `昨日收盘持仓 × (今日收盘 − 昨日收盘) − 当日费用 F`
 
@@ -57,9 +57,9 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
   client:visible
   question="假设某次独立练习中，日频策略在某日收盘按 105 元买入 1 手，三日后收盘按 95 元卖出 1 手，买卖每边费用均为 10 bps（0.1%）。这轮交易的扣费净盈亏是多少？"
   options={[
-    { label: "A", text: "−10.000 元（只算买卖价差 95 − 105）" },
-    { label: "B", text: "−10.105 元（只在买入时扣了一次 0.105 元费用）" },
-    { label: "C", text: "−10.200 元（价差 −10 元，再扣买费 0.105 与卖费 0.095，合计 −10.200 元）" }
+    { label: "A", text: "−10.000 元" },
+    { label: "B", text: "−10.105 元" },
+    { label: "C", text: "−10.200 元" }
   ]}
   correctIndex={2}
   explanation="买入费用 = 105 × 0.001 = 0.105 元，卖出费用 = 95 × 0.001 = 0.095 元，双边总费用 0.200 元；叠加价差亏损 −10 元，该轮净盈亏为 −10.200 元。"

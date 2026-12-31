@@ -26,7 +26,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 - 完全反向：`Rank IC = −1.0`；
 - 毫无关系：`Rank IC ≈ 0`。
 
-> **时间对齐铁律**：打分时刻绝不能混入下一期价格；实际可交易收益标签必须从委托真正能到达成交的时点算起（避免 <LessonLink slug="08-event-driven-backtest-models">第 08 课</LessonLink> 的未来函数）。
+> **时间对齐铁律**：打分时刻绝不能混入下一期价格；实际可交易收益标签必须从委托真正能到达成交的时点算起（避免 <LessonLink slug="08-event-driven-backtest-models">08 课</LessonLink> 的未来函数）。
 
 ## 2. 动手体验：对调两个名次，看 Rank IC 怎么跳变
 
@@ -41,7 +41,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 ## 3. 把单日打分变成扎实的研究记录
 
 - **多期与延迟衰减测试**：逐日保留当时真实可交易的股票池（排除停牌、一字涨跌停，防 <LessonLink slug="08b-survivorship-bias-data-traps">08B 幸存者偏差</LessonLink>），分别用下一日、第五日以及**延迟 1 日才成交**的收益算 Rank IC。如果当日 IC 很高、延迟 1 天立刻归零，优先检查是不是报价滞后或买不进去的伪信号。
-- **看均值，更看稳定性（ICIR）与真实量级**：单天 IC 偶然高达 0.4 毫无意义（本课 5 只股票仅为方便手算，远不足以做统计显著性检验；在真实全市场股票截面里，有效单因子的日频 Rank IC 均值通常仅在 `0.02–0.05` 左右）。通常需跨数百个交易日计算 IC 均值与标准差之比（未年化 <Term client:visible id="icir">ICIR</Term>），比较不同调仓频率时再乘以 `√年调仓期数`（如日频乘 `√252`）做年化折算。
+- **看均值，更看稳定性（ICIR）与真实量级**：单天 IC 偶然高达 0.4 毫无意义（本课 5 只股票仅为方便手算，远不足以做统计显著性检验；在真实全市场股票截面里，有效单因子的日频 Rank IC 均值通常仅在 `0.02–0.05` 左右）。通常需跨数百个交易日计算 IC 均值与标准差之比（未年化 <Term client:visible id="icir">ICIR</Term>），比较不同调仓频率时再乘以 `√年调仓期数`（如日频乘 `√252`）做年化折算——**前提是各期收益标签非重叠且近似独立**；如果按日频滚动测“未来 5 日”重叠标签并直接乘 `√252`，会因强序列自相关显著高估年化 ICIR（此时应按实际非重叠调仓频次 `√50` 或 Newey-West 修正标准误折算）。
 - **高 IC 不等于一定能赚钱**：IC 只衡量排序一致性，既不反映头尾组收益绝对幅度，也没有扣除 <Term client:visible id="turnover">换手</Term> 与 <LessonLink slug="08d-execution-costs">交易成本</LessonLink>。
 
 ## 4. 检查你的判断

@@ -44,7 +44,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 在下面的匹配台里做这 3 个实验，帮你彻底跳出“寻找全天候圣杯”的执念：
 1. 在 **「单边大趋势」** 和 **「宽幅震荡」** 之间来回切换——观察 **CTA 趋势跟踪** 和 **网格震荡交易** 的柱子如何完全跷跷板式反转！
 2. 保持在 **「个人业余」** 身份下，点击卡片列表中的 **「高频做市 / 微观 Alpha」**——看为什么即便在震荡市适配度很高，个人散户也绝不该在毫秒级赛道和机构硬碰硬。
-3. 切到 **「流动性危机」**，再回想 <LessonLink slug="19-multi-strategy-correlation-risk-parity">第 19 课</LessonLink> 的 <Term client:visible id="risk-parity">风险平价</Term>——你会立刻明白专业基金为什么总要把“股票多因子 + 国债 + CTA 趋势”配在一起！
+3. 切到 **「流动性危机」**，再回想 <LessonLink slug="19-multi-strategy-correlation-risk-parity">19 课</LessonLink> 的 <Term client:visible id="risk-parity">风险平价</Term>——你会立刻明白专业基金为什么总要把“股票多因子 + 国债 + CTA 趋势”配在一起！
 
 <StrategyLandscapeLab client:visible />
 
@@ -55,12 +55,12 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 量化并不是“只有买得起顶级机房的人才能玩”。认清自己的优势（**资金灵活、不用向客户交月度业绩、可以长期拿住低频好资产**）和劣势（**网速慢、费率高、没有投研团队**），有助于选择可复查的练习：
 
 1. **路线一（组合练习）：ETF 资产配置 + 纪律再平衡**
-   结合 <LessonLink slug="00c-asset-classes-panorama">00C 课</LessonLink> 与 <LessonLink slug="19-multi-strategy-correlation-risk-parity">第 19 课</LessonLink>：拿「国债 ETF + 黄金 ETF + 宽基/红利股票 ETF」搭建低相关组合并按季度/阈值再平衡（注意第 19 课强调的陷阱：**如果同时放入高度正相关的红利 ETF 和宽基 ETF，不能直接把三者当成独立资产按波动率倒数配权**，否则股票风险会被重复计入——应先把权益资产合并为一个风险桶，或借助完整协方差矩阵求等风险贡献 / 最小方差权重）。和等权方案比较换手、回撤和持仓重叠。
+   结合 <LessonLink slug="00c-asset-classes-panorama">00C 课</LessonLink> 与 <LessonLink slug="19-multi-strategy-correlation-risk-parity">19 课</LessonLink>：拿「国债 ETF + 黄金 ETF + 宽基/红利股票 ETF」搭建低相关组合并按季度/阈值再平衡（注意19 课强调的陷阱：**如果同时放入高度正相关的红利 ETF 和宽基 ETF，不能直接把三者当成独立资产按波动率倒数配权**，否则股票风险会被重复计入——应先把权益资产合并为一个风险桶，或借助完整协方差矩阵求等风险贡献 / 最小方差权重）。和等权方案比较换手、回撤和持仓重叠。
 2. **路线二（进阶练手）：中低频趋势跟踪或低频期现/指数套利**
-   在日线或 4 小时级别做清晰的规则化交易（回顾 <LessonLink slug="18b-trend-following-vs-mean-reversion">18B 趋势 vs 反转</LessonLink> 与 <LessonLink slug="18c-multi-factor-crowding-quake">18C 多因子踩踏</LessonLink>），严格执行 <LessonLink slug="06-quant-math-drawdown-kelly">第 06 课</LessonLink> 仓位管理，用 <LessonLink slug="08-event-driven-backtest-models">08</LessonLink> / <LessonLink slug="08b-survivorship-bias-data-traps">08B</LessonLink> / <LessonLink slug="09-multiple-testing-overfitting">09</LessonLink> 回测三部曲排除作弊与过拟合，并按 <LessonLink slug="20b-alpha-decay-live-monitoring">20B 课</LessonLink> 提前写死实盘下线红线。
+   在日线或 4 小时级别做清晰的规则化交易（回顾 <LessonLink slug="18b-trend-following-vs-mean-reversion">18B 趋势 vs 反转</LessonLink> 与 <LessonLink slug="18c-multi-factor-crowding-quake">18C 多因子踩踏</LessonLink>），严格执行 <LessonLink slug="06-quant-math-drawdown-kelly">06 课</LessonLink> 仓位管理，用 <LessonLink slug="08-event-driven-backtest-models">08</LessonLink> / <LessonLink slug="08b-survivorship-bias-data-traps">08B</LessonLink> / <LessonLink slug="09-multiple-testing-overfitting">09</LessonLink> 回测三部曲排除作弊与过拟合，并按 <LessonLink slug="20b-alpha-decay-live-monitoring">20B 课</LessonLink> 提前写死实盘下线红线。
 3. **两条坚决不碰的红线**：
    - 不拿普通高费率账户去跟托管机房拼毫秒级高频做市；
-   - 不在没经过小资金实盘对账（<LessonLink slug="07-double-entry-ledger-pnl">第 07 课</LessonLink>）和硬风控保护（<LessonLink slug="12-hard-risk-kill-switch">第 12 课</LessonLink>）的情况下，直接给自动程序上高倍 <Term client:visible id="leverage">杠杆</Term>。
+   - 不在没经过小资金实盘对账（<LessonLink slug="07-double-entry-ledger-pnl">07 课</LessonLink>）和硬风控保护（<LessonLink slug="12-hard-risk-kill-switch">12 课</LessonLink>）的情况下，直接给自动程序上高倍 <Term client:visible id="leverage">杠杆</Term>。
 
 <PredictQuiz
   quizId="21"
@@ -69,7 +69,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
   options={[
     { label: "A", text: "用家用宽带写高频做市程序，在比特币盘口跟顶级做市商抢毫秒级价差" },
     { label: "B", text: "把全部身家放进 10 倍杠杆网格，赌行情永远不会跌破下界" },
-    { label: "C", text: "避开速度与费率劣势，从中低频的低相关 ETF 组合配置（考虑协方差/风险桶）、规则再平衡或日线级趋势策略起步，严控回撤与成本" }
+    { label: "C", text: "避开速度劣势，从中低频低相关 ETF 配置或日线规则起步并控成本" }
   ]}
   correctIndex={2}
   explanation="普通个人在高频赛道面对机构的延迟与负费率护城河几乎没有胜算；而在中低频资产配置、规则再平衡和低换手趋势策略上，个人船小好调头且无需拼毫秒网速，反而是最容易稳定落地的战场。"

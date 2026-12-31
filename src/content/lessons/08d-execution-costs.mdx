@@ -35,10 +35,10 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 3. 成交不足时如何核算「执行落差（Implementation Shortfall）」？
 
-结合 <LessonLink slug="03-order-types-twap-vwap">第 03 课</LessonLink> 的拆单权衡：撤单未成交虽然省了佣金，但可能错过了大涨（机会成本）。以**买入方向**为例，设原计划买 `Q` 份、决策时参考价 `P`，实际买到 `q` 份、成交均价 `A`，执行窗口结束（或收盘）评估价 `C`，显性费用 `F`（若是卖出方向，前两项价差符号整体取反）：
+结合 <LessonLink slug="03-order-types-twap-vwap">03 课</LessonLink> 的拆单权衡：撤单未成交虽然省了佣金，但可能错过了大涨（机会成本）。以**买入方向**为例，设原计划买 `Q` 份、决策时参考价 `P`，实际买到 `q` 份、成交均价 `A`，执行窗口结束（或收盘）评估价 `C`，显性费用 `F`（若是卖出方向，前两项价差符号整体取反）：
 - 理想纸面盈亏：`Q(C − P)`；
 - 真实扣费盈亏：`q(C − A) − F`；
-- 两者之差即为 Perold 执行落差：`q(A − P) + (Q − q)(C − P) + F`（依次对应**成交价偏离 + 未成交机会成本 + 显性费用**）。
+- 两者之差即为 Perold 执行落差：`q(A − P) + (Q − q)(C − P) + F`（依次对应**成交价偏离 + <Term client:visible id="missed-trade">未成交机会成本</Term> + 显性费用**）。
 
 **独立作业**：计划买 100 份，决策价 10，实际只买 60 份，均价 10.1，费用 1。分别用收盘 10.5 和 9.5 复核执行落差。
 
@@ -56,9 +56,9 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
   client:visible
   question="10 万元账户一次调仓中卖出 3 万元旧仓、再买入 3 万元新仓，买和卖单边总成本均为 8 bps（0.08%），这笔调仓合计消耗多少交易成本？"
   options={[
-    { label: "A", text: "48 元（按买卖双边绝对成交额合计 6 万元 × 0.08% 计算）" },
-    { label: "B", text: "24 元（只对买入 3 万元单边收一次费）" },
-    { label: "C", text: "480 元（误把 8 bps 当成 0.8% 计算）" }
+    { label: "A", text: "48 元" },
+    { label: "B", text: "24 元" },
+    { label: "C", text: "480 元" }
   ]}
   correctIndex={0}
   explanation="买卖两笔各产生 3 万元成交额，合计绝对成交额 6 万元（绝对换手 60%）；单边总成本 8 bps（0.0008），合计成本 60,000 × 0.0008 = 48 元（占账户净值 4.8 bps）。"

@@ -21,7 +21,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 很多投资者把 <Term client:visible id="risk-parity">风险平价</Term> 和「最小方差组合」混为一谈，其实两者目标完全不同：
 - **<Term client:visible id="minimum-variance">最小方差（Minimum Variance）</Term>**：目标函数是让整个组合的**总方差最低**，不介意把绝大部分权重压给最稳的资产；
-- **风险平价（ERC）**：目标是让每个资产对组合总风险的**贡献相等**（见 <LessonLink slug="19-multi-strategy-correlation-risk-parity">第 19 课</LessonLink>）。
+- **风险平价（ERC）**：目标是让每个资产对组合总风险的**贡献相等**（见 <LessonLink slug="19-multi-strategy-correlation-risk-parity">19 课</LessonLink>）。
 
 设资产 A 年化波动率 `10%`、资产 B 为 `20%`，权重分别为 `w` 和 `1 − w`，<Term client:visible id="covariance">协方差</Term> `c = ρσ_Aσ_B`，组合方差为 `V(w) = w²σ_A² + (1 − w)²σ_B² + 2w(1 − w)c`。对 `w` 求导令其为零，得到无约束闭式解：
 
@@ -55,9 +55,9 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
   client:visible
   question="在两资产、禁止卖空（权重限制在 0%–100%）的最小方差优化中，若无约束闭式解算得资产 A 权重为 120%（即同时卖空 20% 的资产 B），禁止卖空后的最优解是多少？"
   options={[
-    { label: "A", text: "120%（继续沿用无约束闭式解）" },
-    { label: "B", text: "100%（凸二次抛物线在可行区间 [0%, 100%] 上距离顶点 120% 最近的端点）" },
-    { label: "C", text: "50%（退回等权配置）" }
+    { label: "A", text: "120%（沿用无约束闭式解并融资买入）" },
+    { label: "B", text: "100%（可行区间内最接近顶点的端点）" },
+    { label: "C", text: "50%（放弃方差优化退回等权配置）" }
   ]}
   correctIndex={1}
   explanation="两资产方差是关于单变量 w 的严格凸二次函数，无约束最优解 120% 落在可行区间右侧之外，因此区间 [0%, 100%] 上函数值最小的点必为右端点 100%。"
