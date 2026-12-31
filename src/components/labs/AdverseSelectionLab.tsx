@@ -281,6 +281,8 @@ export default function AdverseSelectionLab() {
           <svg
             viewBox={`0 0 ${width} ${height}`}
             className="w-full h-auto min-w-[420px] select-none"
+            role="img"
+            aria-label="不同价差与成交后价格变化下的做市商 Markout 曲线"
           >
             {/* Horizontal grid lines */}
             {[-10, -5, 0, 2.5, 5].map((tick) => {

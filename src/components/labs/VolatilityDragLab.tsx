@@ -159,7 +159,7 @@ export default function VolatilityDragLab() {
                 <span className="text-rose-600 dark:text-rose-400">● 3x 杠杆 ETF</span>
               </div>
             </div>
-            <svg viewBox="0 0 530 205" className="w-full h-auto select-none">
+            <svg viewBox="0 0 530 205" className="w-full h-auto select-none" role="img" aria-label="1x 现货与 2x、3x 杠杆 ETF 净值路径对比图">
               {[100, 75, 50, 25, 0].map((v) => {
                 const y = 18 + ((125 - v) / 125) * 164;
                 return (
@@ -283,7 +283,7 @@ export default function VolatilityDragLab() {
                 {(rollSim.finalFut - 100).toFixed(1)}%）
               </span>
             </div>
-            <svg viewBox="0 0 530 205" className="w-full h-auto select-none">
+            <svg viewBox="0 0 530 205" className="w-full h-auto select-none" role="img" aria-label="现货与连续换月期货基金净值对比图">
               {[120, 100, 80, 60].map((v) => {
                 const y = 18 + ((130 - v) / 80) * 164;
                 return (

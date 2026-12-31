@@ -22,9 +22,9 @@ const readings = [
   ...RUST_CURRICULUM.map(c => ({ code: c.chapterCode, path: `/rust/${c.slug}/`, title: c.title })),
 ];
 ---
-<BaseLayout title={project.title} description={project.brief}>
+<BaseLayout title={project.title} description={project.brief} skipTo="main-content">
   <SiteHeader section={`实践项目 · ${project.title}`} />
-  <main class="workbook">
+  <main id="main-content" tabindex="-1" class="workbook">
     <StudyNav books />
     <h1>{project.title}</h1>
     <p>{project.brief}</p>

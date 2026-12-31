@@ -29,9 +29,9 @@ const ids = {
   concepts: collectConcepts(chapters),
 };
 ---
-<BaseLayout title="学习仪表盘">
+<BaseLayout title="学习仪表盘" skipTo="main-content">
   <SiteHeader section="学习仪表盘" />
-  <main class="workbook">
+  <main id="main-content" tabindex="-1" class="workbook">
     <StudyNav books />
     <h1>学习仪表盘</h1>
     <p>按章节查看阅读和答题进度。只有已答题计入正确率，未答题不会记为错误。</p>

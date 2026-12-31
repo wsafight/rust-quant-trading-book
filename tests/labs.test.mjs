@@ -139,6 +139,112 @@ test('example values and breach guidance match lesson instructions', () => {
   click('丢旧保新'); assert.match(text(), /物理下界/);
 });
 
+test('previously untested labs match lesson reference values and completion ids', () => {
+  mount('labs/ExpectancyLab');
+  assert.match(text(), /单笔净期望 -0\.400 元 · 十笔期望 -4\.00 元/);
+  assert.match(text(), /盈亏平衡胜率 93\.08%/);
+  setInput(0, 50);
+  assert.match(text(), /单笔净期望 -5\.600 元/);
+
+  mount('labs/MeanIntervalLab');
+  assert.match(text(), /均值区间 \[-0\.19, 0\.79\] 个百分点 · 包含零/);
+  assert.match(text(), /t 统计量 1\.20 · 年化信息比率 IR 0\.69/);
+  setInput(2, 240);
+  assert.match(text(), /均值区间 \[0\.11, 0\.49\] 个百分点 · 不包含零/);
+  assert.match(text(), /t 统计量 3\.10/);
+
+  mount('labs/MomentumRankingLab');
+  assert.match(text(), /A\/B\/C：-4%、-8%、-12% · 横截面第一：A/);
+  assert.match(text(), /时间序列正动量：无，持现金/);
+  setInput(0, 10);
+  assert.match(text(), /A\/B\/C：6%、2%、-2%/);
+  assert.match(text(), /时间序列正动量：A、B/);
+
+  mount('labs/RankIcLab');
+  assert.match(text(), /收益排名 5、2、3、4、1 · 平方差和 32 · Rank IC -0\.60/);
+  setInput(0, 2); setInput(1, 4);
+  assert.match(text(), /平方差和 8 · Rank IC 0\.60/);
+
+  mount('labs/TurnoverLab');
+  assert.match(text(), /10 万元账户成本 40\.00 元 · 净收益 4\.00 bps/);
+  assert.match(text(), /盈亏平衡单边成本：20\.00 bps/);
+  setInput(1, 100);
+  assert.match(text(), /10 万元账户成本 100\.00 元 · 净收益 -2\.00 bps/);
+  assert.match(text(), /盈亏平衡单边成本：8\.00 bps/);
+
+  mount('labs/GridInventoryLab');
+  assert.match(text(), /当前库存 3 份（成本 288 元） · 浮动盈亏 -18 元 · 账户合计 -16 元/);
+  setInput(0, 60); setInput(1, 10);
+  assert.match(text(), /当前库存 10 份（成本 890 元） · 浮动盈亏 -290 元 · 账户合计 -288 元/);
+
+  mount('labs/WalkForwardLab');
+  assert.match(text(), /训练决策日 1–11 · 排除 12–14（清除重叠标签 Purging） · 验证 15–19/);
+  assert.match(text(), /最后一条训练标签截止第 14 日/);
+  setInput(1, 1);
+  assert.match(text(), /训练决策日 1–13 · 排除第 14 日/);
+
+  mount('labs/MinimumVarianceLab');
+  assert.match(text(), /A 无约束 80\.00% · 只做多 80\.00%（组合波动 8\.94%） · 逆波动率 66\.67%（组合波动 9\.43%）/);
+  setInput(1, -0.5);
+  assert.match(text(), /A 无约束 71\.43%/);
+
+  mount('labs/MarketBasicsLab');
+  assert.match(text(), /平均每斤花了 100\.24 元/);
+  setInput(0, 60);
+  assert.match(text(), /平均每斤花了 100\.45 元，比最便宜摊位贵了 \+0\.35 元\/斤/);
+  click('限价单（封顶出价）');
+  assert.match(text(), /你挂了「最多出 100\.0 元」的限价单/);
+  assert.ok(progress.loadProgress().completedLabs.includes('00a-market-basics'));
+
+  mount('labs/TradingBasicsLab');
+  assert.match(text(), /1 bps = ¥5\.00/);
+  assert.match(text(), /-¥100/);
+  assert.match(text(), /¥-4100/);
+  assert.match(text(), /¥5900/);
+  assert.match(text(), /反向波动 18\.8% 触发强平/);
+  setInput(1, 10); setInput(2, -25);
+  assert.match(text(), /触及模拟强平线/);
+  assert.match(text(), /反向波动 9\.3% 触发强平/);
+  assert.ok(progress.loadProgress().completedLabs.includes('00b-trading-basics'));
+
+  mount('labs/ValidationLab');
+  assert.match(text(), /候选 \(2\/5\) 开发段末值 994\.791 · 事前登记 2\/5 基准开发末值 994\.791/);
+  assert.match(text(), /第 13–24 日验证段（已锁定）/);
+  click('按登记的 2/5 规则揭晓验证结果');
+  assert.match(text(), /基准末值 976\.383 · 验证收益 -1\.85% · 现金基准 0%/);
+  assert.ok(progress.loadProgress().completedLabs.includes('project-25'));
+
+  mount('labs/SurvivorshipBiasLab');
+  assert.match(text(), /10 年终值 102\.7 · 年化 \+0\.3%/);
+  assert.match(text(), /已清除全部数据污染（还原真相）/);
+  click('① 幸存者偏差');
+  assert.match(text(), /掺入 1 项数据污染后的“朋友圈战绩”/);
+  assert.match(text(), /10 年终值 203\.3 · 年化 \+7\.4%/);
+  assert.match(text(), /本情景的年化差值为 \+7\.1 个百分点/);
+  assert.ok(progress.loadProgress().completedLabs.includes('08b-survivorship-bias'));
+
+  mount('labs/EtfArbitrageLab');
+  assert.match(text(), /1\.140 元（溢价 \+14\.0%）/);
+  assert.match(text(), /14% 的空气溢价/);
+  assert.match(text(), /-11\.9%/);
+  click('模拟公告');
+  assert.match(text(), /1\.004 元（溢价 \+0\.4%）/);
+  assert.match(text(), /立刻亏掉 ¥11,?930（-11\.9%）/);
+  click('申购通道畅通');
+  assert.match(text(), /把溢价压回 ~0\.4% 以内/);
+  assert.ok(progress.loadProgress().completedLabs.includes('05c-etf-arbitrage'));
+
+  mount('labs/StrategyLandscapeLab');
+  assert.match(text(), /流派档案：CTA 趋势跟踪/);
+  assert.match(text(), /当前身份：推荐/);
+  click('网格震荡交易');
+  assert.match(text(), /流派档案：网格震荡交易/);
+  assert.match(text(), /当前身份：谨慎尝试/);
+  click('头部机构');
+  assert.match(text(), /流派档案：网格震荡交易/);
+  assert.ok(progress.loadProgress().completedLabs.includes('21-strategy-landscape'));
+});
+
 test('regression guards for audit fixes across labs', () => {
   // 1) WorstCaseRiskLab: stale market data must always block, even when Kill Switch is armed and order is reduce-only
   mount('labs/WorstCaseRiskLab');
@@ -1052,7 +1158,7 @@ test('CommandPalette replays queued opens, lazy-loads indexes, and keeps listbox
   window.__quantPaletteQueue = [];
 });
 
-test('AnnotatedCode and Term mark concepts explored and expose explanations', () => {
+test('AnnotatedCode and Term mark concepts explored and expose explanations', async () => {
   mount('ui/AnnotatedCode', {
     title: '示例',
     code: 'let x: i64 = 1;',
@@ -1062,9 +1168,13 @@ test('AnnotatedCode and Term mark concepts explored and expose explanations', ()
   assert.deepEqual(progress.loadProgress().exploredRustConcepts, ['r01-newtype']);
   assert.match(text(), /防止浮点误差/);
 
-  mount('ui/Term', { id: 'tick-size' });
+  mount('ui/Term', { id: 'tick-size', children: '最小价格变动单位 Tick' });
   click('最小价格变动单位 Tick');
   assert.deepEqual(progress.loadProgress().exploredTerms, ['tick-size']);
+  // The glossary index is loaded on demand; wait for the dynamic import to settle.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
   assert.match(text(), /每次有效报价变化的基本刻度/);
 });
 

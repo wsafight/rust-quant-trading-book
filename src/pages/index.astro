@@ -16,11 +16,21 @@ const validLabIds = [
     ),
   ),
 ];
+// Embed only the fields the home progress strip needs. Importing CURRICULUM/GLOSSARY in the
+// client script would ship both full data modules (≈30 KB gzip) just to count completed items.
+const lessonMeta = CURRICULUM.map((lesson) => ({
+  slug: lesson.slug,
+  order: formatLessonOrder(lesson.slug),
+  code: lesson.lessonCode,
+  title: lesson.title,
+}));
+const termIds = GLOSSARY.map((term) => term.id);
 ---
 
 <BaseLayout
   title="零基础量化交易交互指南"
   description={`不懂金融术语、不写一行代码，用菜市场类比与 ${totalLessons} 个浏览器交互沙盒看懂量化交易如何赚钱与避坑`}
+  skipTo="main-content"
 >
   <SiteHeader
     book="quant"
@@ -30,7 +40,7 @@ const validLabIds = [
     paletteLabel="术语词典"
   />
 
-  <main class="mx-auto max-w-6xl px-4 sm:px-6 py-12 space-y-14">
+  <main id="main-content" tabindex="-1" class="mx-auto max-w-6xl px-4 sm:px-6 py-12 space-y-14">
     <!-- Hero -->
     <section class="relative overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-[#0f1621] p-7 sm:p-10 shadow-sm">
       <div class="max-w-3xl">
@@ -78,6 +88,7 @@ const validLabIds = [
       </div>
 
       <!-- Local Progress Summary Strip -->
+      <script id="home-progress-data" type="application/json" set:html={JSON.stringify({ lessons: lessonMeta, terms: termIds })} />
       <div class="mt-8 pt-6 border-t border-slate-200/80 dark:border-slate-800/80 grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4">
           <div class="text-xs text-slate-500">已完成交互课程</div>
@@ -169,6 +180,7 @@ const validLabIds = [
                         </span>
                         <span
                           data-home-badge={lesson.slug}
+                          data-home-minutes={lesson.readMinutes}
                           class="shrink-0 text-[11px] font-mono text-slate-400"
                         >
                           {lesson.readMinutes} min
@@ -214,11 +226,27 @@ const validLabIds = [
 
   <script>
     import { loadProgress, loadLastVisited, resetProgress, PROGRESS_EVENT } from '../lib/progress';
-    import { CURRICULUM, formatLessonOrder } from '../data/curriculum';
-    import { GLOSSARY } from '../data/glossary';
 
-    const total = CURRICULUM.length;
-    const totalTerms = GLOSSARY.length;
+    interface LessonMeta {
+      slug: string;
+      order: string;
+      code: string;
+      title: string;
+    }
+    const dataEl = document.getElementById('home-progress-data');
+    const embedded: { lessons?: LessonMeta[]; terms?: string[] } = (() => {
+      try {
+        return JSON.parse(dataEl?.textContent || '{}');
+      } catch {
+        return {};
+      }
+    })();
+    const lessonList: LessonMeta[] = embedded.lessons ?? [];
+    const termIds: string[] = embedded.terms ?? [];
+    const lessonBySlug = new Map(lessonList.map((lesson) => [lesson.slug, lesson]));
+    const termIdSet = new Set(termIds);
+    const total = lessonList.length;
+    const totalTerms = termIds.length;
     const lessonsEl = document.getElementById('home-lessons-done');
     const labsEl = document.getElementById('home-labs-done');
     const termsEl = document.getElementById('home-terms-done');
@@ -230,12 +258,8 @@ const validLabIds = [
     const renderHomeProgress = () => {
       const p = loadProgress();
       const last = loadLastVisited();
-      const doneLessons = p.completedLessons.filter((s) =>
-        CURRICULUM.some((l) => l.slug === s),
-      ).length;
-      const doneTerms = p.exploredTerms.filter((id) =>
-        GLOSSARY.some((g) => g.id === id),
-      ).length;
+      const doneLessons = p.completedLessons.filter((s) => lessonBySlug.has(s)).length;
+      const doneTerms = p.exploredTerms.filter((id) => termIdSet.has(id)).length;
       const validLabs: string[] = (() => {
         try {
           return JSON.parse(labsEl?.dataset.validLabs || '[]');
@@ -252,14 +276,12 @@ const validLabIds = [
       if (termsEl) termsEl.textContent = `${doneTerms} / ${totalTerms}`;
 
       if (primaryCta) {
-        const lastLesson = last.lessonSlug
-          ? CURRICULUM.find((l) => l.slug === last.lessonSlug)
-          : undefined;
+        const lastLesson = last.lessonSlug ? lessonBySlug.get(last.lessonSlug) : undefined;
         if (lastLesson) {
           const base = primaryCta.dataset.base || '/';
           const normalizedBase = base.endsWith('/') ? base : `${base}/`;
           primaryCta.setAttribute('href', `${normalizedBase}lessons/${lastLesson.slug}/`);
-          primaryCta.textContent = `继续阅读 第 ${formatLessonOrder(lastLesson.slug)} 课（${lastLesson.lessonCode}）：${lastLesson.title} →`;
+          primaryCta.textContent = `继续阅读 第 ${lastLesson.order} 课（${lastLesson.code}）：${lastLesson.title} →`;
         } else {
           primaryCta.setAttribute('href', defaultCtaHref);
           primaryCta.textContent = defaultCtaText;
@@ -268,13 +290,12 @@ const validLabIds = [
 
       document.querySelectorAll<HTMLElement>('[data-home-badge]').forEach((el) => {
         const slug = el.dataset.homeBadge || '';
-        const item = CURRICULUM.find((l) => l.slug === slug);
         if (p.completedLessons.includes(slug)) {
           el.textContent = '✓ 已完成';
           el.classList.remove('text-slate-400');
           el.classList.add('text-emerald-600', 'dark:text-emerald-400', 'font-semibold');
-        } else if (item) {
-          el.textContent = `${item.readMinutes} min`;
+        } else if (el.dataset.homeMinutes) {
+          el.textContent = `${el.dataset.homeMinutes} min`;
           el.classList.add('text-slate-400');
           el.classList.remove('text-emerald-600', 'dark:text-emerald-400', 'font-semibold');
         }

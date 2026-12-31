@@ -170,7 +170,7 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
     const lessonItems: SearchResultItem[] = curriculum.filter((l) => {
       if (!q) return true;
       const order = formatLessonOrder(l.slug);
-      return [`第${order}课`, `第 ${order} 课`, `#${order}`, order, l.lessonCode, l.title, l.subtitle, l.quantCore, l.labName, l.stageName]
+      return [`第${order}课`, `第 ${order} 课`, `#${order}`, order, l.lessonCode, l.title, l.subtitle, ...l.quantFocus, l.labName, l.stageName]
         .join(' ')
         .toLowerCase()
         .includes(q);

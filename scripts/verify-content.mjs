@@ -84,7 +84,7 @@ function checkMetadataSync(entries, mdxDir, linkKey, targetSet) {
       continue;
     }
     for (const [key, value] of Object.entries(entry)) {
-      if (['slug', 'quantCore', 'status', 'rustLinkKind'].includes(key)) continue;
+      if (['slug', 'status', 'rustLinkKind'].includes(key)) continue;
       if (!isDeepStrictEqual(value, metadata?.[key])) {
         errors.push(`${key} mismatch for ${slug}: data=${JSON.stringify(value)} vs mdx=${JSON.stringify(metadata?.[key])}`);
       }
@@ -136,16 +136,22 @@ for (const f of srcFiles.filter((p) => /\.(mdx|ts|tsx|astro)$/.test(p))) {
   }
 }
 
-// 5. Disallow hardcoded root-relative internal links that break under SITE_BASE
+// 5. Disallow hardcoded root-relative internal links that break under SITE_BASE.
+// Cover every route (lessons, rust, projects, review, progress, root) and both JSX and Markdown syntax.
+const rootRelativePatterns = [
+  /\]\(\/(?!\/)/g,
+  /(?:href|src|action)\s*=\s*(?:["']|\{\s*[`"'])\/(?!\/)/g,
+  /window\.location\.href\s*=\s*["']\/(?!\/)/g,
+  /location\.(?:assign|replace)\(\s*["']\/(?!\/)/g,
+];
 for (const f of srcFiles.filter((p) => /\.(mdx|ts|tsx|astro)$/.test(p))) {
-  const lines = fs.readFileSync(f, 'utf8').split('\n');
-  lines.forEach((line, idx) => {
-    if (/(\]\(\/(lessons|rust)|href=["']\/(lessons|rust|favicon)|window\.location\.href\s*=\s*["']\/)/.test(line)) {
-      if (!line.includes('withBase') && !line.includes('normalizedBase')) {
-        errors.push(`Hardcoded root-relative URL at ${f}:${idx + 1}: ${line.trim()}`);
-      }
+  const content = fs.readFileSync(f, 'utf8');
+  for (const pattern of rootRelativePatterns) {
+    for (const match of content.matchAll(pattern)) {
+      const line = content.slice(0, match.index).split('\n').length;
+      errors.push(`Hardcoded root-relative URL at ${f}:${line}: ${match[0].trim()}`);
     }
-  });
+  }
 }
 
 // 6. Verify every interactive lab registers a unique non-empty markLabComplete ID

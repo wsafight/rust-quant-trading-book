@@ -5,9 +5,9 @@ import StudyNav from '../../components/ui/StudyNav.astro';
 import { PROJECTS } from '../../data/projects';
 import { withBase } from '../../lib/url';
 ---
-<BaseLayout title="实践项目中心">
+<BaseLayout title="实践项目中心" skipTo="main-content">
   <SiteHeader section="实践项目中心" />
-  <main class="mx-auto max-w-4xl px-5 py-10">
+  <main id="main-content" tabindex="-1" class="mx-auto max-w-4xl px-5 py-10">
     <StudyNav books />
     <h1 class="mt-8 text-3xl font-bold">实践项目中心</h1>
     <p class="mt-4 max-w-2xl leading-7">选一份交付物，从原始记录开始复算。项目相互独立，使用合成数据，不接入交易账户。通过验收后请下载报告，本机只记录哪些项目已通过。</p>

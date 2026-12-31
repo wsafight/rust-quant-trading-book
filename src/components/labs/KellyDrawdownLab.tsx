@@ -136,7 +136,7 @@ export default function KellyDrawdownLab() {
         </div>
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0b1017] p-3">
-          <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto">
+          <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto" role="img" aria-label="不同仓位比例下 40 笔样本的净值路径">
             <line x1={padL} x2={width - padR} y1={yScale(100)} y2={yScale(100)} stroke="#64748b" strokeDasharray="4 4" strokeWidth={1} />
             <path d={path} fill="none" stroke={isOverLeveraged ? '#f43f5e' : '#10b981'} strokeWidth={2.5} strokeLinejoin="round" />
             <text x={padL - 6} y={yScale(100) + 3} textAnchor="end" className="fill-slate-400 font-mono text-[10px]">100</text>

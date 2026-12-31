@@ -215,7 +215,7 @@ export default function AlphaDecayMonitorLab() {
             </span>
           </div>
         </div>
-        <svg viewBox="0 0 530 205" className="w-full h-auto select-none">
+        <svg viewBox="0 0 530 205" className="w-full h-auto select-none" role="img" aria-label="策略 Alpha 衰减监控与预测带告警图">
           {[sim.maxV, 100, sim.minV].map((v, i) => {
             const y = 18 + ((sim.maxV - v) / Math.max(1, sim.maxV - sim.minV)) * 168;
             return (

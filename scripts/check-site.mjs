@@ -13,15 +13,19 @@ for (const file of readdirSync('dist', { recursive: true }).filter(file => file.
   const pathname = `${base}/${file.replace(/index\.html$/, '')}`;
   const { window } = new JSDOM(readFileSync(`dist/${file}`, 'utf8'), { url: `https://example.test${pathname}` });
   const { document } = window;
-  const ids = new Set([...document.querySelectorAll('[id]')].map(el => el.id));
+  const idList = [...document.querySelectorAll('[id]')].map(el => el.id);
+  assert.equal(new Set(idList).size, idList.length, `Duplicate id in ${file}`);
+  const ids = new Set(idList);
   pages.set(pathname.replace(/\/$/, ''), ids);
+  const skipLink = document.querySelector('body > a[href^="#"]');
+  assert.ok(skipLink && skipLink.textContent.includes('跳到正文'), `Missing skip link in ${file}`);
+  const skipTarget = skipLink.getAttribute('href').slice(1);
+  assert.ok(document.getElementById(skipTarget), `Missing skip-link target #${skipTarget} in ${file}`);
   if (/^(lessons|rust)\/.+\/index\.html$/.test(file)) {
     assert.equal(document.querySelectorAll('[id^="quiz-"]').length, 1, file);
     assert.ok(document.querySelector('details a[href^="https://"]'), file);
-    const skipLink = document.querySelector('body > a[href^="#"]');
-    assert.ok(skipLink && skipLink.textContent.includes('跳到正文'), `Missing skip link in ${file}`);
     const mainId = file.startsWith('lessons/') ? 'lesson-main' : 'rust-main';
-    assert.ok(document.getElementById(mainId), `Missing skip-link target ${mainId} in ${file}`);
+    assert.equal(skipTarget, mainId, `Skip link should target ${mainId} in ${file}`);
   }
   const canonical = document.querySelector('link[rel="canonical"]');
   if (canonical) {
@@ -43,6 +47,18 @@ for (const file of readdirSync('dist', { recursive: true }).filter(file => file.
   if (file === 'progress/index.html') {
     assert.ok(document.querySelector('input[type="file"]'), 'Missing backup control');
     assert.ok(document.body.innerHTML.includes('lab-order-book') && document.body.innerHTML.includes('r02-btreemap'), 'Missing backup ID lists');
+  }
+  if (file === 'index.html') {
+    const data = JSON.parse(document.getElementById('home-progress-data')?.textContent || '{}');
+    assert.ok(data.lessons?.length > 0 && data.terms?.length > 0, 'Missing embedded homepage progress data');
+    assert.equal(data.lessons[0].order, '01', 'Homepage lesson metadata order mismatch');
+  }
+  if (file === 'rust/index.html') {
+    const dataEl = document.getElementById('rust-progress-data');
+    const chapters = JSON.parse(dataEl?.dataset.chapters || '[]');
+    const trackA = JSON.parse(dataEl?.dataset.trackA || '[]');
+    const trackB = JSON.parse(dataEl?.dataset.trackB || '[]');
+    assert.ok(chapters.length > 0 && trackA.length > 0 && trackB.length > 0, 'Missing embedded rust progress data');
   }
   for (const element of document.querySelectorAll('a[href]')) {
     const link = new URL(element.href);

@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::domain::{ClientOrderId, ExecutionKey, PriceTicks, QtyLots, Side};
@@ -151,6 +151,8 @@ pub struct SimulatedVenue {
     account: String,
     instrument: String,
     orders: BTreeMap<ClientOrderId, WorkingOrder>,
+    /// Non-terminal order ids only, so `on_market` does not scan the full historical book.
+    active: BTreeSet<ClientOrderId>,
     reports: Vec<TimedVenueReport>,
     next_sequence: u64,
     next_execution: u64,
@@ -167,6 +169,7 @@ impl SimulatedVenue {
             account: account.into(),
             instrument: instrument.into(),
             orders: BTreeMap::new(),
+            active: BTreeSet::new(),
             reports: Vec::new(),
             next_sequence: 0,
             next_execution: 0,
@@ -209,6 +212,7 @@ impl SimulatedVenue {
             .ok_or(SimulatorError::ArithmeticOverflow)?;
         let sequence = self.reserve_report_sequence()?;
         let client_order_id = request.client_order_id.clone();
+        self.active.insert(client_order_id.clone());
         self.orders.insert(
             client_order_id.clone(),
             WorkingOrder {
@@ -297,11 +301,12 @@ impl SimulatedVenue {
         let mut newly_resting = Vec::new();
         let mut available_trade_lots = observation.trade.map_or(0, |trade| trade.qty.get());
         let mut external_consumed_by_price = BTreeMap::new();
-        // Only active orders participate in matching; terminal/historic orders must not
-        // keep growing the per-tick sort cost.
+        // Only active orders participate in matching; terminal/historic orders stay in
+        // `orders` for reconciliation but are not scanned or sorted on every tick.
         let mut orders: Vec<_> = self
-            .orders
+            .active
             .iter()
+            .filter_map(|id| self.orders.get(id).map(|order| (id, order)))
             .filter(|(_, order)| {
                 order.remaining_lots > 0
                     && observation.at_ns >= order.accepted_at_ns
@@ -449,6 +454,15 @@ impl SimulatedVenue {
                 order.resting = true;
             }
         }
+        // Drop filled or cancel-effective orders from the active index once they are terminal.
+        self.active.retain(|client_order_id| {
+            self.orders.get(client_order_id).is_some_and(|order| {
+                order.remaining_lots > 0
+                    && !order
+                        .cancel_effective_at_ns
+                        .is_some_and(|effective| observation.at_ns >= effective)
+            })
+        });
         self.next_execution = next_execution;
         self.next_sequence = next_sequence;
         self.last_market_ns = observation.at_ns;
@@ -660,6 +674,49 @@ mod tests {
             qty: qty(qty_lots),
             queue_ahead_lots: 0,
         }
+    }
+
+    #[test]
+    fn terminal_orders_leave_the_active_index_but_remain_reconcilable() {
+        let mut venue = SimulatedVenue::new(config(FillModel::Touch), "SIM", "paper", "BTC");
+        let filled_id = ClientOrderId::new("order-filled").unwrap();
+        venue
+            .submit(request("order-filled", Side::Buy, 100, 2), 0)
+            .unwrap();
+        assert_eq!(venue.active.len(), 1);
+        venue
+            .on_market(MarketObservation {
+                at_ns: 10,
+                best_bid: price(99),
+                best_ask: price(100),
+                trade: None,
+            })
+            .unwrap();
+        assert!(venue.active.is_empty());
+        assert_eq!(
+            venue.reconcile(&filled_id, 10).unwrap().status,
+            VenueOrderStatus::Filled
+        );
+
+        let cancelled_id = ClientOrderId::new("order-cancelled").unwrap();
+        venue
+            .submit(request("order-cancelled", Side::Buy, 100, 2), 20)
+            .unwrap();
+        venue.cancel(&cancelled_id, 30).unwrap();
+        assert_eq!(venue.active.len(), 1);
+        venue
+            .on_market(MarketObservation {
+                at_ns: 40,
+                best_bid: price(99),
+                best_ask: price(101),
+                trade: None,
+            })
+            .unwrap();
+        assert!(venue.active.is_empty());
+        assert_eq!(
+            venue.reconcile(&cancelled_id, 40).unwrap().status,
+            VenueOrderStatus::Cancelled
+        );
     }
 
     #[test]

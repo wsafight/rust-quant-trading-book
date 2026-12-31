@@ -117,7 +117,7 @@ export default function BacktestModelsLab() {
         </div>
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0b1017] p-3">
-          <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto">
+          <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto" role="img" aria-label="Touch、L2Queue 与 TradeThrough 三种成交模型的收益路径对比图">
             <line x1={padL} x2={width - padR} y1={y(100)} y2={y(100)} stroke="#64748b" strokeDasharray="4 4" strokeWidth={1} />
             <path d={toPath(sim.touch)} fill="none" stroke="#10b981" strokeWidth={2.5} />
             <path d={toPath(sim.l2Queue)} fill="none" stroke="#0ea5e9" strokeWidth={2.75} />

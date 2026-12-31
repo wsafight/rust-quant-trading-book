@@ -6,11 +6,20 @@ import { RUST_CURRICULUM, RUST_PARTS } from '../../data/rustCurriculum';
 import { withBase } from '../../lib/url';
 
 const totalChapters = RUST_CURRICULUM.length;
+const trackASlugs = RUST_CURRICULUM.filter((c) => c.part === 0 || c.part === 5).map((c) => c.slug);
+const trackBSlugs = RUST_CURRICULUM.filter((c) => c.part <= 4).map((c) => c.slug);
+// Embed only what the progress strip needs instead of shipping the full curriculum module.
+const chapterMeta = RUST_CURRICULUM.map((c) => ({
+  slug: c.slug,
+  code: c.chapterCode,
+  title: c.title,
+}));
 ---
 
 <BaseLayout
   title="Rust 量化系统代码实战"
   description="浏览器零环境在线点读的 Rust 量化交易引擎实战书，并附完整本地 Cargo 离线实战工程与边界回归测试"
+  skipTo="main-content"
 >
   <SiteHeader
     book="rust"
@@ -20,7 +29,7 @@ const totalChapters = RUST_CURRICULUM.length;
     paletteLabel="Rust 图谱"
   />
 
-  <main class="mx-auto max-w-6xl px-4 sm:px-6 py-12 space-y-14">
+  <main id="main-content" tabindex="-1" class="mx-auto max-w-6xl px-4 sm:px-6 py-12 space-y-14">
     <!-- Hero -->
     <section class="relative overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-[#0f1621] p-7 sm:p-10 shadow-sm">
       <div class="max-w-3xl">
@@ -61,14 +70,20 @@ const totalChapters = RUST_CURRICULUM.length;
       </div>
 
       <!-- Progress Strip -->
-      <div class="mt-8 pt-6 border-t border-slate-200/80 dark:border-slate-800/80 grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div
+        id="rust-progress-data"
+        data-chapters={JSON.stringify(chapterMeta)}
+        data-track-a={JSON.stringify(trackASlugs)}
+        data-track-b={JSON.stringify(trackBSlugs)}
+        class="mt-8 pt-6 border-t border-slate-200/80 dark:border-slate-800/80 grid grid-cols-1 sm:grid-cols-3 gap-4"
+      >
         <div class="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4">
           <div class="text-xs text-slate-500">已完成 Rust 实战章</div>
           <div id="rust-home-done" class="mt-1 font-mono text-2xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
             0 / {totalChapters}
           </div>
           <div id="rust-home-tracks" class="mt-1 font-mono text-[11px] text-slate-500 dark:text-slate-400">
-            路线 A：0 / 9 · 路线 B：0 / 15
+            路线 A：0 / {trackASlugs.length} · 路线 B：0 / {trackBSlugs.length}
           </div>
         </div>
         <div class="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4">
@@ -158,6 +173,7 @@ const totalChapters = RUST_CURRICULUM.length;
                         </span>
                         <span
                           data-rust-home-badge={chapter.slug}
+                          data-rust-minutes={chapter.readMinutes}
                           class="text-[11px] font-mono text-slate-400"
                         >
                           {chapter.readMinutes} min
@@ -189,11 +205,31 @@ const totalChapters = RUST_CURRICULUM.length;
 
   <script>
     import { loadProgress, loadLastVisited, resetProgress, PROGRESS_EVENT } from '../../lib/progress';
-    import { RUST_CURRICULUM } from '../../data/rustCurriculum';
 
-    const total = RUST_CURRICULUM.length;
-    const trackASlugs = RUST_CURRICULUM.filter((c) => c.part === 0 || c.part === 5).map((c) => c.slug);
-    const trackBSlugs = RUST_CURRICULUM.filter((c) => c.part <= 4).map((c) => c.slug);
+    interface ChapterMeta {
+      slug: string;
+      code: string;
+      title: string;
+    }
+    const dataEl = document.getElementById('rust-progress-data');
+    const chapterList: ChapterMeta[] = (() => {
+      try {
+        return JSON.parse(dataEl?.dataset.chapters || '[]');
+      } catch {
+        return [];
+      }
+    })();
+    const parseSlugs = (raw?: string): string[] => {
+      try {
+        return JSON.parse(raw || '[]');
+      } catch {
+        return [];
+      }
+    };
+    const trackASlugs = parseSlugs(dataEl?.dataset.trackA);
+    const trackBSlugs = parseSlugs(dataEl?.dataset.trackB);
+    const chapterBySlug = new Map(chapterList.map((chapter) => [chapter.slug, chapter]));
+    const total = chapterList.length;
     const doneEl = document.getElementById('rust-home-done');
     const tracksEl = document.getElementById('rust-home-tracks');
     const conceptsEl = document.getElementById('rust-home-concepts');
@@ -205,9 +241,7 @@ const totalChapters = RUST_CURRICULUM.length;
     const render = () => {
       const p = loadProgress();
       const last = loadLastVisited();
-      const doneCount = p.completedRustChapters.filter((s) =>
-        RUST_CURRICULUM.some((c) => c.slug === s),
-      ).length;
+      const doneCount = p.completedRustChapters.filter((s) => chapterBySlug.has(s)).length;
       if (doneEl) doneEl.textContent = `${doneCount} / ${total}`;
       if (tracksEl) {
         const doneA = p.completedRustChapters.filter((s) => trackASlugs.includes(s)).length;
@@ -217,14 +251,12 @@ const totalChapters = RUST_CURRICULUM.length;
       if (conceptsEl) conceptsEl.textContent = `${p.exploredRustConcepts.length} 项`;
 
       if (primaryCta) {
-        const lastChapter = last.rustSlug
-          ? RUST_CURRICULUM.find((c) => c.slug === last.rustSlug)
-          : undefined;
+        const lastChapter = last.rustSlug ? chapterBySlug.get(last.rustSlug) : undefined;
         if (lastChapter) {
           const base = primaryCta.dataset.base || '/';
           const normalizedBase = base.endsWith('/') ? base : `${base}/`;
           primaryCta.setAttribute('href', `${normalizedBase}rust/${lastChapter.slug}/`);
-          primaryCta.textContent = `继续阅读 ${lastChapter.chapterCode}：${lastChapter.title} →`;
+          primaryCta.textContent = `继续阅读 ${lastChapter.code}：${lastChapter.title} →`;
         } else {
           primaryCta.setAttribute('href', defaultCtaHref);
           primaryCta.textContent = defaultCtaText;
@@ -233,13 +265,12 @@ const totalChapters = RUST_CURRICULUM.length;
 
       document.querySelectorAll<HTMLElement>('[data-rust-home-badge]').forEach((el) => {
         const slug = el.dataset.rustHomeBadge || '';
-        const item = RUST_CURRICULUM.find((c) => c.slug === slug);
         if (p.completedRustChapters.includes(slug)) {
           el.textContent = '✓ 已完成';
           el.classList.remove('text-slate-400');
           el.classList.add('text-amber-600', 'dark:text-amber-400', 'font-semibold');
-        } else if (item) {
-          el.textContent = `${item.readMinutes} min`;
+        } else if (el.dataset.rustMinutes) {
+          el.textContent = `${el.dataset.rustMinutes} min`;
           el.classList.add('text-slate-400');
           el.classList.remove('text-amber-600', 'dark:text-amber-400', 'font-semibold');
         }
