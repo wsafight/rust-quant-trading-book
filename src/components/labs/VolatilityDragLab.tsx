@@ -3,7 +3,7 @@ import { markLabComplete } from '../../lib/progress';
 
 export default function VolatilityDragLab() {
   const [tab, setTab] = useState<'lev-etf' | 'futures-roll'>('lev-etf');
-  const [dailySwing, setDailySwing] = useState<number>(4); // ±% daily oscillation
+  const [dailySwing, setDailySwing] = useState<number>(4);
   const [days, setDays] = useState<number>(120);
   const [monthlyRollPct, setMonthlyRollPct] = useState<number>(1.5); // + = contango cost, - = backwardation yield
 
@@ -21,8 +21,8 @@ export default function VolatilityDragLab() {
     for (let d = 1; d <= days; d += 1) {
       const r = d % 2 === 1 ? up : down;
       s1.push(s1[d - 1] * (1 + r));
-      s2.push(Math.max(0.5, s2[d - 1] * (1 + 2 * r)));
-      s3.push(Math.max(0.5, s3[d - 1] * (1 + 3 * r)));
+      s2.push(s2[d - 1] * (1 + 2 * r));
+      s3.push(s3[d - 1] * (1 + 3 * r));
     }
 
     return {
@@ -41,7 +41,7 @@ export default function VolatilityDragLab() {
     const fut: number[] = [100];
     for (let m = 1; m <= months; m += 1) {
       spot.push(100);
-      fut.push(Math.max(10, fut[m - 1] * (1 - monthlyRollPct / 100)));
+      fut.push(fut[m - 1] / (1 + monthlyRollPct / 100));
     }
     return { spot, fut, finalFut: fut[fut.length - 1] };
   }, [monthlyRollPct]);
@@ -110,10 +110,10 @@ export default function VolatilityDragLab() {
             <label className="block space-y-1.5">
               <div className="flex justify-between text-xs">
                 <span className="text-slate-600 dark:text-slate-300 font-medium">
-                  标的每日来回震荡幅度（两天回到原点）
+                  第一天涨幅（次日回到原点）
                 </span>
                 <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
-                  ±{dailySwing}% / 天
+                  +{dailySwing}%
                 </span>
               </div>
               <input
@@ -167,7 +167,7 @@ export default function VolatilityDragLab() {
             </div>
             <svg viewBox="0 0 530 205" className="w-full h-auto select-none">
               {[100, 75, 50, 25, 0].map((v) => {
-                const y = 18 + ((115 - v) / 115) * 164;
+                const y = 18 + ((125 - v) / 125) * 164;
                 return (
                   <g key={v}>
                     <line
@@ -194,19 +194,19 @@ export default function VolatilityDragLab() {
                 fill="none"
                 stroke="#10b981"
                 strokeWidth={2.2}
-                points={buildPolyline(levSim.s1, 0, 115)}
+                points={buildPolyline(levSim.s1, 0, 125)}
               />
               <polyline
                 fill="none"
                 stroke="#0ea5e9"
                 strokeWidth={2.2}
-                points={buildPolyline(levSim.s2, 0, 115)}
+                points={buildPolyline(levSim.s2, 0, 125)}
               />
               <polyline
                 fill="none"
                 stroke="#f43f5e"
                 strokeWidth={2.5}
-                points={buildPolyline(levSim.s3, 0, 115)}
+                points={buildPolyline(levSim.s3, 0, 125)}
               />
             </svg>
           </div>
@@ -245,7 +245,7 @@ export default function VolatilityDragLab() {
             <label className="block space-y-1.5">
               <div className="flex justify-between text-xs">
                 <span className="text-slate-600 dark:text-slate-300 font-medium">
-                  每月换月时的远月升贴水（正值 = 远月更贵/升水 Contango）
+                  月初远月相对现货溢价（月底收敛）
                 </span>
                 <span
                   className={`font-mono font-bold ${
@@ -256,7 +256,7 @@ export default function VolatilityDragLab() {
                         : 'text-slate-600 dark:text-slate-300'
                   }`}
                 >
-                  {monthlyRollPct > 0 ? `+${monthlyRollPct.toFixed(1)}% 升水损耗` : monthlyRollPct < 0 ? `${monthlyRollPct.toFixed(1)}% 贴水展期收益` : '0.0% 平水'}
+                  {monthlyRollPct > 0 ? `+${monthlyRollPct.toFixed(1)}% 升水` : monthlyRollPct < 0 ? `${monthlyRollPct.toFixed(1)}% 贴水` : '0.0% 平水'}
                 </span>
               </div>
               <input
@@ -332,8 +332,7 @@ export default function VolatilityDragLab() {
 
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/8 px-4 py-3 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
             <strong>为什么原油/商品期货基金常“跑输油价”？</strong>
-            期货合约每月到期必须把便宜的近月合约卖掉、换成更贵的远月合约（升水 Contango），就像每个月被迫高价续租——哪怕一年后油价一分没跌，你的基金净值也可能悄悄蒸发{' '}
-            <strong>{Math.max(0, 100 - rollSim.finalFut).toFixed(1)}%</strong>。
+            若现货不变，每月按相同溢价开仓、月底收敛，净值每月乘以 1 / (1 + 溢价率)。损益来自持有期间的价格变动，换月时不再额外扣一次价差。
           </div>
         </div>
       )}

@@ -250,3 +250,11 @@ test('ETF grid obeys caps and funds both trade legs and fees without borrowing',
   setInput(4,'流动性冲击','select');
   assert.equal(document.querySelector('a[download]'),null);
 });
+
+test('monthly futures convergence divides by the entry price, including backwardation', () => {
+  mount('labs/VolatilityDragLab'); click('实验二');
+  for (const premium of [1.8, 0, -1.5]) {
+    setInput(0,premium);
+    assert.ok(text().includes(`年底净值：${(100/(1+premium/100)**12).toFixed(1)}`));
+  }
+});

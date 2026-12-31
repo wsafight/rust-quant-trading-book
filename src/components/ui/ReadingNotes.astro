@@ -5,6 +5,7 @@ const papers = {
   market: ['上交所：交易规则与适用范围', 'https://www.sse.com.cn/lawandrules/sselawsrules/trade/universal/'],
   us: ['FINRA：美股日内交易和账户限制', 'https://www.finra.org/investors/insights/frequent-intraday-trading'],
   etf: ['上交所：ETF 专栏，按产品核对申赎与公告', 'https://www.sse.com.cn/assortment/fund/etf/home/'],
+  oil: ['EIA（2020-04-27）· WTI 近月期货负价格、交割与仓储', 'https://www.eia.gov/todayinenergy/detail.php?id=43495'],
   leveraged: ['FINRA：杠杆与反向产品的每日重置', 'https://www.finra.org/investors/insights/lowdown-leveraged-and-inverse-exchange-traded-products'],
   funding: ['Bybit：资金费用计算（单一场所示例）', 'https://www.bybit.com/en/help-center/article/Funding-fee-calculation'],
   margin: ['Bybit：USDT 合约强平价与保证金模式', 'https://www.bybit.com/en/help-center/article/Liquidation-Price-USDT-Contract'],
@@ -26,7 +27,7 @@ const papers = {
 const topics: Record<string, (keyof typeof papers)[]> = {
   '00A': ['market'], '00B': ['market', 'margin'], '00C': ['etf', 'allocation'], '00D': ['market'], '00E': ['market', 'us', 'etf'],
   '01': ['market', 'ofi'], '02': ['ofi'], '03': ['market', 'fix'], '04': ['depth'],
-  '05': ['funding', 'margin'], '05B': ['leveraged'], '05C': ['etf'], '05D': ['allocation'],
+  '05': ['funding', 'margin'], '05B': ['leveraged', 'oil'], '05C': ['etf'], '05D': ['allocation'],
   '06': ['kelly', 'sharpe'], '06B': ['kelly'], '06C': ['kelly'], '06D': ['sharpe'], '07': ['fix'],
   '09': ['research', 'fdr'], '10': ['ofi'], '11': ['fix'], '12': ['fix'], '13': ['depth', 'fix'], '14': ['rust'], '15': ['tokio'], '16': ['fix'],
   '17': ['ofi'], '17B': ['ofi', 'research'], '18': ['pairs'], '18B': ['momentum'], '18C': ['momentum', 'research'], '18E': ['momentum'],

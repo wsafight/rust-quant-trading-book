@@ -288,8 +288,8 @@ export const GLOSSARY: GlossaryEntry[] = [
   {
     id: 'contango-roll',
     term: '期货升水与展期损耗（Contango）',
-    short: '商品期货远月合约常比近月贵，期货基金每月到期卖便宜近月、买更贵远月换仓时产生的持续移仓损耗。',
-    analogy: '就像每个月到期必须退掉便宜老房、被迫搬进更贵新房，哪怕房价没变，每次搬家都在悄悄掏钱。',
+    short: '远月比近月贵的期限结构。若现货不变，远月价格随到期临近而回落，多头会承受损失。',
+    analogy: '从 102 跌到 100，每单位亏 2；若涨到 105 则赚 3。换仓时的价差不是手续费。',
     category: '合约与账本',
     lessonSlug: '05b-leveraged-etf-futures-roll',
   },
