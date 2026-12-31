@@ -27,6 +27,23 @@ const EMPTY_PROGRESS: LearningProgress = {
   attempts: {},
 };
 
+// The regular reading UI tolerates unavailable storage. Backup must instead fail
+// loudly: an empty fallback could overwrite a valid record on another device.
+export function readStoredProgress() {
+  const raw = window.localStorage.getItem(STORAGE_KEY);
+  const last = window.localStorage.getItem(LAST_VISITED_KEY);
+  const parsed = raw === null ? EMPTY_PROGRESS : JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw Error('Invalid progress');
+  return {
+    progress: { ...EMPTY_PROGRESS, ...parsed } as LearningProgress,
+    lastVisited: (last === null ? {} : JSON.parse(last)) as LastVisited,
+  };
+}
+
+function ids(value: unknown): string[] {
+  return Array.isArray(value) ? [...new Set(value.filter((s): s is string => typeof s === 'string' && !!s))] : [];
+}
+
 export function loadProgress(): LearningProgress {
   if (typeof window === 'undefined') return EMPTY_PROGRESS;
   try {
@@ -39,16 +56,12 @@ export function loadProgress(): LearningProgress {
           /^(stage-|practice-)?R?\d{2}[A-Z]?$/.test(id) && typeof result?.first === 'boolean' && typeof result?.latest === 'boolean',
         ),
       ),
-      completedLessons: Array.isArray(parsed.completedLessons) ? parsed.completedLessons : [],
-      completedProjects: Array.isArray(parsed.completedProjects) ? parsed.completedProjects : [],
-      completedLabs: Array.isArray(parsed.completedLabs) ? parsed.completedLabs : [],
-      exploredTerms: Array.isArray(parsed.exploredTerms) ? parsed.exploredTerms : [],
-      completedRustChapters: Array.isArray(parsed.completedRustChapters)
-        ? parsed.completedRustChapters
-        : [],
-      exploredRustConcepts: Array.isArray(parsed.exploredRustConcepts)
-        ? parsed.exploredRustConcepts
-        : [],
+      completedLessons: ids(parsed.completedLessons),
+      completedProjects: ids(parsed.completedProjects),
+      completedLabs: ids(parsed.completedLabs),
+      exploredTerms: ids(parsed.exploredTerms),
+      completedRustChapters: ids(parsed.completedRustChapters),
+      exploredRustConcepts: ids(parsed.exploredRustConcepts),
     };
   } catch {
     return EMPTY_PROGRESS;

@@ -339,3 +339,20 @@ test('backup round-trips every progress field, rejects bad ids and rolls back qu
   assert.equal(progress.restoreProgress(decoded.progress,decoded.lastVisited),true);
   assert.deepEqual(snapshot(),data);
 });
+
+
+test('export does not silently replace unreadable storage with an empty backup', () => {
+  const {snapshot}=load('src/lib/backup');
+  const key='quant-interactive-progress-v1';
+  window.localStorage.setItem(key,'{bad');
+  assert.throws(()=>snapshot());
+  assert.deepEqual(progress.loadProgress().completedLabs,[]);
+  window.localStorage.setItem(key,JSON.stringify({completedLabs:['lab-order-book']}));
+  assert.deepEqual(snapshot().progress.completedProjects,[]);
+  assert.deepEqual(snapshot().progress.completedLabs,['lab-order-book']);
+  const proto=window.Storage.prototype, original=proto.getItem;
+  try {
+    proto.getItem=()=>{throw Error('denied')};
+    assert.throws(()=>snapshot(),/denied/);
+  } finally {proto.getItem=original;}
+});

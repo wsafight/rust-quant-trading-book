@@ -1,7 +1,7 @@
 import { GLOSSARY } from '../data/glossary';
 import { PROJECTS } from '../data/projects';
 import { topics } from './learning';
-import { loadProgress, loadLastVisited, type LearningProgress, type LastVisited } from './progress';
+import { readStoredProgress, type LearningProgress, type LastVisited } from './progress';
 
 export interface PracticeIds {
   labs: string[];
@@ -12,8 +12,7 @@ export function snapshot() {
   return {
     format: 'quantlab-progress',
     version: 1,
-    progress: loadProgress(),
-    lastVisited: loadLastVisited(),
+    ...readStoredProgress(),
   };
 }
 export type Backup = ReturnType<typeof snapshot>;
