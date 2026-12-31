@@ -231,6 +231,25 @@ for (const code of Object.keys(REVIEW)) if (!codes.has(code)) errors.push(`Orpha
 if (Math.max(...positions) > questions.size / 2) errors.push('One displayed answer position exceeds 50%');
 console.log(`Quiz positions A–D: ${positions.join(' / ')} (${questions.size} questions).`);
 
+const { EXERCISES } = await loadData('src/data/exercises.ts');
+let numeric = 0, patches = 0;
+for (const [code, item] of Object.entries(EXERCISES)) {
+  if (!codes.has(code) || !item.question?.trim() || questions.has(item.question) || !item.explanation?.trim()) {
+    errors.push(`Invalid practice question: ${code}`);
+  }
+  questions.add(item.question);
+  if ('answer' in item) {
+    numeric++;
+    if (!Number.isFinite(item.answer) || !item.unit?.trim()) errors.push(`Invalid calculation: ${code}`);
+  } else {
+    patches++;
+    if (!code.startsWith('R') || !item.broken?.trim() || !Array.isArray(item.fixes) ||
+        !item.fixes.length || !item.fixes.every(s=>s.trim())) errors.push(`Invalid code patch: ${code}`);
+  }
+}
+if (numeric < 32 || patches < 12) errors.push('Missing calculation or code exercises');
+console.log(`${numeric} calculations, ${patches} code repairs; ${questions.size} total questions.`);
+
 if (errors.length > 0) {
   console.error(`Content verification failed with ${errors.length} error(s):`);
   for (const err of errors) console.error(`  - ${err}`);

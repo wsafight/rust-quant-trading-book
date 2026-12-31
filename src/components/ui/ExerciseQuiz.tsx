@@ -1,0 +1,94 @@
+import { useState } from 'react';
+import type { Exercise } from '../../data/exercises';
+import { decimal } from '../../lib/decimal';
+import { recordAnswer } from '../../lib/progress';
+
+export function grade(item: Exercise, raw: string): boolean | null {
+  if (!raw.trim()) return null;
+  if ('answer' in item) {
+    const n = decimal(raw);
+    return n === null ? null : Math.abs(n - item.answer) < 1e-8;
+  }
+  // Only normalize spacing around punctuation, never join two identifiers.
+  const normalize = (s: string) => s.trim().replace(/\s*([.()\[\]<>\-])\s*/g, '$1');
+  return item.fixes.some((s) => normalize(s) === normalize(raw));
+}
+export default function ExerciseQuiz({ item, id }: { item: Exercise; id: string }) {
+  const [raw, setRaw] = useState('');
+  const [invalid, setInvalid] = useState(false);
+  const [result, setResult] = useState<boolean | null>(null);
+  const numeric = 'answer' in item;
+  return (
+    <form
+      id={`quiz-${id}`}
+      className="my-7 scroll-mt-20 rounded-xl border border-teal-600/40 p-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (result !== null) return;
+        const correct = grade(item, raw);
+        if (correct === null) {
+          setInvalid(true);
+          return;
+        }
+        setResult(correct);
+        recordAnswer(id, correct);
+      }}
+    >
+      <strong className="text-sm text-teal-800 dark:text-teal-300">
+        {numeric ? '计算填空 · 只填数字' : 'Rust 纠错 · 只填替换片段，不执行代码'}
+      </strong>
+      <label className="my-3 block font-medium" htmlFor={`input-${id}`}>
+        {item.question}
+      </label>
+      {!numeric && (
+        <pre className="my-3 overflow-x-auto rounded-md bg-slate-200 p-3 text-sm dark:bg-slate-800">
+          <code>{item.broken}</code>
+        </pre>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          id={`input-${id}`}
+          className="w-48 max-w-full rounded-md border px-3 py-2 font-mono"
+          type="text"
+          maxLength={80}
+          spellCheck={false}
+          autoComplete="off"
+          disabled={result !== null}
+          value={raw}
+          onChange={(e) => {
+            setRaw(e.target.value);
+            setInvalid(false);
+          }}
+        />
+        {numeric && <span>{item.unit}</span>}
+        {result === null ? (
+          <button type="submit" className="cursor-pointer rounded-md bg-teal-700 px-4 py-2 text-white">
+            提交答案
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="cursor-pointer underline"
+            onClick={() => {
+              setResult(null);
+              setRaw('');
+            }}
+          >
+            重新作答（保留首答）
+          </button>
+        )}
+      </div>
+      {invalid && (
+        <p role="alert" className="mt-3">
+          {numeric ? '请输入十进制数字，可带负号，不要附单位。' : '请填写修正片段。'}本次未计分。
+        </p>
+      )}
+      {result !== null && (
+        <p role="status" className="mt-3 text-sm leading-6">
+          {result ? '正确' : '再检查一下'}。参考答案：
+          <code>{numeric ? `${item.answer} ${item.unit}` : item.fixes.join(' 或 ')}</code>。{item.explanation}
+        </p>
+      )}
+    </form>
+  );
+}

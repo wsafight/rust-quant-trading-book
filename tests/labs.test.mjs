@@ -258,3 +258,27 @@ test('monthly futures convergence divides by the entry price, including backward
     assert.ok(text().includes(`年底净值：${(100/(1+premium/100)**12).toFixed(1)}`));
   }
 });
+
+test('calculation and Rust repairs reject malformed input and keep first vs latest scores', () => {
+  const {grade}=load('src/components/ui/ExerciseQuiz');
+  const {EXERCISES:items}=load('src/data/exercises');
+  for(const item of Object.values(items)) {
+    for(const s of 'answer' in item?[String(item.answer)]:item.fixes) assert.equal(grade(item,s),true);
+    assert.equal(grade(item,' '),null);
+  }
+  for(const bad of ['0x8','8%','8e0','NaN','Infinity']) assert.equal(grade(items['00A'],bad),null);
+  assert.equal(grade(items['02'],'−0.15'),true);
+  assert.equal(grade(items.R16,'xs.len()-n'),true);
+  assert.equal(grade(items.R10,'mo ve'),false);
+  assert.equal(grade(items.R18,'..=i'),false);
+  mount('ui/ReviewDesk', {base:'/book/'});
+  const first=document.querySelector('#quiz-practice-00A');
+  setInput(0,'8份'); click('提交答案',first);
+  assert.deepEqual(progress.loadProgress().attempts,{});
+  setInput(0,4); click('提交答案',first); click('重新作答',first);
+  setInput(0,8); click('提交答案',first);
+  assert.deepEqual(progress.loadProgress().attempts['practice-00A'],{first:false,latest:true});
+  setInput(0,'r1','select'); setInput(0,'&[i64]'); click('提交答案');
+  assert.equal(progress.loadProgress().attempts['practice-R00'].first,true);
+  setInput(0,'mistakes','select'); assert.match(text(), /重做填空或纠错题/);
+});

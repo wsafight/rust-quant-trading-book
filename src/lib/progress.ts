@@ -36,7 +36,7 @@ export function loadProgress(): LearningProgress {
     return {
       attempts: Object.fromEntries(
         Object.entries(parsed.attempts ?? {}).filter(([id, result]) =>
-          /^(stage-)?R?\d{2}[A-Z]?$/.test(id) && typeof result?.first === 'boolean' && typeof result?.latest === 'boolean',
+          /^(stage-|practice-)?R?\d{2}[A-Z]?$/.test(id) && typeof result?.first === 'boolean' && typeof result?.latest === 'boolean',
         ),
       ),
       completedLessons: Array.isArray(parsed.completedLessons) ? parsed.completedLessons : [],
