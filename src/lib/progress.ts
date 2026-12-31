@@ -180,3 +180,19 @@ export function markProjectComplete(id: string): boolean {
     ...current, completedProjects: [...current.completedProjects, id],
   });
 }
+
+// Keep the existing two storage keys compatible. If the second write fails,
+// restore the first before notifying any listeners.
+export function restoreProgress(progress: LearningProgress, last: LastVisited): boolean {
+  try {
+    const storage = window.localStorage;
+    const previous = storage.getItem(LAST_VISITED_KEY);
+    storage.setItem(LAST_VISITED_KEY, JSON.stringify(last));
+    if (saveProgress(progress)) return true;
+    if (previous === null) storage.removeItem(LAST_VISITED_KEY);
+    else storage.setItem(LAST_VISITED_KEY, previous);
+  } catch {
+    return false;
+  }
+  return false;
+}

@@ -1,9 +1,21 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import StudyNav from '../components/ui/StudyNav.astro';
+import ProgressBackup from '../components/ui/ProgressBackup';
 import Dashboard from '../components/ui/Dashboard';
 import { withBase } from '../lib/url';
 import '../styles/workbook.css';
+
+// Extract allowed IDs at build time; never ship the raw MDX or lab sources.
+const labs = import.meta.glob<string>('../components/labs/*.tsx', { query: '?raw', import:'default', eager:true });
+const chapters = import.meta.glob<string>('../content/rust-chapters/*.mdx', { query:'?raw', import:'default', eager:true });
+function collect(files:Record<string,string>, pattern:RegExp) {
+  return [...new Set(Object.values(files).flatMap(source=> Array.from(source.matchAll(pattern), m=>m[1])))];
+}
+const ids = {
+  labs: collect(labs, /markLabComplete\(\s*['"]([^'"]+)['"]\s*\)/g),
+  concepts: collect(chapters, /\bid:\s*['"]([^'"]+)['"]/g),
+};
 ---
 <BaseLayout title="学习仪表盘">
   <main class="workbook">
@@ -11,5 +23,6 @@ import '../styles/workbook.css';
     <h1>学习仪表盘</h1>
     <p>按章节查看阅读和答题进度。只有已答题计入正确率，未答题不会记为错误。</p>
     <Dashboard base={withBase('/')} client:load />
+    <ProgressBackup ids={ids} client:load />
   </main>
 </BaseLayout>

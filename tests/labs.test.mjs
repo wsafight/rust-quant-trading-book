@@ -300,3 +300,40 @@ test('dashboard counts attempted questions only and targets the actual weak item
   act(()=>progress.resetProgress());
   assert.doesNotMatch(text(), /已通过/);
 });
+
+test('backup round-trips every progress field, rejects bad ids and rolls back quota failures', () => {
+  const {snapshot,parseBackup}=load('src/lib/backup');
+  const ids={labs:['lab-order-book'],concepts:['r02-btreemap']};
+  const slug='01-order-book-impact';
+  progress.toggleLessonComplete(slug); progress.markProjectComplete('ledger');
+  progress.markTermExplored('tick-size'); progress.markLabComplete(ids.labs[0]);
+  progress.toggleRustChapterComplete('r02-order-book-sync'); progress.markRustConceptExplored(ids.concepts[0]);
+  progress.recordAnswer('practice-R18',false); progress.recordAnswer('practice-R18',true);
+  progress.recordLastVisited('lesson',slug); progress.recordLastVisited('rust','r02-order-book-sync');
+  const data=snapshot();
+  const read=raw=>parseBackup(raw,ids);
+  const decoded=read(JSON.stringify(data));
+  for (const mutate of [
+    b=>b.version++, b=>b.progress.completedProjects.push('unknown'), b=>b.progress.completedLessons.push(slug),
+    b=>b.progress.exploredRustConcepts=[null], b=>b.progress.completedLabs=['invalid'], b=>delete b.progress.exploredTerms,
+    b=>b.progress.attempts['99']={first:true,latest:true}, b=>b.progress.attempts['practice-R18'].latest=1,
+    b=>b.lastVisited.rustSlug='../bad', b=>b.progress.attempts=[], b=>b.progress.completedLessons='bad',
+    b=>b.extra='x'.repeat(262144),
+  ]) {
+    const copy=structuredClone(data); mutate(copy); assert.throws(()=>read(JSON.stringify(copy)));
+  }
+  assert.throws(()=>read('{')); assert.deepEqual(snapshot(),data);
+  progress.resetProgress(); progress.recordLastVisited('rust','r00-getting-started');
+  const old=snapshot();
+  const proto=window.Storage.prototype, original=proto.setItem;
+  try {
+    proto.setItem=function(key,value){
+      if(key==='quant-interactive-progress-v1') throw Error('quota');
+      original.call(this,key,value);
+    };
+    assert.equal(progress.restoreProgress(decoded.progress,decoded.lastVisited),false);
+    assert.deepEqual(snapshot(),old);
+  } finally {proto.setItem=original;}
+  assert.equal(progress.restoreProgress(decoded.progress,decoded.lastVisited),true);
+  assert.deepEqual(snapshot(),data);
+});
