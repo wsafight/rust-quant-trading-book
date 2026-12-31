@@ -48,12 +48,7 @@ export default function Dashboard({ base }: { base: string }) {
                 {n} / {total}
               </dd>
             </div>
-            <progress
-              className="block"
-              aria-label={label}
-              value={n}
-              max={total}
-            />
+            <progress className="block" aria-label={label} value={n} max={total} />
           </div>
         ))}
       </dl>
@@ -117,7 +112,6 @@ export default function Dashboard({ base }: { base: string }) {
       </p>
       <div className="sheet stages" tabIndex={0} role="region" aria-label="阶段统计">
         <table>
-          <caption className="py-1 pl-3 text-left text-xs sm:hidden">横向滑动查看全部统计</caption>
           <thead>
             <tr>
               {['阶段', '已读', '已答', '首答正确率', '最近正确率', '待订正'].map((s) => (
@@ -135,15 +129,18 @@ export default function Dashboard({ base }: { base: string }) {
                     {g.label}
                   </a>
                 </td>
-                <td>
+                <td data-label="已读">
                   {g.read}/{g.chapters}
                 </td>
-                <td>
+                <td data-label="已答">
                   {g.answered}/{g.total}
                 </td>
-                <td>{rate(g.first, g.answered)}</td>
-                <td>{rate(g.latest, g.answered)}</td>
-                <td className={g.answered > g.latest ? 'font-bold text-amber-800 dark:text-amber-300' : ''}>
+                <td data-label="首答">{rate(g.first, g.answered)}</td>
+                <td data-label="最近">{rate(g.latest, g.answered)}</td>
+                <td
+                  data-label="待订正"
+                  className={g.answered > g.latest ? 'font-bold text-amber-800 dark:text-amber-300' : ''}
+                >
                   {g.answered - g.latest}
                 </td>
               </tr>

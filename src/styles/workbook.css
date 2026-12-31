@@ -30,6 +30,14 @@
   .workbook .sheet { @apply mt-1; }
   .workbook .sheet th:first-child { @apply sticky left-0 z-10; }
   .workbook .sheet td:first-child { @apply sticky left-0 bg-slate-100 dark:bg-slate-900; }
-  .workbook .stages :is(th, td):first-child { @apply max-w-36 whitespace-normal; }
+  .workbook .stages thead { @apply sr-only; }
+  .workbook .stages :is(table, tbody) { @apply block; }
+  .workbook .stages tbody tr { @apply grid grid-cols-5 px-2 py-3; }
+  .workbook .stages td { @apply px-0 py-1 text-center; }
+  .workbook .stages td:first-child { @apply static col-span-5 bg-transparent px-1 text-left whitespace-normal; }
+  .workbook .stages td[data-label]::before {
+    content: attr(data-label);
+    @apply mb-1 block text-xs text-slate-600 dark:text-slate-300;
+  }
   .workbook input, .workbook select { font-size: 16px; }
 }
