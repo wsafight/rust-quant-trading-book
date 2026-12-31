@@ -6,5 +6,12 @@ export const PROJECTS = [
     output: '逐笔对账表',
     codes: ['07', 'R03'],
   },
+  {
+    id: 'recovery',
+    title: '交易系统故障恢复',
+    brief: '行情从 41 跳到 44，撤单也没回音。用拒单和恢复后的探测单证明闸门有效。',
+    output: '故障与拒单时间线',
+    codes: ['04', '11', '12', '16', 'R06', 'R14', 'R20'],
+  },
 ] as const;
 export type ProjectId = (typeof PROJECTS)[number]['id'];

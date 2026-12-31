@@ -181,3 +181,16 @@ test('audit rejects conflicting fills, closes only the old position and binds ap
   assert.equal(document.querySelector('a[download]'), null);
   assert.match(text(), /100029/);
 });
+
+test('recovery cannot skip checks, reuse stale permission or re-book a fill', () => {
+  mount('projects/Recovery');
+  const recover = () => ['模拟重启','查询撤单','补记','核对余额','拉取快照','解除急停','探测'].forEach(a=>click(a));
+  click('注入'); click('解除急停'); click('探测');
+  assert.match(text(),/拒单：故障锁定/);
+  recover(); answer(6); answer(200); answer(1);
+  assert.match(report(), /F2：买 2/);
+  click('注入'); recover();
+  assert.match(text(), /缺少锁定期间/);
+  assert.match(text(), /F2 已入账/);
+  assert.equal(document.querySelector('a[download]'), null);
+});
