@@ -114,6 +114,7 @@ test('Progress persistence handles toggles, deduplication, reset, and malformed 
     assert.deepEqual(progress.loadProgress(), {
       completedLessons: [],
       completedLabs: [],
+      completedProjects: [],
       exploredTerms: [],
       completedRustChapters: [],
       exploredRustConcepts: [],
@@ -175,6 +176,7 @@ test('Progress persistence handles toggles, deduplication, reset, and malformed 
     assert.deepEqual(progress.loadProgress(), {
       completedLessons: [],
       completedLabs: [],
+      completedProjects: [],
       exploredTerms: [],
       completedRustChapters: [],
       exploredRustConcepts: [],

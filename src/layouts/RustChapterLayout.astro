@@ -1,4 +1,5 @@
 ---
+import StudyNav from '../components/ui/StudyNav.astro';
 import ReadingNotes from '../components/ui/ReadingNotes.astro';
 import BaseLayout from './BaseLayout.astro';
 import BrandIcon from '../components/ui/BrandIcon.astro';
@@ -296,9 +297,7 @@ const nextChapter =
       <article class="lesson-prose">
         <slot />
       </article>
-    <a href={withBase('/review')} class="inline-flex rounded-lg border border-teal-500/40 px-4 py-2 text-sm font-semibold hover:underline">
-      阶段测验与错题回顾 →
-    </a>
+    <StudyNav />
       <ReadingNotes code={props.chapterCode} />
 
       <footer class="mt-14 pt-8 border-t border-slate-200 dark:border-slate-800 space-y-6">

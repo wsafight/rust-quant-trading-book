@@ -1,0 +1,39 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import StudyNav from '../../components/ui/StudyNav.astro';
+import { PROJECTS } from '../../data/projects';
+import { withBase } from '../../lib/url';
+---
+<BaseLayout title="实践项目中心">
+  <main class="mx-auto max-w-4xl px-5 py-10">
+    <StudyNav books />
+    <h1 class="mt-8 text-3xl font-bold">实践项目中心</h1>
+    <p class="mt-4 max-w-2xl leading-7">选一份交付物，从原始记录开始复算。项目相互独立，使用合成数据，不接入交易账户。通过验收后请下载报告，本机只记录哪些项目已通过。</p>
+    <ol class="mt-8 divide-y divide-slate-300 dark:divide-slate-700">
+      {PROJECTS.map(p => <li>
+        <a class="group grid gap-3 py-6 sm:grid-cols-[1fr_auto]" href={withBase(`/projects/${p.id}/`)}>
+          <div>
+            <h2 class="text-xl font-bold group-hover:underline">{p.title}</h2>
+            <p class="mt-2 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-300">{p.brief}</p>
+            <span class="mt-2 block font-mono text-xs">{p.codes.join(' / ')}</span>
+          </div>
+          <div class="self-center text-sm text-teal-800 sm:text-right dark:text-teal-300">
+            交付：{p.output}<strong class="mt-1 block" data-project={p.id}></strong>
+          </div>
+        </a>
+      </li>)}
+    </ol>
+  </main>
+</BaseLayout>
+<script>
+  import { loadProgress } from '../../lib/progress';
+  function refresh() {
+    const { completedProjects } = loadProgress();
+    document.querySelectorAll<HTMLElement>('[data-project]').forEach(el => {
+      el.textContent = completedProjects.includes(el.dataset.project!) ? '已通过 · 再练一次' : '开始实践';
+    });
+  }
+  refresh();
+  window.addEventListener('pageshow', refresh);
+  window.addEventListener('storage', refresh);
+</script>

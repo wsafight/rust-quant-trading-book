@@ -1,0 +1,19 @@
+.workbook {
+  @apply mx-auto max-w-4xl px-5 py-10 leading-7;
+}
+.workbook h1 { @apply mt-8 mb-3 text-3xl font-bold; }
+.workbook h2 { @apply mt-9 mb-3 text-xl font-semibold; }
+.workbook p { @apply max-w-3xl text-slate-700 dark:text-slate-300; }
+.workbook .controls { @apply my-4 flex flex-wrap items-end gap-3 text-sm; }
+.workbook :is(input, select, button, .action) {
+  @apply max-w-full rounded-lg border border-slate-400 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900;
+}
+.workbook :is(button, select, .action) { @apply cursor-pointer hover:border-teal-600; }
+.workbook .action { @apply inline-block border-transparent bg-teal-700 font-semibold text-white hover:bg-teal-800 dark:bg-teal-300 dark:text-slate-950 dark:hover:bg-teal-200; }
+.workbook .sheet { @apply my-4 overflow-auto rounded-lg border border-slate-300 dark:border-slate-700; }
+.workbook table { @apply w-full text-right text-sm tabular-nums whitespace-nowrap; }
+.workbook :is(th, td) { @apply px-3 py-2; }
+.workbook :is(th,td):first-child { @apply text-left; }
+.workbook th { @apply sticky top-0 bg-slate-200 dark:bg-slate-800; }
+.workbook tbody tr:nth-child(odd) { @apply bg-white dark:bg-slate-900; }
+.workbook tbody tr:hover { @apply bg-teal-100 dark:bg-teal-950; }

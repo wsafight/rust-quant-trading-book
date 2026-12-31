@@ -159,3 +159,25 @@ test('fault labs require recovery, both timelines, and actual rejection cases', 
   click('协议字段');
   assert.ok(progress.loadProgress().completedLabs.includes('lab-venue-fixture'));
 });
+
+function answer(value) {
+  setInput(0, value);
+  click('核对答案');
+}
+const report = () => decodeURIComponent(document.querySelector('a[download]').href);
+
+test('audit rejects conflicting fills, closes only the old position and binds approval to the mark', () => {
+  const rows = load('src/components/projects/Ledger').audit(100);
+  assert.deepEqual(rows.map(r => r.equity), [99998,99976,100033,100033,100033,100047]);
+  assert.ok(rows.every(r => r.gap === 0));
+  assert.equal(rows[5].qty, -3);
+  mount('projects/Ledger');
+  for(let i=0;i<6;i++) click('接收');
+  answer(''); answer(2); assert.match(text(), /0\/3/);
+  answer(4); answer(50); answer(47);
+  assert.deepEqual(progress.loadProgress().completedProjects, ['ledger']);
+  assert.match(report(), /冲突隔离/);
+  setInput(0, 106, 'select');
+  assert.equal(document.querySelector('a[download]'), null);
+  assert.match(text(), /100029/);
+});

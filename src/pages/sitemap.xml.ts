@@ -1,3 +1,4 @@
+import { PROJECTS } from '../data/projects';
 import type { APIRoute } from 'astro';
 import { CURRICULUM } from '../data/curriculum';
 import { RUST_CURRICULUM } from '../data/rustCurriculum';
@@ -9,6 +10,8 @@ export const GET: APIRoute = ({ site }) => {
     '/',
     '/rust',
     '/review',
+    '/projects/',
+    ...PROJECTS.map(p => `/projects/${p.id}/`),
     ...CURRICULUM.map((lesson) => `/lessons/${lesson.slug}`),
     ...RUST_CURRICULUM.map((chapter) => `/rust/${chapter.slug}`),
   ];

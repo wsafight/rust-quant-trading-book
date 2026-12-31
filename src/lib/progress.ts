@@ -1,5 +1,6 @@
 export interface LearningProgress {
   completedLessons: string[];
+  completedProjects: string[];
   completedLabs: string[];
   exploredTerms: string[];
   completedRustChapters: string[];
@@ -18,6 +19,7 @@ export const PROGRESS_EVENT = 'quant-progress-updated';
 
 const EMPTY_PROGRESS: LearningProgress = {
   completedLessons: [],
+  completedProjects: [],
   completedLabs: [],
   exploredTerms: [],
   completedRustChapters: [],
@@ -38,6 +40,7 @@ export function loadProgress(): LearningProgress {
         ),
       ),
       completedLessons: Array.isArray(parsed.completedLessons) ? parsed.completedLessons : [],
+      completedProjects: Array.isArray(parsed.completedProjects) ? parsed.completedProjects : [],
       completedLabs: Array.isArray(parsed.completedLabs) ? parsed.completedLabs : [],
       exploredTerms: Array.isArray(parsed.exploredTerms) ? parsed.exploredTerms : [],
       completedRustChapters: Array.isArray(parsed.completedRustChapters)
@@ -52,13 +55,14 @@ export function loadProgress(): LearningProgress {
   }
 }
 
-function saveProgress(next: LearningProgress): void {
-  if (typeof window === 'undefined') return;
+function saveProgress(next: LearningProgress): boolean {
+  if (typeof window === 'undefined') return false;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     window.dispatchEvent(new CustomEvent(PROGRESS_EVENT, { detail: next }));
+    return true;
   } catch {
-    // Ignore storage quota errors in restricted environments
+    return false;
   }
 }
 
@@ -150,7 +154,7 @@ export function recordLastVisited(kind: 'lesson' | 'rust', slug: string): LastVi
   try {
     window.localStorage.setItem(LAST_VISITED_KEY, JSON.stringify(next));
   } catch {
-    // Ignore storage quota errors in restricted environments
+    // Storage may be unavailable.
   }
   return next;
 }
@@ -168,4 +172,11 @@ export function resetProgress(): LearningProgress {
   clearLastVisited();
   saveProgress(EMPTY_PROGRESS);
   return EMPTY_PROGRESS;
+}
+
+export function markProjectComplete(id: string): boolean {
+  const current = loadProgress();
+  return current.completedProjects.includes(id) || saveProgress({
+    ...current, completedProjects: [...current.completedProjects, id],
+  });
 }
