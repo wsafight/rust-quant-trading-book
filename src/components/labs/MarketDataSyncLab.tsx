@@ -34,7 +34,7 @@ export default function MarketDataSyncLab() {
   const pushLog = (event: string, outcome: 'ok' | 'warn' | 'err', detail: string) => {
     setLogs((prev) => [{ id: step, event, outcome, detail }, ...prev].slice(0, 8));
     setStep((s) => s + 1);
-    markLabComplete('lab-market-data-sync');
+
   };
 
   const injectNormalDelta = () => {
@@ -97,6 +97,7 @@ export default function MarketDataSyncLab() {
   };
 
   const resyncSnapshot = () => {
+    if (!book.valid || book.staleMs > 500) markLabComplete('lab-market-data-sync');
     const freshSeq = (book.seq ?? 100) + 10;
     setBook({
       valid: true,
