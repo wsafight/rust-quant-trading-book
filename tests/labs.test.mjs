@@ -392,6 +392,77 @@ test('regression guards for third-pass audit lab fixes', () => {
   assert.equal(eq2, eq1, `Scenario 2 at 0 bps (${eq2}) should match Scenario 1 at 0 bps (${eq1})`);
 });
 
+test('regression guards for fourth-pass full optimization fixes', () => {
+  // 1) MarketRulesLab: A-share 2-day limit-down caps loss at -19% (1 - 0.9*0.9), not -20%
+  mount('labs/MarketRulesLab');
+  setInput(0, 25);
+  assert.match(text(), /-19\.0%/);
+  assert.doesNotMatch(text(), /最多累计按 -20% 演示/);
+
+  // 2) BacktestModelsLab: Touch >= L2Queue >= TradeThrough monotonic ordering across queueAhead
+  mount('labs/BacktestModelsLab');
+  for (const queueAhead of [0, 14, 40]) {
+    setInput(2, queueAhead);
+    const nums = [...text().matchAll(/([+-]?\d+)% 区间/g)].map((m) => Number(m[1]));
+    assert.equal(nums.length, 3);
+    const [touch, l2, through] = nums;
+    assert.ok(touch >= l2 && l2 >= through, `Expected Touch(${touch}) >= L2Queue(${l2}) >= TradeThrough(${through}) at queueAhead=${queueAhead}`);
+  }
+
+  // 3) OverfittingLab: trueEdge=0 yields 0.00 OOS Sharpe (never negative drift)
+  mount('labs/OverfittingLab');
+  setInput(1, 0);
+  setInput(0, 100);
+  assert.match(text(), /样本外示意 Sharpe0\.00/);
+
+  // 4) ExecutionSplitLab: Almgren-Chriss U-shaped cost curve with interior optimum around 3-5 slices
+  mount('labs/ExecutionSplitLab');
+  setInput(0, 200);
+  setInput(2, 24);
+  const readTwapIs = () => Number(text().match(/TWAP（等量 \d+ 批）(?:最低 IS)?\+?(\d+\.\d+)\s*bps/)?.[1]);
+  setInput(1, 2);
+  const is2 = readTwapIs();
+  setInput(1, 4);
+  const is4 = readTwapIs();
+  setInput(1, 12);
+  const is12 = readTwapIs();
+  assert.ok(is4 < is2 && is4 < is12, `Expected U-shaped IS optimum: is4(${is4}) < is2(${is2}) & is12(${is12})`);
+
+  // 5) AlphaDecayMonitorLab: Scenario 2 defaults to 14 bps slippage and renders theoretical curve
+  mount('labs/AlphaDecayMonitorLab');
+  click('情景 2');
+  const slipSlider = document.querySelectorAll('input[type="range"]')[0];
+  assert.equal(slipSlider.value, '14');
+  assert.match(text(), /零额外滑点理论/);
+
+  // 6) E2eFaultRecoveryLab: repeated fault injection resets position cleanly so post-recovery fill stays +4
+  mount('labs/E2eFaultRecoveryLab');
+  click('注入断网与撤单超时');
+  click('① 查单补记终态');
+  click('注入断网与撤单超时');
+  click('① 查单补记终态');
+  assert.match(text(), /\+4 手/);
+  assert.doesNotMatch(text(), /\+6 手/);
+
+  // 7) PortfolioRiskParityLab: asymmetric correlation toggle exposes IVW != true ERC
+  mount('labs/PortfolioRiskParityLab');
+  click('检验 IVW ≠ 真 ERC');
+  assert.match(text(), /非对称相关/);
+
+  // 8) ExerciseQuiz: accepts equivalent Rust idioms & returns null on Chinese fullwidth punctuation
+  const { grade } = load('src/components/ui/ExerciseQuiz');
+  const { EXERCISES: items } = load('src/data/exercises');
+  assert.equal(grade(items.R16, 'xs.len().saturating_sub(n)'), true);
+  assert.equal(grade(items.R16, '(xs.len() - n)'), true);
+  assert.equal(grade(items.R11, 'is_finite'), true);
+  assert.equal(grade(items.R11, 'is_finite()'), true);
+  assert.equal(grade(items.R08, '？'), null);
+
+  // 9) Etf project includes Inverse-Volatility Risk Parity plan
+  mount('projects/Etf');
+  assert.match(text(), /逆波动率风险平价/);
+});
+
 test('graduation report and dated CSV agree with independent reference numbers', () => {
   const { study, parseCloses } = load('src/lib/trend.ts');
   for (const line of ['2,100', '1,0', '1,2,3', '1,1\n1,2']) assert.throws(() => parseCloses(`day,close\n${line}`));

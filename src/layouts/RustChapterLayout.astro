@@ -25,11 +25,29 @@ interface Props {
 const props = Astro.props;
 const tocHeadings = (props.headings ?? []).filter((h) => h.depth === 2 || h.depth === 3);
 const currentIndex = RUST_CURRICULUM.findIndex((c) => c.slug === props.slug);
-const prevChapter = currentIndex > 0 ? RUST_CURRICULUM[currentIndex - 1] : null;
+// Respect dual-track navigation: Track A starts at R00 -> R15..R22 -> R01; Track B runs R00 -> R01..R14.
+const r00Chapter = RUST_CURRICULUM.find((c) => c.chapterCode === 'R00') ?? null;
+const r01Chapter = RUST_CURRICULUM.find((c) => c.chapterCode === 'R01') ?? null;
+const prevChapter =
+  props.chapterCode === 'R15'
+    ? r00Chapter
+    : currentIndex > 0
+      ? RUST_CURRICULUM[currentIndex - 1]
+      : null;
 const nextChapter =
-  currentIndex >= 0 && currentIndex < RUST_CURRICULUM.length - 1
-    ? RUST_CURRICULUM[currentIndex + 1]
-    : null;
+  props.chapterCode === 'R22'
+    ? r01Chapter
+    : currentIndex >= 0 && currentIndex < RUST_CURRICULUM.length - 1
+      ? RUST_CURRICULUM[currentIndex + 1]
+      : null;
+const prevLabel =
+  props.chapterCode === 'R15' ? '← 入门路线 A 上一站' : '← 上一章';
+const nextLabel =
+  props.chapterCode === 'R22'
+    ? '开启进阶路线 B →'
+    : props.chapterCode === 'R14'
+      ? '可选续读：入门路线 A 起点 →'
+      : '下一章 →';
 ---
 
 <BaseLayout title={`${props.chapterCode}：${props.title} · Rust 实战书`} description={props.subtitle}>
@@ -418,7 +436,7 @@ const nextChapter =
                 href={withBase(`/rust/${prevChapter.slug}`)}
                 class="group rounded-xl border border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40 p-4 hover:border-amber-500/50 transition-colors"
               >
-                <div class="text-xs text-slate-400 mb-1">← 上一章</div>
+                <div class="text-xs text-slate-400 mb-1">{prevLabel}</div>
                 <div class="font-semibold text-slate-900 dark:text-slate-100 group-hover:text-amber-600 dark:group-hover:text-amber-400">
                   {prevChapter.chapterCode}：{prevChapter.title}
                 </div>
@@ -440,7 +458,7 @@ const nextChapter =
                 href={withBase(`/rust/${nextChapter.slug}`)}
                 class="group rounded-xl border border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40 p-4 text-right hover:border-amber-500/50 transition-colors"
               >
-                <div class="text-xs text-slate-400 mb-1">下一章 →</div>
+                <div class="text-xs text-slate-400 mb-1">{nextLabel}</div>
                 <div class="font-semibold text-slate-900 dark:text-slate-100 group-hover:text-amber-600 dark:group-hover:text-amber-400">
                   {nextChapter.chapterCode}：{nextChapter.title}
                 </div>

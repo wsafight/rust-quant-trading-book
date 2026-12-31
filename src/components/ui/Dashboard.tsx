@@ -7,8 +7,9 @@ import { summarize } from '../../lib/learning';
 import { loadProgress, PROGRESS_EVENT, type LearningProgress } from '../../lib/progress';
 
 const rate = (correct: number, count: number) => (count ? `${Math.round((correct / count) * 100)}%` : '—');
-export default function Dashboard({ base }: { base: string }) {
+export default function Dashboard({ base, validLabIds }: { base: string; validLabIds?: string[] }) {
   const [progress, setProgress] = useState<LearningProgress | null>(null);
+  const [bookFilter, setBookFilter] = useState<'all' | 'quant' | 'rust'>('all');
   useEffect(() => {
     const refresh = () => setProgress(loadProgress());
     refresh();
@@ -21,6 +22,13 @@ export default function Dashboard({ base }: { base: string }) {
   const answered = byGroup.reduce((s, g) => s + g.answered, 0);
   const total = byGroup.reduce((s, g) => s + g.total, 0);
   const corrected = byGroup.reduce((s, g) => s + g.corrected, 0);
+  const completedLabsCount = validLabIds?.length
+    ? progress.completedLabs.filter((id) => validLabIds.includes(id)).length
+    : progress.completedLabs.length;
+  const visibleGroups =
+    bookFilter === 'all'
+      ? byGroup
+      : byGroup.filter((g) => (bookFilter === 'quant' ? g.id.startsWith('s') : g.id.startsWith('r')));
   const counts: [string, number, number][] = [
     [
       '交易课',
@@ -32,7 +40,7 @@ export default function Dashboard({ base }: { base: string }) {
       RUST_CURRICULUM.filter((c) => progress.completedRustChapters.includes(c.slug)).length,
       RUST_CURRICULUM.length,
     ],
-    ['交互实验', progress.completedLabs.length, CURRICULUM.length],
+    ['交互实验', completedLabsCount, CURRICULUM.length],
     ['术语', GLOSSARY.filter((t) => progress.exploredTerms.includes(t.id)).length, GLOSSARY.length],
     ['测验', answered, total],
     ['项目验收', PROJECTS.filter((p) => progress.completedProjects.includes(p.id)).length, PROJECTS.length],
@@ -107,9 +115,31 @@ export default function Dashboard({ base }: { base: string }) {
         </div>
       )}
       <h2>分阶段掌握情况</h2>
-      <p className="text-sm">
-        选择阶段进入测验。下表包含章内题、阶段题和填空或纠错题。正确率取整，答题少时请先看覆盖量。
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm m-0!">
+          选择阶段进入测验。下表包含章内题、阶段题和填空或纠错题。正确率取整，答题少时请先看覆盖量。
+        </p>
+        <div className="flex items-center gap-1.5 text-xs">
+          {[
+            ['all', `全部（${byGroup.length}）`],
+            ['quant', '仅交易主书（7）'],
+            ['rust', '仅 Rust 实战书（5）'],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setBookFilter(key as 'all' | 'quant' | 'rust')}
+              className={`cursor-pointer rounded-md border px-2.5 py-1 ${
+                bookFilter === key
+                  ? 'border-emerald-500/50 bg-emerald-500/15 font-semibold text-emerald-700 dark:text-emerald-300'
+                  : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="sheet stages" tabIndex={0} role="region" aria-label="阶段统计">
         <table>
           <thead>
@@ -122,7 +152,7 @@ export default function Dashboard({ base }: { base: string }) {
             </tr>
           </thead>
           <tbody>
-            {byGroup.map((g) => (
+            {visibleGroups.map((g) => (
               <tr key={g.id}>
                 <td>
                   <a className="underline" href={`${base}review/?group=${g.id}`}>

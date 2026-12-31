@@ -8,8 +8,8 @@ export default function OverfittingLab() {
   const [touched, setTouched] = useState(false);
 
   const metrics = useMemo(() => {
-    // Extreme value approximation for max of N standard normals: ~ sqrt(2 * ln(N))
-    const noiseBoost = trials <= 1 ? 0 : Math.sqrt(2 * Math.log(trials)) * 0.72;
+    // Extreme value approximation for max of N standard normals over a 2-year in-sample backtest (SE ≈ 1/sqrt(2) ≈ 0.71).
+    const noiseBoost = trials <= 1 ? 0 : Math.sqrt(2 * Math.log(trials)) * 0.71;
     // In a genuine plateau, neighboring parameter sets are strongly correlated so effective independent trials
     // are much smaller; keep the KPI card and the 5x5 grid peak strictly synchronized.
     const plateauPeak =
@@ -17,16 +17,13 @@ export default function OverfittingLab() {
         ? Math.min(0.32, noiseBoost * 0.14)
         : trueEdge * 1.12 + noiseBoost * 0.18;
     const isBestSharpe = regime === 'plateau' ? plateauPeak : trueEdge + noiseBoost;
-    // Out-of-sample suffers shrinkage & selection-bias decay that grows with trial count N:
-    // with trials = 1 (no multiple testing), no spurious negative selection penalty is injected;
-    // as trials grow in island mode, the brittle overfit peak collapses sharply out-of-sample.
-    const overfitPenalty = trials <= 1 ? 0 : Math.min(0.24, noiseBoost * 0.11);
+    // Smooth shrinkage without a discontinuity at trials = 1 -> 2, and without spurious negative OOS drift
+    // when trueEdge = 0 (without explicit transaction costs, pure noise mean-reverts to 0 out-of-sample).
+    const islandShrink = 1 / (1 + 0.38 * Math.log(Math.max(1, trials)));
     const oosSharpe =
       regime === 'plateau'
         ? trueEdge * 0.85
-        : trials <= 1
-          ? trueEdge * 0.85
-          : trueEdge * 0.25 - overfitPenalty;
+        : trueEdge * 0.85 * islandShrink;
     const falseDiscoveryRisk = (1 - Math.pow(0.95, trials)) * 100;
 
     // 5x5 parameter grid (peak cell always matches isBestSharpe; zero trueEdge never paints a fake green >=0.4)
@@ -114,7 +111,7 @@ export default function OverfittingLab() {
           </div>
 
           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed m-0!">
-            本台用极值分布与示意衰减系数演示原理（非历史估计）：<strong>参数孤岛</strong>模拟的是脆弱窄峰（邻域普遍亏损，随试参次数增多样本外大幅回落），<strong>参数高原</strong>模拟的是邻域稳定盈利。在<strong>参数孤岛模式</strong>下，把「真实 Alpha」拖到 <strong>0.00</strong>、调参次数拉到 <strong>200 组</strong>，哪怕策略纯属抛硬币，挑出来的“最优参数”样本内夏普也会飙到 <strong>2.3+</strong>！
+            本台按<strong>2 年样本内回测（年化 Sharpe 标准误 ≈ 0.71）</strong>与极值分布演示原理（未计额外交易成本）：<strong>参数孤岛</strong>模拟脆弱窄峰（随试参次数增多样本外向真实 Alpha 收缩衰减，零 Alpha 纯噪声样本外均值回归至 0.00），<strong>参数高原</strong>模拟邻域稳健。把「真实 Alpha」拖到 <strong>0.00</strong>、调参次数拉到 <strong>200 组</strong>，哪怕策略纯属抛硬币，挑出来的“最优参数”样本内夏普也会飙到 <strong>2.3+</strong>！
           </p>
         </div>
 

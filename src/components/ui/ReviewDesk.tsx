@@ -93,6 +93,7 @@ export default function ReviewDesk({ base }: { base: string }) {
                 </a>
                 <PredictQuiz
                   quizId={`stage-${t.code}`}
+                  mode="review"
                   question={question}
                   explanation={explanation}
                   correctIndex={0}

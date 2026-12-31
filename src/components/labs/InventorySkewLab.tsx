@@ -2,10 +2,10 @@ import { useMemo, useState, useEffect } from 'react';
 import { markLabComplete } from '../../lib/progress';
 
 export default function InventorySkewLab() {
-  const [inventory, setInventory] = useState(2); // -20 .. +20 (starts non-crossing; drag >= +6 to observe crossing)
+  const [inventory, setInventory] = useState(2); // -20 .. +20 (starts non-crossing; crosses market bid 99.95 at q >= +7)
   const [sigma, setSigma] = useState(0.6); // volatility
-  const [gamma, setGamma] = useState(0.35); // risk aversion
-  const [baseHalfSpread, setBaseHalfSpread] = useState(0.15);
+  const [gamma, setGamma] = useState(0.15); // risk aversion
+  const [baseHalfSpread, setBaseHalfSpread] = useState(0.25);
   const [touched, setTouched] = useState(false);
 
   const mid = 100.0;
@@ -90,11 +90,20 @@ export default function InventorySkewLab() {
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
             <span className="rounded bg-emerald-600 px-2 py-0.5 font-bold text-white">Bid {quote.bid.toFixed(2)}</span>
             <span className="font-bold text-violet-600 dark:text-violet-400">保留价 r = {quote.reservationPrice.toFixed(2)}</span>
-            <span className="text-slate-500">Mid 100.00</span>
+            <span className="text-slate-500">市场盘口 [99.95 / 100.05]</span>
             <span className="rounded bg-rose-600 px-2 py-0.5 font-bold text-white">Ask {quote.ask.toFixed(2)}</span>
           </div>
-          <div className="relative h-10">
+          <div className="relative h-11">
             <div className="absolute left-0 right-0 top-5 h-1 rounded-full bg-slate-300 dark:bg-slate-800" />
+            {/* Market BBO reference band [99.95, 100.05] */}
+            <div
+              className="absolute top-3 h-5 rounded bg-slate-400/25 border border-slate-400/60"
+              style={{
+                left: `${pct(marketBid)}%`,
+                width: `${Math.max(1.2, pct(marketAsk) - pct(marketBid))}%`,
+              }}
+              title="市场最优买卖盘 [99.95, 100.05]"
+            />
             {/* Mid marker */}
             <div className="absolute top-2 -translate-x-1/2 flex flex-col items-center" style={{ left: `${pct(mid)}%` }}>
               <span className="h-6 w-0.5 bg-slate-400" />

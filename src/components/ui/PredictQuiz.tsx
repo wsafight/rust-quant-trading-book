@@ -1,6 +1,22 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { recordAnswer } from '../../lib/progress';
 import { optionOrder } from '../../lib/quiz';
+
+function renderInlineCode(text: string) {
+  const parts = text.split(/(`[^`]+`)/g);
+  return parts.map((part, idx) =>
+    part.startsWith('`') && part.endsWith('`') && part.length > 2 ? (
+      <code
+        key={idx}
+        className="rounded bg-slate-200/80 dark:bg-slate-800 px-1 py-0.5 font-mono text-[13px] text-slate-900 dark:text-amber-200"
+      >
+        {part.slice(1, -1)}
+      </code>
+    ) : (
+      <Fragment key={idx}>{part}</Fragment>
+    ),
+  );
+}
 
 interface QuizOption {
   label: string;
@@ -13,6 +29,7 @@ interface PredictQuizProps {
   options: QuizOption[];
   correctIndex: number;
   explanation: string;
+  mode?: 'predict' | 'review';
 }
 
 export default function PredictQuiz({
@@ -21,22 +38,24 @@ export default function PredictQuiz({
   options,
   correctIndex,
   explanation,
+  mode = 'predict',
 }: PredictQuizProps) {
   const [selected, setSelected] = useState<number | null>(null);
   const revealed = selected !== null;
   const isCorrect = selected === correctIndex;
+  const isReview = mode === 'review';
 
   return (
     <div id={`quiz-${quizId}`} className="scroll-mt-20 my-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1621] p-5 shadow-sm">
       <div className="flex items-center gap-2 mb-3">
         <span className="rounded-md bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/25 px-2 py-0.5 text-[11px] font-semibold">
-          先猜再看
+          {isReview ? '阶段测验' : '先猜再看'}
         </span>
         <span className="text-xs text-slate-500 dark:text-slate-400">首次作答与最近结果保存在本机</span>
       </div>
 
       <p className="text-[15px] font-semibold text-slate-900 dark:text-slate-100 mt-0! mb-4 leading-snug">
-        {question}
+        {renderInlineCode(question)}
       </p>
 
       <div className="space-y-2">
@@ -75,7 +94,7 @@ export default function PredictQuiz({
               <span className="font-mono text-xs font-bold mt-0.5 shrink-0 opacity-80">
                 {String.fromCharCode(65 + position)}
               </span>
-              <span className="flex-1">{opt.text}</span>
+              <span className="flex-1">{renderInlineCode(opt.text)}</span>
               {revealed && isRight && <span className="text-emerald-500 text-xs font-bold">✓</span>}
               {revealed && isUserChoice && !isRight && (
                 <span className="text-rose-500 text-xs font-bold">✗</span>
@@ -94,9 +113,9 @@ export default function PredictQuiz({
           }`}
         >
           <div className="font-semibold mb-1 text-xs">
-            {isCorrect ? '直觉准确！' : '差一点——看看真实机制：'}
+            {isCorrect ? (isReview ? '回答正确！' : '直觉准确！') : '差一点——看看真实机制：'}
           </div>
-          <p role="status" className="m-0!">{explanation}</p>
+          <p role="status" className="m-0!">{renderInlineCode(explanation)}</p>
           <button type="button" className="mt-3 cursor-pointer underline" onClick={() => setSelected(null)}>
             重新作答（保留首答）
           </button>

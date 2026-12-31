@@ -5,8 +5,8 @@ stage: 3
 stageName: "策略研发与回测防骗"
 title: "为什么时间序列不能随便打乱？"
 subtitle: "在训练与验证之间给未来标签留出空档"
-readMinutes: 9
-quantFocus: ["滚动验证", "标签重叠", "隔离区"]
+readMinutes: 7
+quantFocus: ["滚动验证", "标签重叠", "Purging 与 Embargo 边界"]
 labName: "滚动时间窗切分"
 rustChapterSlug: "r18-daily-backtest"
 rustChapterTitle: "R18：从信号到净值的日频回测"
@@ -31,11 +31,11 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 <WalkForwardLab client:visible />
 
-> **术语精确区分**：上述因标签跨界而剔除训练样本的做法称为 **清除重叠标签（Purging）**；在更严格的交叉验证里，若担心验证段结束后相邻样本仍存在自相关残余，还会在验证段之后额外空出一段缓冲带，那部分才叫 **隔离区（Embargo）**。
+> **术语精确区分**：上述因标签跨界而剔除训练样本的做法称为 **<Term client:visible id="purge">清除重叠标签（Purging）</Term>**；在更严格的交叉验证里，若担心验证段结束后相邻样本仍存在自相关残余，还会在验证段之后额外空出一段缓冲带，那部分才叫 **隔离区（Embargo）**。
 
 ## 3. 滚动验证（Walk-Forward）与防泄漏规则
 
-- **预处理只能在训练段内拟合**：缺失值填补、均值/标准差标准化与选参都只能在当前训练集内完成，冻结后再去生成验证期订单——哪怕切分日期正确，用全段数据先算标准化均值也会泄露未来信息。
+- **预处理只能在训练段内拟合**：缺失值填补、均值/标准差标准化与选参都只能在当前 <Term client:visible id="walk-forward">滚动验证（Walk-Forward）</Term> 的训练集内完成，冻结后再去生成验证期订单——哪怕切分日期正确，用全段数据先算标准化均值也会泄露未来信息。
 - **区分扩张窗与滑动窗**：每轮向前推进 5 日时，训练窗既可从第 1 日持续扩张（Expanding），也可固定长度（如最近 10 日，Rolling Window）以适应市场风格漂移。
 - **特征窗口与标签窗口不对称**：过去 5 天的均线只向后看，验证日可以合法借用训练段末尾历史算均线；但训练过程绝不能反向借用验证段的未来价格。若依据多轮滚动验证继续挑模型，仍须另留一段从未触碰的最终保留集（见 <LessonLink slug="25-held-out-test">25 课</LessonLink>）。
 
@@ -53,14 +53,14 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 <PredictQuiz
   quizId="09B"
   client:visible
-  question="验证期从第 15 日开始，每个训练样本的预测标签需要向后看未来 3 日收益（要求标签终点严格早于第 15 日）。最晚允许进入训练集的决策日是第几日？"
+  question="验证期从第 22 日开始，每个训练样本的预测标签需要向后看未来 4 日收益（要求标签终点严格早于第 22 日）。最晚允许进入训练集的决策日是第几日？"
   options={[
-    { label: "A", text: "第 12 日" },
-    { label: "B", text: "第 11 日" },
-    { label: "C", text: "第 14 日" }
+    { label: "A", text: "第 18 日" },
+    { label: "B", text: "第 17 日" },
+    { label: "C", text: "第 21 日" }
   ]}
   correctIndex={1}
-  explanation="第 11 日决策日的 3 日标签在第 14 日收盘揭晓，严格早于第 15 日；第 12 日的标签会用到第 15 日验证期价格，造成前视泄漏。"
+  explanation="按 V − h − 1 = 22 − 4 − 1 = 17 计算：第 17 日决策日的 4 日标签在第 21 日收盘揭晓，严格早于第 22 日；第 18 日的标签会用到第 22 日验证期价格，造成前视泄漏。"
 />
 
 ## 5. 新手避坑清单

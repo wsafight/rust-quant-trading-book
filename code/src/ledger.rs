@@ -90,11 +90,17 @@ impl Rational {
     }
 
     pub fn checked_mul_integer(self, value: i128) -> Result<Self, LedgerError> {
+        if value == 0 || self.numerator == 0 {
+            return Ok(Self::ZERO);
+        }
+        let divisor = gcd(value.unsigned_abs(), self.denominator as u128) as i128;
+        let reduced_value = value / divisor;
+        let reduced_denominator = self.denominator / divisor;
         Self::new(
             self.numerator
-                .checked_mul(value)
+                .checked_mul(reduced_value)
                 .ok_or(LedgerError::ArithmeticOverflow)?,
-            self.denominator,
+            reduced_denominator,
         )
     }
 
@@ -102,10 +108,16 @@ impl Rational {
         if value == 0 {
             return Err(LedgerError::ArithmeticOverflow);
         }
+        if self.numerator == 0 {
+            return Ok(Self::ZERO);
+        }
+        let divisor = gcd(self.numerator.unsigned_abs(), value.unsigned_abs()) as i128;
+        let reduced_numerator = self.numerator / divisor;
+        let reduced_value = value / divisor;
         Self::new(
-            self.numerator,
+            reduced_numerator,
             self.denominator
-                .checked_mul(value)
+                .checked_mul(reduced_value)
                 .ok_or(LedgerError::ArithmeticOverflow)?,
         )
     }
@@ -303,8 +315,14 @@ impl Ledger {
         let position_abs = i128::from(self.position_lots).abs();
         let fill_abs = i128::from(qty.get());
         let close_qty = position_abs.min(fill_abs);
-        let average_cost = self.open_cost_quote.checked_div_integer(position_abs)?;
-        let closed_cost = average_cost.checked_mul_integer(close_qty)?;
+        // On a full close or reversal, the entire open cost is closed directly without
+        // multiplying the denominator by `position_abs`, preventing unnecessary overflow.
+        let closed_cost = if close_qty == position_abs {
+            self.open_cost_quote
+        } else {
+            let average_cost = self.open_cost_quote.checked_div_integer(position_abs)?;
+            average_cost.checked_mul_integer(close_qty)?
+        };
         let exit_notional = Rational::from_integer(
             i128::from(price.get())
                 .checked_mul(close_qty)
@@ -495,5 +513,34 @@ mod tests {
         let a = Rational::new(1, denom).unwrap();
         let b = Rational::new(2, denom).unwrap();
         assert_eq!(a.checked_add(b).unwrap(), Rational::new(3, denom).unwrap());
+    }
+
+    #[test]
+    fn full_close_and_gcd_mul_div_avoid_premature_overflow() {
+        let huge_denom = i128::MAX / 2;
+        let huge = Rational::new(1, huge_denom).unwrap();
+        // Reducing before multiplication avoids overflowing `denom * 3`.
+        assert_eq!(
+            Rational::new(6, huge_denom).unwrap().checked_div_integer(3).unwrap(),
+            Rational::new(2, huge_denom).unwrap()
+        );
+        assert_eq!(
+            huge.checked_mul_integer(huge_denom).unwrap(),
+            Rational::from_integer(1)
+        );
+
+        // Full close bypasses `div(position_abs)` + `mul(close_qty)`:
+        // with numerator = i128::MAX / 5 and close_qty = 10, multiplying numerator * 10 would overflow,
+        // whereas taking `open_cost_quote` directly closes cleanly.
+        let denom = 7_i128;
+        let big_num = (i128::MAX / 5) - ((i128::MAX / 5) % 7) + 1; // coprime to 7, > i128::MAX / 10
+        let mut ledger = Ledger::new(100_000);
+        ledger.position_lots = 10;
+        ledger.open_cost_quote = Rational::new(big_num, denom).unwrap();
+        ledger
+            .apply_fill(fill("close-all", Side::Sell, 1, 10, 0))
+            .unwrap();
+        assert_eq!(ledger.snapshot().position_lots, 0);
+        assert_eq!(ledger.snapshot().open_cost_quote, Rational::ZERO);
     }
 }

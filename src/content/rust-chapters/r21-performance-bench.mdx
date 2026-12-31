@@ -111,7 +111,7 @@ cargo bench --locked --manifest-path code/Cargo.toml --bench trend
 cargo bench --locked --manifest-path code/Cargo.toml --bench parse_level
 ```
 
-分别记录解析和回放的时间区间。尝试复用输出缓冲区，检查前缀一致性后再比较；不要用一次最小值作结论。
+分别记录 24 日基准（`trend/parse`、`trend/replay_alloc`、`trend/replay_reuse`）与 1,000 日规模对比组（`trend/scale/alloc/1000`、`trend/scale/reuse/1000`）的置信区间，观察序列放大后缓冲区复用的收益变化；尝试把 `Crossover` 的窗口求和改写为 O(1) 滑动和，先用测试验证前缀一致再复跑基准，切勿拿单次最小值作结论。
 
 <PredictQuiz
   quizId="R21"

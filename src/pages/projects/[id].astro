@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import SiteHeader from '../../components/ui/SiteHeader.astro';
 import StudyNav from '../../components/ui/StudyNav.astro';
 import { PROJECTS } from '../../data/projects';
 import { CURRICULUM } from '../../data/curriculum';
@@ -22,6 +23,7 @@ const readings = [
 ];
 ---
 <BaseLayout title={project.title} description={project.brief}>
+  <SiteHeader section={`实践项目 · ${project.title}`} />
   <main class="workbook">
     <StudyNav books />
     <h1>{project.title}</h1>

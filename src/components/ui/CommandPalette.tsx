@@ -363,7 +363,7 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
                       {entry.short}
                     </p>
                     <p className="mt-2 rounded-lg bg-white/80 dark:bg-slate-950/50 px-2.5 py-1.5 text-[11.5px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                      <strong className="text-teal-700 dark:text-teal-300">类比：</strong>
+                      <strong className="text-teal-700 dark:text-teal-300">示例 / 提示：</strong>
                       {entry.analogy}
                     </p>
                     {entry.lessonSlug && (

@@ -5,7 +5,7 @@ stage: 2
 stageName: "合约规则、仓位数学与资金账本"
 title: "永续合约：为什么方向看对了，拿久了还是亏钱？"
 subtitle: "高杠杆背后每天悄无声息扣除的“过夜利息”与爆仓红线"
-readMinutes: 14
+readMinutes: 9
 quantFocus:
   - "永续合约与现货的核心区别"
   - "资金费率（Funding Rate）如何按名义仓位逐期结算"
@@ -19,7 +19,7 @@ import Term from '../../components/ui/Term';
 import PerpetualFundingLab from '../../components/labs/PerpetualFundingLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
-## 1. 借钱炒房的隐形月供：房价没跌，为何房子被银行收走了？
+## 1. 双向资金费率的“隐形账单”：行情没跌，为何本金一直在流血？
 
 小王特别看好比特币，手里有 `10,000 美元` 本金。他觉得直接买现货赚得太慢，于是开了 **10 倍 <Term client:visible id="leverage">杠杆</Term>** 的永续合约 <Term client:visible id="long-short">做多</Term>——相当于用 1 万块押金，撬动了整整 `100,000 美元` 的大盘子。
 
@@ -76,15 +76,15 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 <PredictQuiz
   quizId="05"
   client:visible
-  question="你用 10,000 美元本金开了 10 倍杠杆永续多单（总仓位 100,000 美元）。如果行情火热，每 8 小时资金费率一直维持在 +0.03%（3 bps），你持仓 10 天（共结算 30 次），光是资金费率就会扣掉你多少本金？"
+  question="你以 60,000 美元开出 10 倍杠杆永续多单（逐仓保证金 10,000 美元），此后标记价格一直在 60,000 美元横盘不动，但资金费率长期为正。下列判断哪一项正确？"
   options={[
-    { label: "A", text: "90 美元（按 10,000 美元保证金本金计费）" },
-    { label: "B", text: "900 美元（按 100,000 美元名义仓位计费）" },
-    { label: "C", text: "300 美元（按每天结算 1 次、每次 30 美元累计）" },
-    { label: "D", text: "30 美元（只在首次开仓和最终平仓时合计收一次）" },
+    { label: "A", text: "标记价格未跌，账户可用保证金与理论强平线都不会发生变化" },
+    { label: "B", text: "持续扣除正资金费会减少保证金，使多单理论强平线逐步上移" },
+    { label: "C", text: "持续扣除正资金费会扩大安全垫，使多单理论强平线逐步下移" },
+    { label: "D", text: "若资金费率转负，多头须向空头加倍付费，强平线会加速上移" },
   ]}
   correctIndex={1}
-  explanation="资金费率是按名义仓位（100,000 美元）而不是本金计算的！每 8 小时扣 100,000 × 0.03% = 30 美元，10 天 30 次就是 900 美元，直接吃掉你 10,000 美元本金的 9%。高杠杆拿长线，费率本身就是隐形杀手。"
+  explanation="正资金费率下多头每期都要按名义仓位向空头付费，逐仓保证金被不断抽干，强平线公式中的 (10,000 − F) 持续变小，导致多单理论强平线逐步上移、离当前价越来越近；若资金费率转负，则变为由空头向多头付费。"
 />
 
 ---

@@ -21,6 +21,7 @@ interface Props {
   labName: string;
   rustChapterSlug?: string;
   rustChapterTitle?: string;
+  optional?: boolean;
   headings?: Array<{ depth: number; slug: string; text: string }>;
 }
 
@@ -179,9 +180,14 @@ const nextLesson =
                           <span class="font-mono text-[11px] font-semibold text-emerald-600/80 dark:text-emerald-400/80 mr-1">
                             {formatLessonOrder(item.slug)}
                           </span>
-                          <span class="font-mono text-[10px] opacity-50 mr-1">
-                            [{item.lessonCode}]
+                          <span class="font-mono text-[10px] opacity-45 mr-1">
+                            ({item.lessonCode})
                           </span>
+                          {item.optional && (
+                            <span class="rounded bg-violet-500/15 text-violet-700 dark:text-violet-300 px-1 py-0.2 text-[9px] font-semibold mr-1">
+                              选修
+                            </span>
+                          )}
                           {item.title}
                         </span>
                       </a>
@@ -242,9 +248,14 @@ const nextLesson =
                             <span class="font-mono text-[11px] font-semibold text-emerald-600/80 dark:text-emerald-400/80 mr-1">
                               {formatLessonOrder(item.slug)}
                             </span>
-                            <span class="font-mono text-[10px] opacity-50 mr-1">
-                              [{item.lessonCode}]
+                            <span class="font-mono text-[10px] opacity-45 mr-1">
+                              ({item.lessonCode})
                             </span>
+                            {item.optional && (
+                              <span class="rounded bg-violet-500/15 text-violet-700 dark:text-violet-300 px-1 py-0.2 text-[9px] font-semibold mr-1">
+                                选修
+                              </span>
+                            )}
                             {item.title}
                           </span>
                         </a>
@@ -270,8 +281,13 @@ const nextLesson =
           <span class="inline-flex items-center rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2.5 py-1 font-mono">
             第 {currentOrder} / {liveLessons.length} 课 · 代号 {props.lessonCode}
           </span>
+          {props.optional && (
+            <span class="inline-flex items-center rounded-full bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/25 px-2.5 py-1 font-semibold">
+              选修专题
+            </span>
+          )}
           <span class="inline-flex items-center rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2.5 py-1 font-mono">
-            约 {props.readMinutes} 分钟 · 零代码阅读
+            约 {props.readMinutes} 分钟 · 含交互实验
           </span>
           <span class="inline-flex items-center rounded-full bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/20 px-2.5 py-1">
             沙盒：{props.labName}

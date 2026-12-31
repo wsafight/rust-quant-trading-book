@@ -148,15 +148,16 @@ export default function AssetClassesLab() {
     const finalValue = PRINCIPAL + totalPnl;
     const totalReturnPct = (totalPnl / PRINCIPAL) * 100;
 
-    // Portfolio volatility using stylized correlation matrix (bonds negatively correlated with equities;
-    // dividend/index/leveraged equities positively correlated) rather than linear weight sum
+    // Portfolio volatility using stylized correlation matrix:
+    // bonds are negatively correlated with equities in normal regimes, but flip positive during inflation/rate-hike shocks.
     const weights = [wb, wd, wi, wl];
     const vols = [3.5, 13, 22, 85];
+    const bondEqCorr = scenario.id === 'rate-hike' ? 0.35 : -0.22;
     const corr = [
-      [1.0, -0.2, -0.25, -0.2],
-      [-0.2, 1.0, 0.78, 0.65],
-      [-0.25, 0.78, 1.0, 0.85],
-      [-0.2, 0.65, 0.85, 1.0],
+      [1.0, bondEqCorr, bondEqCorr, bondEqCorr],
+      [bondEqCorr, 1.0, 0.78, 0.65],
+      [bondEqCorr, 0.78, 1.0, 0.85],
+      [bondEqCorr, 0.65, 0.85, 1.0],
     ];
     let variance = 0;
     for (let i = 0; i < 4; i += 1) {
@@ -247,7 +248,7 @@ export default function AssetClassesLab() {
         <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
           第一步：切换市场年份情景
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
           {SCENARIOS.map((s) => (
             <button
               key={s.id}

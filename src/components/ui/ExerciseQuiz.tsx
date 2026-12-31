@@ -9,11 +9,14 @@ export function grade(item: Exercise, raw: string): boolean | null {
     const n = decimal(raw);
     return n === null ? null : Math.abs(n - item.answer) < 1e-8;
   }
-  // Only normalize spacing around punctuation, never join two identifiers.
+  // Reject fullwidth Chinese punctuation as a format warning instead of penalizing first-attempt score.
+  if (/[？，。（）【】「」：；！]/.test(raw)) return null;
+  // Only normalize spacing around punctuation & Unicode minus, never join two identifiers or collapse '. .'.
   const normalize = (s: string) =>
     s
       .trim()
-      .replace(/\s*([()\[\]<>\-])\s*/g, '$1')
+      .replace(/−/g, '-')
+      .replace(/\s*([()\[\]<>\-&])\s*/g, '$1')
       .replace(/\s*\.\.\s*/g, '..');
   return item.fixes.some((s) => normalize(s) === normalize(raw));
 }
@@ -84,7 +87,7 @@ export default function ExerciseQuiz({ item, id }: { item: Exercise; id: string 
       </div>
       {invalid && (
         <p role="alert" className="mt-3">
-          {numeric ? '请输入十进制数字，可带负号，不要附单位。' : '请填写修正片段。'}本次未计分。
+          {numeric ? '请输入十进制数字，可带负号，不要附单位。' : '请填写半角英文/符号修正片段（勿用中文全角标点）。'}本次未计分。
         </p>
       )}
       {result !== null && (

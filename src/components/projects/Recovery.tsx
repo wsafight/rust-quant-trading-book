@@ -62,6 +62,8 @@ export function replay(actions: Action[]) {
 export default function Recovery() {
   const [log, setLog] = useState<Action[]>([]);
   const { phase, rows, rejected, accepted } = replay(log);
+  const lastInjectIndex = log.lastIndexOf('注入断档与撤单超时');
+  const deliveryKey = `${lastInjectIndex}-${rejected}`;
   const sheet: Sheet = {
     title: '操作时间线',
     columns: ['步', '动作', '处理结果', '状态', '本地持仓', '本地现金'],
@@ -90,7 +92,7 @@ export default function Recovery() {
       {accepted && !rejected && <p>缺少锁定期间的拒单证据，请再次注入并在解锁前探测。</p>}
       {accepted && rejected > 0 && (
         <Delivery
-          key={log.length}
+          key={deliveryKey}
           project="recovery"
           settings={settings}
           sheets={[sheet]}

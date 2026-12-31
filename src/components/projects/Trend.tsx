@@ -10,10 +10,12 @@ export default function Trend() {
   const [lag, setLag] = useState(1),
     [bps, setBps] = useState(10);
   const [frozen, setFrozen] = useState(false);
+  const [revealCountByPath, setRevealCountByPath] = useState<Record<string, number>>({});
+  const revealCount = revealCountByPath[path] ?? 0;
   const result = study(fast, slow, bps, lag, path);
   const half = result.log.length / 2;
   const delta = Number((result.end - result.split).toFixed(4));
-  const settings = `${path}；初始 1000 元。收盘快线 ${fast} 日严格高于慢线 ${slow} 日则目标 1 份，否则 0；延迟 ${lag} 个交易日收盘执行，单边 ${bps} bps。第 ${half} 日收盘切分，延续仓位，不强平。`;
+  const settings = `${path}；初始 1000 元。收盘快线 ${fast} 日严格高于慢线 ${slow} 日则目标 1 份，否则 0；延迟 ${lag} 个交易日收盘执行，单边 ${bps} bps。第 ${half} 日收盘切分，延续仓位，不强平。本路径样本外已揭晓 ${revealCount} 次${revealCount > 1 ? '（已超出一次性保留验证，存在数据窥探风险，仅作探索记录）' : ''}。`;
   const sheet: Sheet = {
     title: '逐日回放',
     columns: ['日', '收盘', '成交量（有符号）', '费用', '权益', '回撤 %'],
@@ -48,9 +50,22 @@ export default function Trend() {
       <p>
         开发段末权益 {result.split} 元。默认基准可在仓库根目录用 <code>pnpm run check:study</code> 逐日核对。
       </p>
-      <button className="action my-4" onClick={() => setFrozen(!frozen)}>
+      <button
+        className="action my-4"
+        onClick={() => {
+          if (!frozen) {
+            setRevealCountByPath((prev) => ({ ...prev, [path]: (prev[path] ?? 0) + 1 }));
+          }
+          setFrozen(!frozen);
+        }}
+      >
         {frozen ? '返回探索（清除本次验收）' : '冻结并揭晓后半段'}
       </button>
+      {revealCount > 1 && (
+        <p className="text-amber-700 dark:text-amber-300 text-xs">
+          ⚠ 科研纪律提示：当前路径后半段已累计揭晓 {revealCount} 次。看过后半段后再改参属于样本内探索，导出报告将如实记录揭晓次数。
+        </p>
+      )}
       {frozen && (
         <>
           <p>

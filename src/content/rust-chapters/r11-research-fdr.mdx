@@ -141,7 +141,7 @@ pub fn benjamini_hochberg(p_values: &[f64], alpha: f64) -> Result<Vec<bool>, Fdr
 
 - **永远用“否定合法集合”校验浮点**：写 `!x.is_finite() || !(0.0..=1.0).contains(&x)`，绝不依赖 `x < 0.0 || x > 1.0` 拦截 `NaN`。
 - **用 `f64::total_cmp` 取代 `.partial_cmp().unwrap()`**：再叠加原始索引 `then_with` 决胜，让浮点排序既零 panic 又 100% 确定。
-- **区分“全不显著”与“输入污染”**：空输入、非有限数、越界 `alpha` 必须返回明确的 `Err`，绝不静默输出全 `false` 掩盖事故。
+- **区分“全不显著”与“输入污染”**：非有限数、越界 `alpha` 必须返回明确的 `Err`；空输入须按公开 API 契约显式返回 `Err(EmptyInput)`（如本教学函数）或返回 `cutoff: None`（如 `code/src/research.rs`），并由单测固化，绝不静默掩盖脏数据。
 
 ## 5. 本地实践：统计门槛
 

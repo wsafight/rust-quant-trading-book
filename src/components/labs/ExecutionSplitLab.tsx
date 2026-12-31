@@ -48,12 +48,14 @@ export default function ExecutionSplitLab() {
       return { idx: idx + 1, twapQty: twapQtys[idx], vwapQty: vwapQtys[idx], px };
     });
 
-    // Higher passive Maker ratio saves spread/impact, but raises non-fill & chase risk when price drifts away
+    // Higher passive Maker ratio saves spread/impact, but raises non-fill & chase risk when price drifts away.
+    // Almgren-Chriss trade-off: each additional slice adds fixed market recovery time, so timing drift grows O(slices)
+    // while temporary slice impact decays O(1 / slices), yielding a genuine interior optimum N*.
     const makerFrac = makerRatio / 100;
     const twapSliceQty = parentQty / slices;
     const permanentImpactBps = 0.04 * parentQty;
     const twapPerSliceImpact = permanentImpactBps + (1 - makerFrac) * (2.5 + 0.18 * twapSliceQty);
-    const baseTimingBps = driftBps * ((slices - 1) / (2 * slices));
+    const baseTimingBps = driftBps * 0.06 * (slices - 1);
     // Passive non-fill / adverse-chase penalty grows super-linearly with maker ratio and directional drift
     const makerChasePenaltyBps =
       Math.pow(makerFrac, 2) * (0.45 * Math.abs(driftBps) + 3.2);
@@ -67,6 +69,17 @@ export default function ExecutionSplitLab() {
     const vwapImpactBps = permanentImpactBps + (1 - makerFrac) * (2.5 + 0.18 * twapSliceQty) * vwapImpactFactor;
     const vwapTimingBps = baseTimingBps + makerChasePenaltyBps;
     const vwapTotalBps = vwapImpactBps + vwapTimingBps;
+
+    // Actual market volume profile for visual contrast (normal U-shape vs sudden midday surge when volumeMismatch=true)
+    const actualMarketWeights = Array.from({ length: slices }, (_, i) => {
+      const x = slices === 1 ? 0.5 : i / (slices - 1);
+      return volumeMismatch ? 2.4 - 1.4 * Math.pow(2 * x - 1, 2) : 1 + 1.4 * Math.pow(2 * x - 1, 2);
+    });
+    const actualMarketQtys = allocateExact(parentQty, actualMarketWeights);
+    const slicePlanWithMarket = slicePlan.map((s, idx) => ({
+      ...s,
+      actualMarketQty: actualMarketQtys[idx],
+    }));
 
     const best =
       singleTotalBps <= twapTotalBps && singleTotalBps <= vwapTotalBps
@@ -87,7 +100,7 @@ export default function ExecutionSplitLab() {
       vwapImpactBps,
       vwapTimingBps,
       vwapTotalBps,
-      slicePlan,
+      slicePlan: slicePlanWithMarket,
       best,
     };
   }, [parentQty, slices, driftBps, makerRatio, volumeMismatch]);
@@ -270,18 +283,30 @@ export default function ExecutionSplitLab() {
 
         {/* Slice Distribution Bar */}
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0b1017] p-4">
-          <div className="text-xs font-semibold text-slate-500 mb-3">
-            VWAP 各时间窗子单切片分配（两端高流动性窗口分配更大容量）
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-500 mb-3">
+            <span>
+              {volumeMismatch
+                ? 'VWAP 计划切片（绿柱）vs 实际市场成交量突发午间爆量（琥珀虚框）——错配导致撞薄盘口'
+                : 'VWAP 各时间窗子单切片分配（两端高流动性窗口分配更大容量，与实际市场量吻合）'}
+            </span>
           </div>
           <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${slices}, minmax(0, 1fr))` }}>
             {result.slicePlan.map((s) => {
-              const maxQ = Math.max(...result.slicePlan.map((x) => x.vwapQty), 1);
+              const maxQ = Math.max(...result.slicePlan.map((x) => Math.max(x.vwapQty, x.actualMarketQty)), 1);
               const hPct = Math.max(18, (s.vwapQty / maxQ) * 100);
+              const mPct = Math.max(18, (s.actualMarketQty / maxQ) * 100);
               return (
                 <div key={s.idx} className="flex flex-col items-center gap-1">
-                  <div className="h-16 w-full flex items-end justify-center">
+                  <div className="relative h-16 w-full flex items-end justify-center">
+                    {volumeMismatch && (
+                      <div
+                        className="absolute bottom-0 w-full max-w-[42px] rounded-t-md bg-amber-500/20 border border-dashed border-amber-500/70 transition-all"
+                        style={{ height: `${mPct}%` }}
+                        title={`实际市场量参考：${s.actualMarketQty}`}
+                      />
+                    )}
                     <div
-                      className="w-full max-w-[36px] rounded-t-md bg-emerald-500/75 border border-emerald-400/50 transition-all"
+                      className="relative z-10 w-full max-w-[30px] rounded-t-md bg-emerald-500/80 border border-emerald-400/50 transition-all"
                       style={{ height: `${hPct}%` }}
                     />
                   </div>

@@ -5,11 +5,11 @@ stage: 2
 stageName: "合约规则、仓位数学与资金账本"
 title: "赚钱的概率占优，为什么重仓照样会亏光？"
 subtitle: "抛硬币赢面再大，押错下注比例也会在连亏时出局"
-readMinutes: 12
+readMinutes: 7
 quantFocus:
   - "最大回撤与“跌 50% 要涨 100% 才能回本”"
-  - "夏普比率：同样赚 20%，为什么过山车更危险"
-  - "凯利公式与半凯利稳健仓位"
+  - "凯利公式：最大化长期期望对数增长率 f*"
+  - "半凯利稳健仓位与风控止损下的名义仓位换算"
 labName: "策略净值与仓位管理模拟器"
 rustChapterSlug: "r11-research-fdr"
 rustChapterTitle: "R11：多重检验 FDR 与数值稳定性边界"
@@ -47,9 +47,9 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 3. 用白话看懂 3 个仓位核心词
 
-- **<Term client:visible id="sharpe">夏普比率（Sharpe Ratio）</Term>**：简单说就是“扣掉无风险利率后的风险调整性价比”——公式为 `(同周期策略平均收益 − 同周期无风险利率) ÷ 同周期超额收益标准差`（分子分母必须同频率，切忌拿年化收益去除日波动率；具体月度公式、年化换算以及与 Sortino、Calmar 的对比见 <LessonLink slug="06d-performance-ratios">06D 课</LessonLink>）。
-- **凯利公式（Kelly Criterion）**：最大化长期期望对数增长率的下注比例（关于对数收益与期望值的基础推导，见 <LessonLink slug="06b-compound-returns">06B 课</LessonLink> 与 <LessonLink slug="06c-expectancy">06C 课</LessonLink>）。
+- **凯利公式（Kelly Criterion）与实盘仓位换算**：最大化长期期望对数增长率的下注比例（关于对数收益与期望值的基础推导，见 <LessonLink slug="06b-compound-returns">06B 课</LessonLink> 与 <LessonLink slug="06c-expectancy">06C 课</LessonLink>）。注意：标准二元凯利算出的 `f*` 是**单笔全损风险比例（Risk Fraction）**；实盘股票/期货若设有明确止损幅度 `L_stop`（例如跌 2% 止损、赢 4% 止盈），对应的名义仓位上限应按 `f* / L_stop` 折算，并叠加最大杠杆、流动性与跳空穿损约束，不能把风险比例与名义仓位混为一谈。
 - **何时要打折？** 胜率和赔率都是历史估计值。若胜率从 60% 降到 52%，等赔率下理论仓位就从 20% 降到 4%。半凯利只是对估计误差的一种折中，回撤还取决于亏损发生的顺序。
+- **延伸风险调整视角**：想进一步衡量收益相对总波动、下行风险与最大回撤的性价比（<Term client:visible id="sharpe">夏普</Term>、Sortino、Calmar），请紧接着看 <LessonLink slug="06d-performance-ratios">06D 课</LessonLink>。
 
 <PredictQuiz
   quizId="06"
@@ -61,7 +61,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
     { label: "C", text: "与 20% 仓位完全相同，只是短期波动略大" }
   ]}
   correctIndex={1}
-  explanation="代入 g(f) = 0.6·ln(1 + f) + 0.4·ln(1 − f)：f = 0.2 时 g ≈ +2.01%（最优）；f = 0.5 时 g = 0.6·ln(1.5) + 0.4·ln(0.5) ≈ −3.40% < 0。超过两倍满凯利后，不仅回撤暴增，连长期复合收益率本身也会由正转负。"
+  explanation="代入 g(f) = 0.6·ln(1 + f) + 0.4·ln(1 − f)：f = 0.2 时 g ≈ +2.01%（最优）；f = 0.5 时 g = 0.6·ln(1.5) + 0.4·ln(0.5) ≈ −3.40% < 0。在两倍满凯利附近（具体过零阈值会随赔率不对称度略有偏移），不仅回撤暴增，连长期期望对数增长率本身也会由正转负。"
 />
 
 ## 4. 新手实盘避坑清单

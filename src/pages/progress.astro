@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import SiteHeader from '../components/ui/SiteHeader.astro';
 import StudyNav from '../components/ui/StudyNav.astro';
 import ProgressBackup from '../components/ui/ProgressBackup';
 import Dashboard from '../components/ui/Dashboard';
@@ -18,11 +19,12 @@ const ids = {
 };
 ---
 <BaseLayout title="学习仪表盘">
+  <SiteHeader section="学习仪表盘" />
   <main class="workbook">
     <StudyNav books />
     <h1>学习仪表盘</h1>
     <p>按章节查看阅读和答题进度。只有已答题计入正确率，未答题不会记为错误。</p>
-    <Dashboard base={withBase('/')} client:load />
+    <Dashboard base={withBase('/')} validLabIds={ids.labs} client:load />
     <ProgressBackup ids={ids} client:load />
   </main>
 </BaseLayout>

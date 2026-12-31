@@ -3,6 +3,15 @@ use quant_engine::trend::{Crossover, Mark, SAMPLE, SCALE, performance, prices, r
 use std::error::Error;
 use std::io::{self, BufRead, Write};
 
+fn format_scaled_money(scaled: i128) -> String {
+    let value = scaled as f64 / SCALE as f64;
+    if scaled % 10 == 0 {
+        format!("{value:.3}")
+    } else {
+        format!("{value:.4}")
+    }
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let series = prices(SAMPLE)?;
     let log = replay(&series, &Crossover::new(2, 5)?, 10)?;
@@ -31,11 +40,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     let stats = performance(&log).ok_or("invalid study")?;
     eprintln!(
-        "days={} fills={} fees={:.3} pnl={:.3} max_dd={:.4}%",
+        "days={} fills={} fees={} pnl={} max_dd={:.4}%",
         log.len(),
         stats.fills,
-        stats.fees as f64 / SCALE as f64,
-        stats.net_pnl as f64 / SCALE as f64,
+        format_scaled_money(stats.fees),
+        format_scaled_money(stats.net_pnl),
         stats.max_drawdown * 100.0
     );
     Ok(())

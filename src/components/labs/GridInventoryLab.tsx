@@ -3,7 +3,7 @@ import { markLabComplete } from '../../lib/progress';
 
 export default function GridInventoryLab() {
   return (
-    <StudyLab title="网格库存压力表" onComplete={() => markLabComplete('18d-grid-inventory')}
+    <StudyLab title="网格库存压力表（起点 100 元 · 每跌 2 元买 1 份 · 前期配对已实现 +2 元）" onComplete={() => markLabComplete('18d-grid-inventory')}
       controls={[
         ['终价', 60, 100, 90],
         ['最多持有 (份)', 1, 10, 3],

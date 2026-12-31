@@ -9,7 +9,8 @@ const CASES: Array<{
   verdict: string;
   verdictClass: string;
   action: string;
-  dailyDrift: number; // % per step
+  dailyDrift: number; // NAV points per day
+  defaultSlippageBps: number;
   signalIc: string;
 }> = [
   {
@@ -19,6 +20,7 @@ const CASES: Array<{
     verdictClass: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200',
     action: '当前期末虽有小幅回撤但未越界。仍应分开核查执行成本和预测信号，不能只凭净值判断。',
     dailyDrift: 0.05,
+    defaultSlippageBps: 4,
     signalIc: '正常（IC = 0.06）',
   },
   {
@@ -26,8 +28,9 @@ const CASES: Array<{
     label: '情景 2：执行滑点悄悄恶化',
     verdict: '黄灯：假设执行成本增加',
     verdictClass: 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200',
-    action: '对比「零成本理论收益」和「扣费真实收益」发现差距暴增！本情景模型信号本身与情景 1 完全相同（IC = 0.06），请拉高滑点观察纯执行成本如何吞噬净值——应降低换手或改用拆单。',
+    action: '对比紫色虚线「零额外滑点理论净值」与实盘净值：信号本身与情景 1 完全相同（IC = 0.06），差距完全来自执行滑点恶化——应降低换手或改用拆单，切勿误杀有效信号。',
     dailyDrift: 0.05,
+    defaultSlippageBps: 14,
     signalIc: '正常（IC = 0.06，滑点拖累演示）',
   },
   {
@@ -37,6 +40,7 @@ const CASES: Array<{
     verdictClass: 'border-orange-500/40 bg-orange-500/10 text-orange-900 dark:text-orange-200',
     action: '例如趋势策略遇上长期横盘。按预案先自动减半仓位控制回撤，核对市场波动率状态，切忌逆势加仓摊平。',
     dailyDrift: -0.05,
+    defaultSlippageBps: 4,
     signalIc: '偏弱（IC = 0.01，环境不匹配）',
   },
   {
@@ -46,13 +50,23 @@ const CASES: Array<{
     verdictClass: 'border-rose-500/45 bg-rose-500/12 text-rose-800 dark:text-rose-200',
     action: '此情景预设信号反转。按演练预案暂停，核对数据和滚动 IC；越界本身不能证明规律消失。',
     dailyDrift: -0.17,
+    defaultSlippageBps: 4,
     signalIc: '归零 / 反转（IC = -0.02）',
   },
 ];
 
+// Deterministic standard-normal-like pseudo-random shocks (mean ≈ 0, std ≈ 1) for realistic sigma = 0.95 mode
+const REALISTIC_SHOCKS = Array.from({ length: 60 }, (_, idx) => {
+  const u1 = ((Math.sin((idx + 1) * 12.9898) * 43758.5453) % 1 + 1) % 1;
+  const u2 = ((Math.sin((idx + 1) * 78.233) * 19341.1234) % 1 + 1) % 1;
+  const z = Math.sqrt(-2 * Math.log(Math.max(0.02, u1))) * Math.cos(2 * Math.PI * u2);
+  return Math.max(-2.2, Math.min(2.2, z));
+});
+
 export default function AlphaDecayMonitorLab() {
   const [liveCase, setLiveCase] = useState<LiveCase>('normal-dip');
   const [extraSlippageBps, setExtraSlippageBps] = useState<number>(4);
+  const [realisticNoise, setRealisticNoise] = useState<boolean>(false);
 
   const touch = () => markLabComplete('20b-alpha-decay');
   const active = CASES.find((c) => c.id === liveCase) ?? CASES[0];
@@ -68,6 +82,7 @@ export default function AlphaDecayMonitorLab() {
     const expMid: number[] = [100];
     const upper95: number[] = [100];
     const lower95: number[] = [100];
+    const theoryNav: number[] = [100];
     const liveNav: number[] = [100];
 
     // Expected backtest (additive NAV points): +0.11 pt/day, daily std 0.95 pt
@@ -81,23 +96,26 @@ export default function AlphaDecayMonitorLab() {
       upper95.push(mid + band);
       lower95.push(mid - band);
 
-      // Keep realized curve on the same additive NAV-point basis as the prediction band
-      const noise = Math.sin(t * 1.35) * 0.75 + Math.cos(t * 0.48) * 0.55;
+      // Smooth baseline keeps exact teaching numbers; realisticNoise switches to true sigma=0.95 daily shocks.
+      const shock = realisticNoise
+        ? REALISTIC_SHOCKS[t - 1] * sigma
+        : (Math.sin(t * 1.35) * 0.75 + Math.cos(t * 0.48) * 0.55) * 0.35;
       const slipDrag = (extraSlippageBps / 100) * 1.5; // daily NAV-point drag at 1.5x turnover on base 100
-      const stepDelta = active.dailyDrift + noise * 0.35 - slipDrag;
-      liveNav.push(Math.max(60, liveNav[t - 1] + stepDelta));
+      theoryNav.push(Math.max(60, theoryNav[t - 1] + active.dailyDrift + shock));
+      liveNav.push(Math.max(60, liveNav[t - 1] + active.dailyDrift + shock - slipDrag));
     }
 
     const finalLive = liveNav[steps];
+    const finalTheory = theoryNav[steps];
     const finalLower = lower95[steps];
     const breached = finalLive < finalLower;
     const firstBreachIdx = liveNav.findIndex((v, i) => i > 0 && v < lower95[i]);
 
-    const minV = Math.floor(Math.min(72, ...lower95, ...liveNav) / 5) * 5;
-    const maxV = Math.ceil(Math.max(125, ...upper95, ...liveNav) / 5) * 5;
+    const minV = Math.floor(Math.min(72, ...lower95, ...liveNav, ...theoryNav) / 5) * 5;
+    const maxV = Math.ceil(Math.max(125, ...upper95, ...liveNav, ...theoryNav) / 5) * 5;
 
-    return { expMid, upper95, lower95, liveNav, finalLive, finalLower, breached, firstBreachIdx, minV, maxV };
-  }, [active, extraSlippageBps]);
+    return { expMid, upper95, lower95, theoryNav, liveNav, finalLive, finalTheory, finalLower, breached, firstBreachIdx, minV, maxV };
+  }, [active, extraSlippageBps, realisticNoise]);
 
   const xy = (idx: number, val: number) => {
     const x = 42 + (idx / (sim.liveNav.length - 1)) * 470;
@@ -129,6 +147,7 @@ export default function AlphaDecayMonitorLab() {
             type="button"
             onClick={() => {
               setLiveCase(c.id);
+              setExtraSlippageBps(c.defaultSlippageBps);
               touch();
             }}
             className={`rounded-xl border px-3 py-2 text-left text-xs font-bold transition-colors cursor-pointer ${
@@ -177,11 +196,24 @@ export default function AlphaDecayMonitorLab() {
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
           <span className="font-bold text-slate-800 dark:text-slate-200">
-            灰色扇形 = 假设模型的逐日 95% 预测带 ｜ 粗线 = 模拟净值
+            蓝扇形 = 95% 预测带 ｜ 紫虚线 = 零额外滑点理论（{sim.finalTheory.toFixed(1)}） ｜ 粗线 = 模拟实盘（{sim.finalLive.toFixed(1)}）
           </span>
-          <span className="font-mono text-[11px] text-slate-500">
-            信号健康度：{dynamicSignalIc}
-          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => { setRealisticNoise((v) => !v); touch(); }}
+              className={`rounded-md border px-2 py-0.5 text-[11px] font-medium cursor-pointer ${
+                realisticNoise
+                  ? 'border-violet-500 bg-violet-500/15 text-violet-700 dark:text-violet-300'
+                  : 'border-slate-300 dark:border-slate-700 text-slate-500'
+              }`}
+            >
+              {realisticNoise ? '波动幅度：真实 σ=0.95' : '切换真实日波 σ=0.95'}
+            </button>
+            <span className="font-mono text-[11px] text-slate-500">
+              信号：{dynamicSignalIc}
+            </span>
+          </div>
         </div>
         <svg viewBox="0 0 530 205" className="w-full h-auto select-none">
           {[sim.maxV, 100, sim.minV].map((v, i) => {
@@ -228,6 +260,15 @@ export default function AlphaDecayMonitorLab() {
             strokeWidth={1.4}
             strokeDasharray="3 3"
             points={sim.lower95.map((v, i) => xy(i, v)).join(' ')}
+          />
+
+          {/* Zero extra-slippage theoretical ledger */}
+          <polyline
+            fill="none"
+            stroke="#8b5cf6"
+            strokeWidth={1.6}
+            strokeDasharray="5 3"
+            points={sim.theoryNav.map((v, i) => xy(i, v)).join(' ')}
           />
 
           {/* Live realized curve */}

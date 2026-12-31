@@ -30,9 +30,9 @@ export const PROJECTS = [
   {
     id: 'etf',
     title: 'ETF 多资产组合管理',
-    brief: '股债金三只 ETF，比较目标权重和最小方差解。价格变动后决定是否调仓，再测一次股债同跌。',
+    brief: '股债金三只 ETF，比较固定配置、逆波动率风险平价与网格最小方差解。价格变动后决定是否调仓，再测一次股债同跌。',
     output: '组合调仓与压力报告',
-    codes: ['05C', '19', '19B', '19C', '19D', 'R13'],
+    codes: ['19', '19B', '19C', '19D', 'R13'],
   },
 ] as const;
 export type ProjectId = (typeof PROJECTS)[number]['id'];

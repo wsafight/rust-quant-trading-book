@@ -112,10 +112,22 @@ fn normalize_levels(
 }
 
 pub fn parse_decimal(value: &str, decimals: u32) -> Result<i64, FixtureError> {
-    if value.starts_with('-') {
-        return Err(FixtureError::NegativeValue(value.into()));
+    if let Some(unsigned) = value.strip_prefix('-') {
+        let valid_unsigned = match unsigned.split_once('.') {
+            Some((whole, fraction)) => {
+                !whole.is_empty()
+                    && !fraction.is_empty()
+                    && whole.bytes().all(|b| b.is_ascii_digit())
+                    && fraction.bytes().all(|b| b.is_ascii_digit())
+            }
+            None => !unsigned.is_empty() && unsigned.bytes().all(|b| b.is_ascii_digit()),
+        };
+        return Err(if valid_unsigned {
+            FixtureError::NegativeValue(value.into())
+        } else {
+            FixtureError::InvalidDecimal(value.into())
+        });
     }
-    let value = value.strip_prefix('+').unwrap_or(value);
     let (whole, fraction) = match value.split_once('.') {
         Some((whole, fraction)) => {
             if fraction.is_empty() {
@@ -218,7 +230,7 @@ mod tests {
                 decimals: 2,
             })
         );
-        for malformed in ["", ".", ".5", "10.", "10.1.2"] {
+        for malformed in ["", ".", ".5", "10.", "10.1.2", "+10.23", "+-10", "-abc"] {
             assert!(
                 matches!(
                     parse_decimal(malformed, 2),
@@ -227,5 +239,9 @@ mod tests {
                 "expected InvalidDecimal for {malformed:?}"
             );
         }
+        assert_eq!(
+            parse_decimal("-10.23", 2),
+            Err(FixtureError::NegativeValue("-10.23".into()))
+        );
     }
 }

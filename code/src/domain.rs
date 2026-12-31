@@ -75,7 +75,7 @@ pub struct ClientOrderId(String);
 impl ClientOrderId {
     pub fn new(value: impl Into<String>) -> Result<Self, DomainError> {
         let value = value.into();
-        (!value.trim().is_empty())
+        (!value.trim().is_empty() && value.trim() == value)
             .then_some(Self(value))
             .ok_or(DomainError::EmptyClientOrderId)
     }
@@ -103,7 +103,7 @@ impl ExecutionKey {
         }
     }
 
-    /// Validated constructor for external adapters: rejects empty or whitespace-only key components.
+    /// Validated constructor for external adapters: rejects empty, whitespace-only, or untrimmed key components.
     pub fn try_new(
         venue: &str,
         account: &str,
@@ -112,7 +112,7 @@ impl ExecutionKey {
     ) -> Result<Self, DomainError> {
         if [venue, account, instrument, execution_id]
             .iter()
-            .any(|part| part.trim().is_empty())
+            .any(|part| part.trim().is_empty() || part.trim() != *part)
         {
             return Err(DomainError::EmptyExecutionKeyField);
         }
@@ -137,7 +137,15 @@ mod tests {
             Err(DomainError::EmptyClientOrderId)
         );
         assert_eq!(
+            ClientOrderId::new(" ord-1 "),
+            Err(DomainError::EmptyClientOrderId)
+        );
+        assert_eq!(
             ExecutionKey::try_new("SIM", "paper", "BTC-USD", "  "),
+            Err(DomainError::EmptyExecutionKeyField)
+        );
+        assert_eq!(
+            ExecutionKey::try_new("SIM", "paper", "BTC-USD", " exec-1"),
             Err(DomainError::EmptyExecutionKeyField)
         );
         assert!(ExecutionKey::try_new("SIM", "paper", "BTC-USD", "exec-1").is_ok());

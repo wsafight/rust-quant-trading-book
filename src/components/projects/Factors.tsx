@@ -42,10 +42,37 @@ export default function Factors() {
     columns: ['期', 'Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q5 − Q1'],
     rows: periods.map((p, i) => [i + 1, ...p.groups, p.groups[4] - p.groups[0]]),
   };
+  // Spearman Rank IC with average-rank tie handling per period (aligns with lesson 17B)
+  const averageRanks = (vals: number[]) => {
+    const order = vals.map((v, idx) => ({ v, idx })).sort((a, b) => a.v - b.v);
+    const ranks = Array(vals.length).fill(0);
+    for (let i = 0; i < order.length; ) {
+      let j = i;
+      while (j + 1 < order.length && order[j + 1].v === order[i].v) j++;
+      const avg = (i + j) / 2 + 1;
+      for (let k = i; k <= j; k++) ranks[order[k].idx] = avg;
+      i = j + 1;
+    }
+    return ranks;
+  };
+  const rankIc = (rows: typeof periods[number]['rows']) => {
+    const rx = averageRanks(rows.map((r) => r.score));
+    const ry = averageRanks(rows.map((r) => r.next));
+    const mx = rx.reduce((a, b) => a + b, 0) / rx.length;
+    const my = ry.reduce((a, b) => a + b, 0) / ry.length;
+    let num = 0, vx = 0, vy = 0;
+    for (let i = 0; i < rx.length; i++) {
+      num += (rx[i] - mx) * (ry[i] - my);
+      vx += (rx[i] - mx) ** 2;
+      vy += (ry[i] - my) ** 2;
+    }
+    return vx > 0 && vy > 0 ? num / Math.sqrt(vx * vy) : 0;
+  };
   const performance: Sheet = {
-    title: '超额归因与净值',
+    title: '超额归因、Rank IC 与净值',
     columns: [
       '期',
+      'Rank IC',
       '指数 %',
       '组合毛 %',
       '高组 bps',
@@ -57,6 +84,7 @@ export default function Factors() {
     ],
     rows: periods.map((p, i) => [
       i + 1,
+      rankIc(p.rows).toFixed(3),
       p.benchmark,
       p.gross.toFixed(4),
       p.top,
@@ -75,7 +103,7 @@ export default function Factors() {
         <Choice label="每股偏离（百分点）" value={tilt} change={setTilt} options={[1, 3, 5, 10]} />
         <Choice label="单边 bps" value={bps} change={setBps} options={[0, 10, 30, 50]} />
       </div>
-      <p>{settings} 股价为正，盈利收益率为每股盈利除以股价。下期收益只用于检验。</p>
+      <p>{settings} 股价为正，盈利收益率为每股盈利除以股价。下期收益只用于检验。注：上方可自由切换 96 组参数做敏感性探索，切勿据此反推最优权重——真实投研须配合 09/R11 多重检验与样本外保留。</p>
       <Table {...detail} />
       <h2>二、检查五组排序是否稳定</h2>
       <p>各组下期等权毛收益（%）。对比第二期和第一期：高分组有没有反而落后？</p>

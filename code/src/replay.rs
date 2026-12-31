@@ -1,5 +1,5 @@
 use std::cmp::{Ordering, Reverse};
-use std::collections::{BinaryHeap, HashSet};
+use std::collections::{BTreeSet, BinaryHeap};
 use std::fmt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,7 +108,7 @@ pub struct Replay<T> {
     clock: ReplayClock,
     last_dispatched_key: Option<(u64, u8, u64)>,
     events: BinaryHeap<Reverse<QueuedEvent<T>>>,
-    seen_keys: HashSet<(u64, u8, u64)>,
+    seen_keys: BTreeSet<(u64, u8, u64)>,
 }
 
 impl<T> Default for Replay<T> {
@@ -117,12 +117,15 @@ impl<T> Default for Replay<T> {
             clock: ReplayClock::new(),
             last_dispatched_key: None,
             events: BinaryHeap::new(),
-            seen_keys: HashSet::new(),
+            seen_keys: BTreeSet::new(),
         }
     }
 }
 
 impl<T> Replay<T> {
+    pub fn new() -> Self {
+        Self::default()
+    }
     pub fn schedule(
         &mut self,
         at_ns: u64,
@@ -161,7 +164,13 @@ impl<T> Replay<T> {
             "event time moved backwards"
         );
         self.clock.now_ns = event.at_ns;
-        self.last_dispatched_key = Some((event.at_ns, event.priority, event.local_sequence));
+        let dispatched = (event.at_ns, event.priority, event.local_sequence);
+        self.last_dispatched_key = Some(dispatched);
+        // Prune keys strictly behind `dispatched`: any future schedule with key < dispatched
+        // is already rejected by the monotonic check, keeping seen_keys bounded over long runs.
+        while self.seen_keys.first().is_some_and(|k| *k < dispatched) {
+            self.seen_keys.pop_first();
+        }
         Some(event)
     }
 
@@ -271,5 +280,30 @@ mod tests {
             payload: "fill-b",
         };
         assert_ne!(a, b);
+    }
+
+    #[test]
+    fn prunes_dispatched_keys_to_stay_bounded() {
+        let mut replay = Replay::new();
+        for ts in 1..=100 {
+            replay.schedule(ts, 0, 0, ts).unwrap();
+            assert_eq!(replay.next_event().unwrap().payload, ts);
+        }
+        assert_eq!(replay.seen_keys.len(), 1);
+        assert_eq!(
+            replay.schedule(100, 0, 0, 999),
+            Err(ReplayError::DuplicateKey {
+                at_ns: 100,
+                priority: 0,
+                local_sequence: 0,
+            })
+        );
+        assert_eq!(
+            replay.schedule(50, 0, 0, 999),
+            Err(ReplayError::EventInPast {
+                at_ns: 50,
+                now_ns: 100,
+            })
+        );
     }
 }

@@ -92,13 +92,22 @@ pub fn evaluate_spread_with_exit(
                 Some(SpreadSignal::LongSpread)
             }
         }
-        SpreadSignal::Flat | SpreadSignal::StopLossRegimeBreak => {
+        SpreadSignal::Flat => {
             if z >= entry_z {
                 Some(SpreadSignal::ShortSpread)
             } else if z <= -entry_z {
                 Some(SpreadSignal::LongSpread)
             } else {
                 Some(SpreadSignal::Flat)
+            }
+        }
+        SpreadSignal::StopLossRegimeBreak => {
+            // Stay locked out after a regime-break stop-loss until the spread returns inside
+            // the exit band, preventing immediate whipsaw re-entry near `stop_z`.
+            if z.abs() <= exit_z {
+                Some(SpreadSignal::Flat)
+            } else {
+                Some(SpreadSignal::StopLossRegimeBreak)
             }
         }
     }
@@ -194,6 +203,24 @@ mod tests {
         assert_eq!(
             evaluate_spread_with_exit(1.5, 2.0, 2.0, 4.5, SpreadSignal::Flat),
             None
+        );
+    }
+
+    #[test]
+    fn stop_loss_does_not_immediately_reenter_before_mean_reversion() {
+        // After hitting StopLossRegimeBreak at z = 5.0, a tiny pullback to z = 4.4 must NOT
+        // immediately re-open ShortSpread; it stays locked until |z| <= exit_z.
+        assert_eq!(
+            evaluate_spread_with_exit(4.4, 2.0, 0.5, 4.5, SpreadSignal::StopLossRegimeBreak),
+            Some(SpreadSignal::StopLossRegimeBreak)
+        );
+        assert_eq!(
+            evaluate_spread_with_exit(-3.0, 2.0, 0.5, 4.5, SpreadSignal::StopLossRegimeBreak),
+            Some(SpreadSignal::StopLossRegimeBreak)
+        );
+        assert_eq!(
+            evaluate_spread_with_exit(0.4, 2.0, 0.5, 4.5, SpreadSignal::StopLossRegimeBreak),
+            Some(SpreadSignal::Flat)
         );
     }
 }

@@ -33,7 +33,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 Rust 的带数据枚举（Algebraic Data Types）加上编译器强制的 `match` 穷尽检查，加上按值转移所有权（Move），天生就是写 OMS 状态机的神器。
 
-下方是独立讲解枚举与所有权的简化示例，不是完整 OMS：它省略成交键、撤单在途状态（`PendingCancel`）和撤单被拒（`CancelReject`），也不处理撤单后补记迟到成交（而是显式报错交由对账层接管）；完整工程 `code/src/oms.rs` 为了方便统一读取字段、执行键去重与区分“下单超时”和“撤单超时”，采用扁平 `struct Order` + `OrderStatus` + `cancel_pending` + `reduce()` 写法（拼写为英式 `Cancelled`，且通过 match 守卫 + `_ => Err(IllegalTransition)` 兜底——这种设计用更方便的统一字段访问换取了一部分编译期穷尽检查，因此必须靠单元测试与 `trading_boundaries.rs` 边界回归兜底状态转移）。注意两处关键风控语义完全一致：**处于 `Uncertain` 时收到部分成交只记录 `filled_qty`，绝不提前解除 `Uncertain` 风险锁**（因为部分成交无法证明剩余未成交量是否仍存活在撮合引擎中，只有全部成交 `Filled` 或收到明确 `Ack`/`Canceled` 才能收口；在 `code/src/oms.rs` 的撤单超时 `cancel_pending` 场景下，甚至迟到的 `NewAck` 与 `Reject` 也一律不解锁）。完整状态机只忽略相同成交键且数量相同的重传；同键不同数量必须报告冲突；撤单后补到的迟到成交仍须按最终 `CumQty` 补记并核账，而任何超额成交或零数量成交都必须返回 `Err` 拒绝，绝不能用饱和加法或通配符静默掩盖。
+下方是独立讲解枚举与所有权的简化示例，不是完整 OMS：它省略成交键、撤单在途状态（`PendingCancel`）和撤单被拒（`CancelReject`），也不处理撤单后补记迟到成交（而是显式报错交由对账层接管）；完整工程 `code/src/oms.rs` 为了方便统一读取字段、执行键去重与区分未知单来源（`PendingNew` 下单超时 vs `Open/PartiallyFilled` 链路失联 vs `PendingCancel` 撤单超时），采用扁平 `struct Order` + `OrderStatus` + `cancel_pending` + `uncertain_origin` 写法（拼写为英式 `Cancelled`，且通过 match 守卫 + `_ => Err(IllegalTransition)` 兜底，并靠单元测试与 `trading_boundaries.rs` 边界回归兜底状态转移）。注意两处关键风控语义完全一致：**处于 `Uncertain` 时收到部分成交只记录 `filled_qty`，绝不提前解除 `Uncertain` 风险锁**（因为部分成交无法证明剩余未成交量是否仍存活在撮合引擎中，只有全部成交 `Filled` 或收到明确 `Ack`/`Canceled` 才能收口；在 `code/src/oms.rs` 的链路失联或撤单超时场景下，重传的历史 `NewAck` 会幂等保持 `Uncertain` 不解锁，而迟到下单 `Reject` 则直接返回 `Err(IllegalTransition)` 拒绝）。同时留意一个重要的 Rust 工程取舍：下方教学版 `apply(self, event) -> Result<Self, _>` 在返回 `Err` 时会消耗掉原状态；**生产热路径（如 `Order` 内含 `HashMap` 执行键表）绝不能为了防脏包而每次事件先 `.clone()`**，因此配套源码 `code/src/oms.rs` 提供了先只读校验、通过后再原子修改的零拷贝方法 `Order::apply_event(&mut self, event)`（出错时原 `Order` 毫发无损，原 `reduce()` 内部直接委托给它）。完整状态机只忽略相同成交键且数量相同的重传；同键不同数量必须报告冲突；撤单后补到的迟到成交仍须按最终 `CumQty` 补记并核账，而任何超额成交或零数量成交都必须返回 `Err` 拒绝，绝不能用饱和加法或通配符静默掩盖。
 
 <AnnotatedCode
   client:visible
@@ -157,7 +157,7 @@ impl OrderState {
       id: 'r06-move-self',
       match: "pub fn apply(self, event: OrderEvent) -> Result<Self, &'static str>",
       label: '所有权 Move 防误用',
-      plain: '方法签名吃掉旧状态 self（按值转移所有权），合法转移返回 Ok(Self)，检测到超额成交或零成交返回 Err。调用完之后，旧状态变量在编译期直接失效。',
+      plain: '方法签名吃掉旧状态 self（按值转移所有权），合法转移返回 Ok(Self)，检测到超额成交或零成交返回 Err。调用完之后，旧状态变量在编译期直接失效（注：生产含 HashMap 的重型 Order 推荐改用先校验后修改的 `&mut self` 或返回 `Result<Self, (Self, E)>` 以免报错时销毁订单，见 code/src/oms.rs 的 Order::apply_event）。',
       guard: '防止代码里同时保留旧状态副本和新状态，并在超额成交等脏回报到达时立刻报错，绝不用 saturating_add 静默吞掉多出的成交量。',
       firstAppearance: true,
     },
@@ -204,7 +204,7 @@ impl OrderState {
 
 - **超时绝不等价于撤单或失败**：任何未收到终态回执的超时单必须标为 `Uncertain`，禁止策略自动重试补单。
 - **允许乱序推进，严禁终态回退与静默吞超额**：`PendingNew` 可直接吸收 `Fill`；进入 `Filled` 或 `Canceled` 后对迟到的 `Ack`/`Timeout`/`Canceled` 免疫不回退，但对 `Filled` 后新到的 `Fill` 或任何超额/零量成交必须显式返回 `Err` 拒收。
-- **用所有权消费旧状态**：`apply(self, event) -> Result<Self, _>` 配合无兜底通配符的穷尽 `match`，把状态机分支遗漏留在编译期，并把超额成交在运行时显式拒收。
+- **防止非法事件破坏或销毁有效订单**：纯值类型状态机可用 `apply(self, event)` 在编译期禁用旧状态，但在携带 `HashMap` 的生产 `Order` 上应采用先校验后原子修改的 `&mut self`（如 `Order::apply_event`）或 `Result<Order, (Order, Err)>`，确保脏回报绝不销毁内存中的合法订单。
 
 ## 5. 本地实践：乱序回报
 

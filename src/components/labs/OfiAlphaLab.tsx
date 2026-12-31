@@ -102,7 +102,7 @@ export default function OfiAlphaLab() {
             交互实验室 · OFI 订单流不平衡与信号衰减台
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            OFI = ΔV_bid - ΔV_ask。拖动盘口增减与入场延迟，观察信号发出后若晚几百毫秒才下单，剩余可捕捉的边际 Alpha 如何迅速被市场消化和手续费吞噬。
+            最优买卖价不变时的简化口径：OFI = ΔV_bid − ΔV_ask（价位跳动时须按 Cont–Kukanov–Stoikov 分段全量计入，见正文第 3 节）。拖动盘口增减与入场延迟，观察晚下单几百毫秒后剩余边际 Alpha 如何被市场消化与手续费吞噬。
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5">

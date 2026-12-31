@@ -259,3 +259,28 @@ test('PredictQuiz option lengths across all MDX chapters stay balanced without l
   assert.ok(strictlyLongest / total <= 0.45, `Too many strictly-longest correct answers: ${strictlyLongest}/${total}`);
   assert.ok(ratio <= 1.2, `Correct-to-distractor length ratio too high: ${ratio.toFixed(2)}x`);
 });
+
+test('Review stage exam options stay balanced without length giveaway', async () => {
+  const { REVIEW } = await loadModule('src/data/review.ts');
+  const entries = Object.entries(REVIEW);
+  let strictlyLongest = 0;
+  let correctLenSum = 0;
+  let distractorLenSum = 0;
+  let distractorCount = 0;
+
+  for (const [, [, answer, d1, d2]] of entries) {
+    const cLen = answer.length;
+    const dLens = [d1.length, d2.length];
+    if (cLen > Math.max(...dLens)) strictlyLongest++;
+    correctLenSum += cLen;
+    distractorLenSum += dLens[0] + dLens[1];
+    distractorCount += 2;
+  }
+
+  const ratio = (correctLenSum / entries.length) / (distractorLenSum / distractorCount);
+  assert.ok(
+    strictlyLongest / entries.length <= 0.45,
+    `Too many strictly-longest review answers: ${strictlyLongest}/${entries.length}`,
+  );
+  assert.ok(ratio <= 1.2, `Review correct-to-distractor length ratio too high: ${ratio.toFixed(2)}x`);
+});

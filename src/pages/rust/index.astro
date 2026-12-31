@@ -10,7 +10,7 @@ const totalChapters = RUST_CURRICULUM.length;
 
 <BaseLayout
   title="Rust 量化系统代码实战"
-  description="浏览器在线点读的 Rust 量化交易引擎实战书：无需本地安装环境，直接通过高亮语法点读与设计测验掌握高可靠交易架构"
+  description="浏览器零环境在线点读的 Rust 量化交易引擎实战书，并附完整本地 Cargo 离线实战工程与边界回归测试"
 >
   <!-- Top Bar -->
   <header class="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/85 dark:bg-[#0b1017]/85 backdrop-blur-md">
@@ -68,9 +68,9 @@ const totalChapters = RUST_CURRICULUM.length;
         <div class="inline-flex flex-wrap items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300 mb-5">
           <span>伴生工程书 · 全 {totalChapters} 章</span>
           <span class="opacity-40">·</span>
-          <span>在线语法点读</span>
+          <span>浏览器零环境点读</span>
           <span class="opacity-40">·</span>
-          <span>无需本地安装 Rust</span>
+          <span>附完整本地 Cargo 工程</span>
         </div>
 
         <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.15]">
@@ -80,7 +80,7 @@ const totalChapters = RUST_CURRICULUM.length;
 
         <p class="mt-5 text-base sm:text-lg text-slate-600 dark:text-slate-400 leading-relaxed">
           这是《零基础量化交易交互指南》的独立代码实战伴生书。全书 {RUST_PARTS.length} 大篇、{totalChapters} 章全部采用<strong>自包含在线交互代码卡</strong>——
-          直接在网页里点击高亮语法（如 Newtype、BTreeMap、穷尽 match、i128、BinaryHeap、Const Generics）看它究竟挡住了哪一类实盘事故，不需要配置本地环境。
+          只读网页无需配置环境，点击高亮语法（如 Newtype、BTreeMap、穷尽 match、i128、BinaryHeap、Const Generics）即可看清它防住了哪类实盘事故；想动手敲代码与跑边界测试，则可按 R00 指引在本地运行配套离线 Cargo 工程。
         </p>
 
         <div class="mt-7 flex flex-wrap items-center gap-3">

@@ -85,14 +85,14 @@ impl SimMatcher {
             FillModel::Touch if best_ask <= order.limit_price => {
                 order.remaining_qty
             }
-            FillModel::TradeThrough if trade_price < order.limit_price => {
+            FillModel::TradeThrough if trade_qty > 0 && trade_price < order.limit_price => {
                 order.remaining_qty.min(trade_qty)
             }
-            FillModel::L2Queue { queue_ahead } if trade_price < order.limit_price => {
+            FillModel::L2Queue { queue_ahead } if trade_qty > 0 && trade_price < order.limit_price => {
                 *queue_ahead = 0;
                 order.remaining_qty.min(trade_qty)
             }
-            FillModel::L2Queue { queue_ahead } if trade_price == order.limit_price => {
+            FillModel::L2Queue { queue_ahead } if trade_qty > 0 && trade_price == order.limit_price => {
                 let overflow = trade_qty.saturating_sub(*queue_ahead);
                 *queue_ahead = queue_ahead.saturating_sub(trade_qty);
                 order.remaining_qty.min(overflow)

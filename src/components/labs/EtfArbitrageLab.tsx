@@ -202,6 +202,10 @@ export default function EtfArbitrageLab() {
             <strong>高溢价接盘惨案落地：</strong> 就算海外指数明天<strong>一分钱都没跌</strong>，只要基金放开申购、场内价回落至 {result.collapseTarget.toFixed(3)} 元（溢价回落至 +{result.effectivePremiumPct.toFixed(1)}%），你昨天花 10 万元按 {result.boughtAtPrice.toFixed(3)} 元买进的份额立刻亏掉{' '}
             <strong>¥{Math.abs(Math.round(result.collapseLossYuan)).toLocaleString()}（{result.collapseLossPct.toFixed(1)}%）</strong>！
           </span>
+        ) : hypePct <= 1 ? (
+          <span>
+            <strong>当前场内情绪平稳：</strong> 虽然申购额度暂停，但当前买盘情绪温和（溢价仅 +{result.effectivePremiumPct.toFixed(1)}%），场内价基本贴近 IOPV 净值运行；只有当情绪被炒热拉高溢价后，追高接盘才会面临恢复申购时的剧烈溢价坍塌。
+          </span>
         ) : (
           <span>
             <strong>高溢价危险区：</strong> 你现在花 {result.boughtAtPrice.toFixed(3)} 元买只值 1.000 元的资产，等于刚进场就先多付了{' '}

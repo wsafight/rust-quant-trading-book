@@ -5,7 +5,7 @@ stage: 2
 stageName: "合约规则、仓位数学与资金账本"
 title: "赚了还是亏了？交易账户到底怎么算账才不出错"
 subtitle: "流水账容易糊涂，专业账户用双式记账守住每一分钱"
-readMinutes: 14
+readMinutes: 8
 quantFocus:
   - "已实现盈亏（落袋）vs 浮盈浮亏（纸面）"
   - "加仓、部分平仓与多空反手时的持仓均价"
@@ -27,7 +27,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 下例用仓位子账演示权益核对。完整会计系统还需要借贷科目和逐笔平衡分录，这里借用 <Term client:visible id="double-entry">双式记账（Double-Entry Ledger）</Term>的核对思路：
 - **现金变动、持仓数量、持仓均价、手续费支出、已实现盈亏**五笔账同时联动，每一分钱都有来龙去脉。
-- **区分两笔钱**：还没卖掉的叫**未实现盈亏（浮盈/浮亏）**，行情一眨眼就能变没；真正卖出落袋的才叫**已实现盈亏**。
+- **区分两笔钱**：还没卖掉的叫 **<Term client:visible id="unrealized">未实现盈亏（浮盈/浮亏）</Term>**，行情一眨眼就能变没；真正卖出落袋的才叫 **<Term client:visible id="realized">已实现盈亏</Term>**。
 
 ## 2. 动手体验：成交账本与资金对账演练器
 
@@ -77,7 +77,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 <PredictQuiz
   quizId="07"
   client:visible
-  question="你以 100 元买了 10 份，又以 120 元买了 10 份（此时均价 110 元）。接着你以 130 元卖掉其中 10 份，剩下 10 份的持仓成本均价是多少？"
+  question="按移动加权平均成本法核算：你以 100 元买了 10 份，又以 120 元买了 10 份（此时均价 110 元）。接着你以 130 元卖掉其中 10 份，剩下 10 份的持仓成本均价是多少？"
   options={[
     { label: "A", text: "100 元" },
     { label: "B", text: "110 元" },

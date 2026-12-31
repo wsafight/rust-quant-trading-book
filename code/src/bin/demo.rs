@@ -3,11 +3,12 @@ use quant_engine::ledger::{ApplyOutcome, Ledger};
 use quant_engine::oms::{Order, OrderEvent, reduce};
 use quant_engine::order_book::{Delta, OrderBook, Snapshot};
 use quant_engine::replay::Replay;
-use quant_engine::risk::{OrderIntent, RiskDecision, RiskSnapshot, check};
+use quant_engine::risk::{OrderIntent, RiskDecision, RiskRejectReason, RiskSnapshot, check};
 use quant_engine::simulator::{
     FillModel, MarketObservation, MarketTrade, SimOrderRequest, SimulatedVenue, SimulatorConfig,
     VenueReport,
 };
+use quant_engine::venue_fixture::{DecimalScale, decode_delta, decode_snapshot};
 
 fn price(value: i64) -> PriceTicks {
     PriceTicks::new(value).expect("demo prices are valid")
@@ -29,20 +30,25 @@ fn apply_report(
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut book = OrderBook::default();
-    book.apply_snapshot(Snapshot {
-        sequence: 100,
-        bids: vec![(price(9_999), 5)],
-        asks: vec![(price(10_001), 4)],
-    })?;
-    book.apply_delta(Delta {
-        first_sequence: 101,
-        last_sequence: 101,
-        bids: vec![(price(10_000), 3)],
-        asks: vec![],
-    })?;
+    let scale = DecimalScale {
+        price_decimals: 2,
+        qty_decimals: 2,
+    };
+    let mut book = OrderBook::new();
+    let snapshot = decode_snapshot(
+        include_str!("../../fixtures/binance-spot-btcusdt-snapshot.json"),
+        scale,
+    )?;
+    book.apply_snapshot(snapshot)?;
+    let first_delta_line = include_str!("../../fixtures/binance-spot-btcusdt-deltas.jsonl")
+        .lines()
+        .next()
+        .expect("fixture delta line exists");
+    let first_delta = decode_delta(first_delta_line, scale)?;
+    book.apply_delta(first_delta.delta)?;
     println!(
-        "00:00 book Healthy(seq={:?}, bid={:?}, ask={:?})",
+        "00:00 protocol->book Healthy(symbol={}, seq={:?}, bid={:?}, ask={:?})",
+        first_delta.symbol,
         book.last_sequence(),
         book.best_bid(),
         book.best_ask()
@@ -139,7 +145,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         intent,
         RiskSnapshot {
             enabled: true,
-            book_fresh: false,
+            book_fresh: true,
             book_tradable: book.is_tradable(),
             position_lots: ledger.snapshot().position_lots,
             active_buy_lots: 0,
@@ -150,6 +156,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             max_order_lots: 2,
         },
     );
+    assert_eq!(blocked, RiskDecision::Reject(RiskRejectReason::UntradableBook));
     println!("00:04 {gap} -> hard risk {blocked:?}");
 
     book.apply_snapshot(Snapshot {

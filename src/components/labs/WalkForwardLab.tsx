@@ -9,8 +9,28 @@ export default function WalkForwardLab() {
         ['标签跨度 h', 1, 7, 3],
       ]}>
       {([a, b]) => {
+        const trainEnd = Math.max(0, a - b - 1);
+        const total = a + 4;
         const purgeText = b === 1 ? `排除第 ${a - 1} 日` : `排除 ${a - b}–${a - 1}`;
-        return <>训练决策日 1–{a - b - 1} · {purgeText} · 验证 {a}–{a + 4}<br />最后一条训练标签截止第 {a - 1} 日。</>;
+        const toX = (d: number) => 16 + ((d - 1) / Math.max(1, total)) * 340;
+        const w = (days: number) => Math.max(0, (days / Math.max(1, total)) * 340);
+        return (
+          <>
+            训练决策日 1–{trainEnd} · {purgeText}（清除重叠标签 Purging） · 验证 {a}–{total}
+            <br />
+            最后一条训练标签截止第 {a - 1} 日，不触碰第 {a} 日及之后的验证窗口。
+            <svg viewBox="0 0 372 64" className="mt-3 w-full max-w-lg h-16 rounded-lg bg-slate-50/70 dark:bg-[#0b1017] border border-slate-200 dark:border-slate-800 select-none" aria-label="滚动验证与清除重叠标签时间轴">
+              <rect x={toX(1)} y="18" width={w(trainEnd)} height="20" rx="4" fill="#0d9488" fillOpacity="0.8" />
+              <rect x={toX(a - b)} y="18" width={Math.max(4, w(b))} height="20" rx="3" fill="#f59e0b" fillOpacity="0.85" />
+              <rect x={toX(a)} y="18" width={w(5)} height="20" rx="4" fill="#6366f1" fillOpacity="0.85" />
+              <text x={toX(1) + w(trainEnd) / 2} y="31" textAnchor="middle" className="fill-white text-[9px] font-mono">训练 1–{trainEnd}</text>
+              <text x={toX(a) + w(5) / 2} y="31" textAnchor="middle" className="fill-white text-[9px] font-mono">验证</text>
+              <text x="16" y="54" className="fill-teal-600 dark:fill-teal-400 text-[8px] font-mono">■ 训练集</text>
+              <text x="90" y="54" className="fill-amber-600 dark:fill-amber-400 text-[8px] font-mono">■ Purge 清除带（{b} 日）</text>
+              <text x="235" y="54" className="fill-indigo-600 dark:fill-indigo-400 text-[8px] font-mono">■ 样本外验证（{a}–{total}）</text>
+            </svg>
+          </>
+        );
       }}
     </StudyLab>
   );

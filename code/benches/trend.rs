@@ -1,5 +1,8 @@
-use criterion::{Criterion, criterion_group, criterion_main};
-use quant_engine::trend::{Crossover, Mark, SAMPLE, prices, replay, replay_into};
+use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
+use quant_engine::domain::PriceTicks;
+use quant_engine::trend::{
+    Crossover, Mark, SAMPLE, prices, replay, replay_into, replay_with_initial_into,
+};
 use std::hint::black_box;
 
 fn trend(c: &mut Criterion) {
@@ -21,9 +24,44 @@ fn trend(c: &mut Criterion) {
                 &mut reused,
             )
             .unwrap();
-            black_box(reused.len())
+            black_box(reused.as_slice());
         })
     });
+
+    // Compare allocation vs buffer reuse across a larger synthetic series (1,000 days).
+    let long_series: Vec<PriceTicks> = (0..1_000_i64)
+        .map(|i| PriceTicks::new(100 + ((i * 7) % 15) - 7).unwrap())
+        .collect();
+    let mut long_reused: Vec<Mark> = Vec::with_capacity(long_series.len());
+    let mut group = c.benchmark_group("trend/scale");
+    group.bench_with_input(BenchmarkId::new("alloc", 1_000), &long_series, |b, data| {
+        b.iter(|| {
+            let mut out = Vec::with_capacity(data.len());
+            replay_with_initial_into(
+                black_box(data),
+                black_box(&signal),
+                black_box(10),
+                100_000 * 10_000,
+                &mut out,
+            )
+            .unwrap();
+            black_box(out)
+        })
+    });
+    group.bench_with_input(BenchmarkId::new("reuse", 1_000), &long_series, |b, data| {
+        b.iter(|| {
+            replay_with_initial_into(
+                black_box(data),
+                black_box(&signal),
+                black_box(10),
+                100_000 * 10_000,
+                &mut long_reused,
+            )
+            .unwrap();
+            black_box(long_reused.as_slice());
+        })
+    });
+    group.finish();
 }
 criterion_group!(benches, trend);
 criterion_main!(benches);

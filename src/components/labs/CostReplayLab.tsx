@@ -5,6 +5,8 @@ import { study } from '../../lib/trend';
 export default function CostReplayLab() {
   const [day, setDay] = useState(6);
   const [bps, setBps] = useState(10);
+  const [touchedDay, setTouchedDay] = useState(false);
+  const [touchedBps, setTouchedBps] = useState(false);
   const devLog = study(2, 5, bps).log.slice(0, 12);
   const row = devLog[day - 1];
   const minEq = Math.min(...devLog.map(r => r.equity), 992);
@@ -12,12 +14,13 @@ export default function CostReplayLab() {
   const toX = (i: number) => 28 + (i / 11) * 330;
   const toY = (v: number) => 76 - ((v - minEq) / Math.max(1, maxEq - minEq)) * 60;
   const path = devLog.map((r, i) => `${i === 0 ? 'M' : 'L'} ${toX(i).toFixed(1)} ${toY(r.equity).toFixed(1)}`).join(' ');
+  const done = touchedDay && touchedBps;
 
   return <section className="my-6 grid gap-4 rounded-xl border border-teal-500/40 p-5 text-sm">
-    <label>交易日 {day}<input type="range" className="w-full accent-teal-600" min="1" max="12" value={day}
-      onChange={e => { setDay(+e.target.value); if (+e.target.value >= 10 && !bps) markLabComplete('project-24'); }} /></label>
-    <label>单边费用 {bps} bps<input type="range" min="0" max="30" className="w-full accent-teal-600" value={bps}
-      onChange={e => { setBps(+e.target.value); if (day >= 10 && !+e.target.value) markLabComplete('project-24'); }} /></label>
+    <label>交易日 {day} {touchedDay && '✓'}<input type="range" className="w-full accent-teal-600" min="1" max="12" value={day}
+      onChange={e => { const v = +e.target.value; setDay(v); setTouchedDay(true); if (touchedBps || (v >= 10 && !bps)) markLabComplete('project-24'); }} /></label>
+    <label>单边费用 {bps} bps {touchedBps && '✓'}<input type="range" min="0" max="30" className="w-full accent-teal-600" value={bps}
+      onChange={e => { const v = +e.target.value; setBps(v); setTouchedBps(true); if (touchedDay || (day >= 10 && !v)) markLabComplete('project-24'); }} /></label>
     <output className="rounded-lg bg-teal-500/10 p-3.5 tabular-nums leading-7">
       收盘 {row.close} · {row.change > 0 ? '买入' : row.change < 0 ? '卖出' : '无交易'} · 持仓 {row.held} 手（市值 {row.held * row.close}）
       <br />
@@ -32,6 +35,6 @@ export default function CostReplayLab() {
       <text x={toX(day - 1)} y="88" textAnchor="middle" className="fill-amber-600 text-[8px] font-mono">D{day}</text>
       <text x={toX(11)} y="88" textAnchor="middle" className="fill-slate-400 text-[8px] font-mono">D12</text>
     </svg>
-    <small>任务：回放到第 10 日，将费率调到零并比较现金、费用与权益变化。</small>
+    <small>{done ? '✓ 已完成开发段回放与费用对比！可继续核对第 10 日零费权益。' : '任务：拖动交易日（如第 10 日）并调节费率（如调到 0 bps）比较现金、费用与权益变化。'}</small>
   </section>;
 }

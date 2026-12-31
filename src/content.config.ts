@@ -16,6 +16,7 @@ const lessons = defineCollection({
     labName: z.string(),
     rustChapterSlug: z.string().optional(),
     rustChapterTitle: z.string().optional(),
+    optional: z.boolean().optional(),
   }),
 });
 

@@ -25,6 +25,7 @@ pub enum BookError {
     InvalidLevelQty(i64),
     InvalidSequenceRange { first: u64, last: u64 },
     SequenceGap { expected: u64, received: u64 },
+    StaleSnapshot { current: u64, received: u64 },
     CrossedBook { best_bid: i64, best_ask: i64 },
     NeedsSnapshot,
 }
@@ -38,6 +39,12 @@ impl fmt::Display for BookError {
             }
             Self::SequenceGap { expected, received } => {
                 write!(f, "sequence gap: expected {expected}, received {received}")
+            }
+            Self::StaleSnapshot { current, received } => {
+                write!(
+                    f,
+                    "stale snapshot: received sequence {received} behind current {current}"
+                )
             }
             Self::CrossedBook { best_bid, best_ask } => {
                 write!(f, "crossed book: best bid {best_bid}, best ask {best_ask}")
@@ -75,11 +82,24 @@ pub struct OrderBook {
     bids: BTreeMap<PriceTicks, i64>,
     asks: BTreeMap<PriceTicks, i64>,
     last_sequence: Option<u64>,
+    synced_first_delta: bool,
     valid: bool,
 }
 
 impl OrderBook {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
     pub fn apply_snapshot(&mut self, snapshot: Snapshot) -> Result<(), BookError> {
+        if let Some(current) = self.last_sequence {
+            if snapshot.sequence < current {
+                return Err(BookError::StaleSnapshot {
+                    current,
+                    received: snapshot.sequence,
+                });
+            }
+        }
         let mut bids = BTreeMap::new();
         let mut asks = BTreeMap::new();
         if let Err(error) = apply_levels(&mut bids, snapshot.bids)
@@ -93,6 +113,7 @@ impl OrderBook {
         self.bids = bids;
         self.asks = asks;
         self.last_sequence = Some(snapshot.sequence);
+        self.synced_first_delta = false;
         self.valid = true;
         Ok(())
     }
@@ -120,7 +141,14 @@ impl OrderBook {
             self.valid = false;
             return Err(BookError::NeedsSnapshot);
         };
-        if !(delta.first_sequence <= expected && expected <= delta.last_sequence) {
+        // Binance Spot allows the first delta bridging a snapshot to overlap `expected`,
+        // while subsequent steady-state deltas must begin strictly at `last_sequence + 1`.
+        let continuous = if self.synced_first_delta {
+            delta.first_sequence == expected
+        } else {
+            delta.first_sequence <= expected && expected <= delta.last_sequence
+        };
+        if !continuous {
             self.valid = false;
             return Err(BookError::SequenceGap {
                 expected,
@@ -140,6 +168,7 @@ impl OrderBook {
         }
 
         self.last_sequence = Some(delta.last_sequence);
+        self.synced_first_delta = true;
         Ok(())
     }
 

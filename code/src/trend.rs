@@ -12,8 +12,15 @@ pub fn prices(csv: &str) -> Result<Vec<PriceTicks>, &'static str> {
     let mut out = Vec::new();
     for (i, line) in lines.enumerate() {
         let (day, price) = line.split_once(',').ok_or("missing close")?;
-        if day.parse::<usize>() != Ok(i + 1) {
+        let expected_day = (i + 1).to_string();
+        if day != expected_day {
             return Err("nonconsecutive day");
+        }
+        if price.is_empty()
+            || !price.bytes().all(|b| b.is_ascii_digit())
+            || (price.len() > 1 && price.starts_with('0'))
+        {
+            return Err("invalid close");
         }
         let value = price.parse().map_err(|_| "invalid close")?;
         out.push(PriceTicks::new(value).map_err(|_| "nonpositive close")?);
@@ -35,9 +42,77 @@ fn input_contract() {
         "day,close\n1,0",
         "day,close\n1,3\n1,4",
         "day,close\n1,2,3",
+        "day,close\n+1,100",
+        "day,close\n1,+100",
+        "day,close\n01,100",
+        "day,close\n1,0100",
     ] {
-        assert!(prices(bad).is_err());
+        assert!(prices(bad).is_err(), "expected Err for {bad:?}");
     }
+}
+
+/// Simple moving average over the trailing `window` prices (requires `window >= 1` and enough history).
+pub fn sma(history: &[PriceTicks], window: usize) -> Option<f64> {
+    if window == 0 || history.len() < window {
+        return None;
+    }
+    let sum: i128 = history[history.len() - window..]
+        .iter()
+        .map(|p| i128::from(p.get()))
+        .sum();
+    Some(sum as f64 / window as f64)
+}
+
+/// Exponential moving average seeded with the first price, using fixed-point-preserving updates.
+pub fn ema(history: &[PriceTicks], window: usize) -> Option<f64> {
+    if window == 0 || history.is_empty() {
+        return None;
+    }
+    let alpha = 2.0 / (window as f64 + 1.0);
+    let mut acc = history[0].get() as f64;
+    for &p in &history[1..] {
+        acc += alpha * (p.get() as f64 - acc);
+    }
+    acc.is_finite().then_some(acc)
+}
+
+/// Unbiased sample standard deviation (`n - 1` denominator) over the trailing `window` prices.
+pub fn sample_std(history: &[PriceTicks], window: usize) -> Option<f64> {
+    if window < 2 || history.len() < window {
+        return None;
+    }
+    let slice = &history[history.len() - window..];
+    let mean = sma(slice, window)?;
+    let var = slice
+        .iter()
+        .map(|p| {
+            let d = p.get() as f64 - mean;
+            d * d
+        })
+        .sum::<f64>()
+        / (window as f64 - 1.0);
+    let std = var.sqrt();
+    std.is_finite().then_some(std)
+}
+
+#[cfg(test)]
+#[test]
+fn rolling_indicators_match_hand_checks() {
+    let p = prices(SAMPLE).unwrap();
+    assert_eq!(sma(&p[..4], 5), None);
+    assert!((sma(&p[..5], 5).unwrap() - 100.4).abs() < 1e-12);
+    assert!((sma(&p[..5], 2).unwrap() - 102.5).abs() < 1e-12);
+    // Constant series stays exact under fixed-point EMA update.
+    let flat = [PriceTicks::new(100).unwrap(); 8];
+    assert_eq!(ema(&flat, 5), Some(100.0));
+    assert_eq!(sample_std(&flat, 1), None);
+    assert_eq!(sample_std(&flat, 5), Some(0.0));
+    let trio = [
+        PriceTicks::new(100).unwrap(),
+        PriceTicks::new(102).unwrap(),
+        PriceTicks::new(104).unwrap(),
+    ];
+    assert!((sample_std(&trio, 3).unwrap() - 2.0).abs() < 1e-12);
 }
 
 /// A signal observes only completed closes. True means hold one unit, not buy one more.
@@ -110,19 +185,20 @@ pub fn replay(
     Ok(log)
 }
 
-/// Replays into a caller-owned buffer so hot-path benchmarks can isolate compute from heap allocation.
-pub fn replay_into(
+/// Replays into a caller-owned buffer with an explicit initial cash balance (in `SCALE` units).
+pub fn replay_with_initial_into(
     series: &[PriceTicks],
     signal: &impl Signal,
     cost_bps: u16,
+    initial_cash: i128,
     out: &mut Vec<Mark>,
 ) -> Result<(), &'static str> {
-    if series.is_empty() || cost_bps > 10_000 {
+    if series.is_empty() || cost_bps > 10_000 || initial_cash <= 0 {
         return Err("invalid study input");
     }
     out.clear();
     out.reserve(series.len());
-    let mut cash = INITIAL;
+    let mut cash = initial_cash;
     let mut long = false;
     for (i, &price) in series.iter().enumerate() {
         let target = i > 0 && signal.long(&series[..i]);
@@ -151,6 +227,16 @@ pub fn replay_into(
     Ok(())
 }
 
+/// Replays into a caller-owned buffer using default `INITIAL` cash so hot-path benchmarks isolate compute from heap allocation.
+pub fn replay_into(
+    series: &[PriceTicks],
+    signal: &impl Signal,
+    cost_bps: u16,
+    out: &mut Vec<Mark>,
+) -> Result<(), &'static str> {
+    replay_with_initial_into(series, signal, cost_bps, INITIAL, out)
+}
+
 #[cfg(test)]
 #[test]
 fn delayed_fills_and_prefix_invariance() {
@@ -174,13 +260,20 @@ pub struct Performance {
     pub max_drawdown: f64,
 }
 
-/// For logs produced by replay. Includes the starting balance in the peak.
-pub fn performance(log: &[Mark]) -> Option<Performance> {
-    let mut peak = INITIAL;
+/// Evaluates performance over a full log or a sub-window starting from `(starting_equity, initial_long)`.
+pub fn performance_from(
+    log: &[Mark],
+    starting_equity: i128,
+    initial_long: bool,
+) -> Option<Performance> {
+    if starting_equity <= 0 {
+        return None;
+    }
+    let mut peak = starting_equity;
     let mut max_drawdown = 0_f64;
     let mut fills = 0;
     let mut fees = 0_i128;
-    let mut long = false;
+    let mut long = initial_long;
     for row in log {
         if row.equity < 0 || row.fee < 0 {
             return None;
@@ -192,11 +285,55 @@ pub fn performance(log: &[Mark]) -> Option<Performance> {
         fees = fees.checked_add(row.fee)?;
     }
     Some(Performance {
-        net_pnl: log.last()?.equity.checked_sub(INITIAL)?,
+        net_pnl: log.last()?.equity.checked_sub(starting_equity)?,
         fees,
         fills,
         max_drawdown,
     })
+}
+
+/// For full logs produced by `replay`. Includes the starting balance in the peak.
+pub fn performance(log: &[Mark]) -> Option<Performance> {
+    performance_from(log, INITIAL, false)
+}
+
+/// Computes period-by-period simple returns starting from `starting_equity`.
+pub fn simple_returns(log: &[Mark], starting_equity: i128) -> Option<Vec<f64>> {
+    if log.is_empty() || starting_equity <= 0 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(log.len());
+    let mut prev = starting_equity as f64;
+    for row in log {
+        if row.equity < 0 || prev <= 0.0 {
+            return None;
+        }
+        let curr = row.equity as f64;
+        let ret = (curr - prev) / prev;
+        if !ret.is_finite() {
+            return None;
+        }
+        out.push(ret);
+        prev = curr;
+    }
+    Some(out)
+}
+
+/// Computes unannualized per-period Sharpe ratio (`mean / sample_std`, zero risk-free rate),
+/// returning `None` for fewer than 2 periods, non-finite inputs, or zero volatility.
+pub fn unannualized_sharpe(returns: &[f64]) -> Option<f64> {
+    if returns.len() < 2 || returns.iter().any(|r| !r.is_finite()) {
+        return None;
+    }
+    let n = returns.len() as f64;
+    let mean = returns.iter().sum::<f64>() / n;
+    let var = returns.iter().map(|r| (r - mean).powi(2)).sum::<f64>() / (n - 1.0);
+    let std = var.sqrt();
+    if !std.is_finite() || std <= 1e-12 {
+        return None;
+    }
+    let ratio = mean / std;
+    ratio.is_finite().then_some(ratio)
 }
 
 #[cfg(test)]
@@ -204,14 +341,22 @@ pub fn performance(log: &[Mark]) -> Option<Performance> {
 fn measured_performance() {
     let p = prices(SAMPLE).unwrap();
     let signal = Crossover::new(2, 5).unwrap();
-    let stats = performance(&replay(&p, &signal, 10).unwrap()).unwrap();
+    let log = replay(&p, &signal, 10).unwrap();
+    let stats = performance(&log).unwrap();
     assert_eq!((stats.fills, stats.fees, stats.net_pnl), (6, 6170, -236170));
     assert!((stats.max_drawdown - 0.026434).abs() < 1e-6);
+    // Out-of-sample segment performance starts cleanly from day 12 equity and position.
+    let oos = performance_from(&log[12..], log[11].equity, log[11].long).unwrap();
+    assert_eq!((oos.fills, oos.net_pnl), (4, -184_080));
+    let rets = simple_returns(&log, INITIAL).unwrap();
+    assert_eq!(rets.len(), 24);
+    assert!(unannualized_sharpe(&rets).unwrap() < 0.0);
+    assert_eq!(unannualized_sharpe(&[0.01, 0.01, 0.01]), None);
     let free = performance(&replay(&p, &signal, 0).unwrap()).unwrap();
     assert_eq!(free.net_pnl - stats.net_pnl, stats.fees);
     assert_eq!(free.fills, stats.fills);
     assert_eq!(performance(&[]), None);
-    let mut bad = replay(&p, &signal, 10).unwrap();
+    let mut bad = log;
     bad[0].equity = -1;
     assert_eq!(performance(&bad), None);
 }

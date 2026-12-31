@@ -109,14 +109,16 @@ fn std_norm_pdf(x: f64) -> f64 {
 }
 
 fn std_norm_cdf(x: f64) -> f64 {
-    let sign = if x < 0.0 { -1.0 } else { 1.0 };
+    if x == 0.0 {
+        return 0.5;
+    }
     let ax = x.abs() / std::f64::consts::SQRT_2;
     let t = 1.0 / (1.0 + 0.3275911 * ax);
     let poly = (((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t)
         + 0.254829592)
         * t;
-    let y = 1.0 - poly * (-ax * ax).exp();
-    0.5 * (1.0 + sign * y)
+    let tail = (0.5 * poly * (-ax * ax).exp()).clamp(0.0, 0.5);
+    if x < 0.0 { tail } else { 1.0 - tail }
 }
 
 pub fn call_greeks(spot: f64, strike: f64, rate: f64, vol: f64, time_yr: f64) -> Option<OptionGreeks> {
@@ -176,7 +178,7 @@ pub fn call_greeks(spot: f64, strike: f64, rate: f64, vol: f64, time_yr: f64) ->
 
 核对口径与数值边界：
 - 取现价与执行价 100、年化利率 5%、波动率 20%、剩余一年、无分红，`d1 = 0.35`，Delta 约 0.63683。这里 Vega 对应波动率变化 1.0；除以 100 才对应 1 个百分点。配套引擎假设零利率，比较前应把本例利率也设为零。
-- `std_norm_cdf` 采用 Abramowitz & Stegun 7.1.26 多项式近似，最大绝对误差低于 `1.5e-7`；但在极深虚值尾部（精确归零点约 `x <= -8.38`，如 `x = -8.4` 已归零）受 `1.0 - poly * exp(-ax^2)` 中大数吃小数造成的有效数字抵消（catastrophic cancellation，例如 `1.0 - 4.5e-17` 在 `f64` 中舍入为 `1.0`）影响会直接归零，极端尾部风控应改用直接计算尾部渐近展开的高精度互补误差函数（如 `erfc`）。
+- `std_norm_cdf` 采用 Abramowitz & Stegun 7.1.26 多项式近似（最大绝对误差 `< 1.5e-7`），并在 `x < 0` 时直接返回 `0.5 * poly * exp(-ax²)`（避免传统 `1.0 - (1.0 - tail)` 在 `x <= -8.38` 处提前归零造成深虚值尾部失真与单调性破缺），同时特判 `x == 0.0` 保证精确连续。
 - `<const N: usize>` 适合资产篮子规模在编译期固定且不大的场景（如 3–16 类大类资产）；若组合标的数每天动态增减或高达上千只股票，强行用定长数组会导致单态化代码膨胀与栈帧过大，此时应改用切片与带长度校验的动态容器。
 - 同样提醒：`inverse_vol_weights` 是简化版逆波动率加权（仅在各资产两两相关性相等时等价于严格风险平价）；当我们要在给定统一相关系数 `corr` 下衡量组合真实波动率时，配套源码 `code/src/portfolio.rs` 提供了 `portfolio_vol_uniform_corr`，并且会自动拦截破坏半正定性的非法相关系数（`corr < -1.0 / (N - 1)`）。
 
@@ -208,7 +210,7 @@ cargo test --locked --manifest-path code/Cargo.toml --test project_workbook etf_
     { label: "D", text: "只多花一次函数调用开销，结果与惰性写法完全等价且不会产生 NaN" }
   ]}
   correctIndex={1}
-  explanation="Rust 的 `bool::then_some(value)` 是普通方法调用，实参在进入 `then_some` 之前就会急切（eager）求值！即便 `sum.is_finite()` 为 `false`，`normalize(&inv, sum)` 依然会先执行并触发 `Infinity / Infinity = NaN`（或额外的数组计算/副作用）。只有带闭包的 `bool::then(|| ...)` 才会在条件为 `true` 时惰性求值，或者像 `call_greeks` 那样先用 `valid.then_some(())?;` 早退再执行后续计算。"
+  explanation="Rust 的 `bool::then_some(value)` 是普通方法调用，实参在进入 `then_some` 之前就会急切（eager）求值！虽然最终表达式仍返回 `None`，但在条件为 `false` 时 `normalize(&inv, sum)` 依然会先执行并产出中间 `NaN`（或触发多余数组计算与副作用）。只有带闭包的 `bool::then(|| ...)` 才会在条件为 `true` 时惰性求值，或者像 `call_greeks` 那样先用 `valid.then_some(())?;` 早退再执行后续计算。"
 />
 
 ## 4. 工程检查清单
@@ -219,7 +221,7 @@ cargo test --locked --manifest-path code/Cargo.toml --test project_workbook etf_
 
 ## 5. 本地实践：平价恒等式
 
-配套源码：[code/src/portfolio.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/portfolio.rs)、[code/src/options.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/options.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照范围差异：上方 `call_greeks` 仅演示欧式看涨的 Delta/Gamma/Vega，而完整工程 `code/src/options.rs` 提供 `OptionInput`、`black_scholes_call` 与 `black_scholes_put` 完整欧式定价与 Greeks（含每 1% 波动率 `vega_per_pct` 与按 365 自然日折算的 `theta_per_day`）。
+配套源码：[code/src/portfolio.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/portfolio.rs)、[code/src/options.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/options.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照范围差异：上方 `call_greeks` 仅演示欧式看涨的 Delta/Gamma/Vega，而完整工程 `code/src/options.rs` 提供零利率版 `black_scholes_call` / `black_scholes_put`（Put 采用直接公式 `K·N(-d2) - S·N(-d1)` 避免深虚值大数抵消破坏单调性）以及支持非零无风险利率与 `rho_per_pct` 的 `black_scholes_call_with_rate` / `black_scholes_put_with_rate`（均含每 1% 波动率 `vega_per_pct` 与按 365 自然日折算的 `theta_per_day`）。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml options::tests

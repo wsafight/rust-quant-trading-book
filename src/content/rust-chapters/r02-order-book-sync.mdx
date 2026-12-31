@@ -157,7 +157,7 @@ impl OrderBook {
       id: 'r02-btreemap',
       match: 'BTreeMap<i64, i64>',
       label: 'BTreeMap 有序集合',
-      plain: '按 Key（价格刻度）从小到大自动保持有序的平衡树映射。last_key_value() 直接拿到最大买价，first_key_value() 直接拿到最小卖价。',
+      plain: '按 Key（价格刻度）从小到大自动保持有序的平衡树映射。last_key_value() 沿右边缘下钻拿到最大买价，first_key_value() 沿左边缘下钻拿到最小卖价，时间复杂度为 O(log N)（相比 HashMap 的 O(N) 全表扫描大幅收敛，但不是 O(1) 哈希直接索引）。',
       guard: '买一（最高买价）和卖一（最低卖价）查询无需全表排序，且天然按价格优先级支持扫盘深度遍历。',
       firstAppearance: true,
     },
@@ -173,7 +173,7 @@ impl OrderBook {
       id: 'r02-mut-self',
       match: '&mut self,',
       label: '&mut self 独占可变借用',
-      plain: '要求调用方必须持有对 OrderBook 的唯一可变引用，在本次更新期间编译期禁止任何并发读取。注意：若交易所同一帧报文同时变更买卖双边，完整引擎须在一次批量 apply_delta 内合并整帧后再统一检查倒挂，避免单边半更新中间态误报交叉盘口。',
+      plain: '要求调用方必须持有对 OrderBook 的唯一可变引用（Rust 的 aliasing XOR mutability 铁律：哪怕单线程内，可变借用存活期间也不允许存在其他活跃读写引用），在本次更新期间编译期禁止任何并发读取。代码中的 `let Some(expected) = ... else { return Err(...); };` 是 Rust 1.65+ 的守卫提前返回语法。注意：若交易所同一帧报文同时变更买卖双边，完整引擎须在一次批量 apply_delta 内合并整帧后再统一检查倒挂，避免单边半更新中间态误报交叉盘口。',
       guard: '杜绝“买盘改了一半、卖盘还没改，策略就并发读出撕裂盘口”的数据竞争事故。',
       firstAppearance: true,
     },
@@ -245,7 +245,7 @@ impl OrderBook {
 
 ## 5. 本地实践：断档恢复
 
-配套源码：[code/src/order_book.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/order_book.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照关键差异：完整工程使用强类型 `PriceTicks` 作为键、`last_sequence: Option<u64>`、支持批量区间 `Delta { first_sequence, last_sequence }`，未同步/失效错误名为 `BookError::NeedsSnapshot`，且区分了结构有效（`is_valid()`）与双边可交易（`is_tradable()`）；快照允许 `qty == 0` 触发删档，`apply_delta` 先忽略 `last_sequence <= 当前水位` 的旧包再校验档位。另外注意：区间重叠续接（如 `last = 100` 后接 `[100, 102]`）仅适用于**单档绝对量覆写型（replace-level）L2 协议**，不可直接用于增减差值（add/sub）协议；实盘也应防御乱序旧快照（`snapshot.seq < last_seq`）覆盖有效盘口。
+配套源码：[code/src/order_book.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/order_book.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照关键差异：完整工程使用强类型 `PriceTicks` 作为键、`last_sequence: Option<u64>`、支持批量区间 `Delta { first_sequence, last_sequence }`，未同步/失效错误名为 `BookError::NeedsSnapshot`，且区分了结构有效（`is_valid()`）与双边可交易（`is_tradable()`）；快照允许 `qty == 0` 触发删档并拦截滞后旧快照（`BookError::StaleSnapshot`），`apply_delta` 先忽略 `last_sequence <= 当前水位` 的旧包，首帧增量允许按绝对量覆写协议与快照重叠续接，进入稳态续传后严格要求 `first_sequence == expected`。另外注意：区间重叠续接（如 `last = 100` 后接 `[100, 102]`）仅适用于**单档绝对量覆写型（replace-level）L2 协议**，不可直接用于增减差值（add/sub）协议。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml --test trading_boundaries sequence_gap

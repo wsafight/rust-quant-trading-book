@@ -5,6 +5,7 @@ export default function PortfolioRiskParityLab() {
   const [corr, setCorr] = useState(0.15);
   const [volHigh, setVolHigh] = useState(32); // Strategy C high volatility %
   const [crisisMode, setCrisisMode] = useState(false);
+  const [asymmetricCorr, setAsymmetricCorr] = useState(false);
 
   const touch = () => markLabComplete('lab-19-portfolio-risk-parity');
 
@@ -13,34 +14,61 @@ export default function PortfolioRiskParityLab() {
     // 3 strategies: A (MM, vol 8%), B (Arb, vol 12%), C (Trend, vol volHigh%)
     const vols = [0.08, 0.12, volHigh / 100];
     const rets = [0.14, 0.16, 0.24];
+    const getRho = (i: number, j: number) => {
+      if (i === j) return 1;
+      if (!crisisMode && asymmetricCorr) {
+        // A and B strongly correlated (0.85), while C is uncorrelated (0.0)
+        return (i === 0 && j === 1) || (i === 1 && j === 0) ? 0.85 : 0.0;
+      }
+      return effectiveCorr;
+    };
 
     const calcPortfolio = (weights: number[]) => {
       let variance = 0;
       for (let i = 0; i < 3; i++) {
         for (let j = 0; j < 3; j++) {
-          const rho = i === j ? 1 : effectiveCorr;
-          variance += weights[i] * weights[j] * vols[i] * vols[j] * rho;
+          variance += weights[i] * weights[j] * vols[i] * vols[j] * getRho(i, j);
         }
       }
       const vol = Math.sqrt(variance);
       const ret = weights[0] * rets[0] + weights[1] * rets[1] + weights[2] * rets[2];
       const sharpe = vol > 0 ? ret / vol : 0;
       const tailDd = vol * (crisisMode ? 2.8 : 1.7) * 100;
-      // Marginal risk contribution of Strategy C
-      const covC =
-        weights[0] * vols[0] * vols[2] * effectiveCorr +
-        weights[1] * vols[1] * vols[2] * effectiveCorr +
-        weights[2] * vols[2] * vols[2];
-      const rcC = variance > 0 ? ((weights[2] * covC) / variance) * 100 : 0;
-      return { weights, vol: vol * 100, ret: ret * 100, sharpe, tailDd, rcC };
+      const rcs = [0, 1, 2].map((i) => {
+        let covI = 0;
+        for (let j = 0; j < 3; j++) covI += weights[j] * vols[j] * vols[i] * getRho(i, j);
+        return variance > 0 ? ((weights[i] * covI) / variance) * 100 : 0;
+      });
+      return { weights, vol: vol * 100, ret: ret * 100, sharpe, tailDd, rcC: rcs[2], rcs };
+    };
+
+    // Solve true Equal Risk Contribution (ERC) by multiplicative fixed-point iteration
+    const solveErc = () => {
+      let w = [1 / vols[0], 1 / vols[1], 1 / vols[2]];
+      let s = w.reduce((a, b) => a + b, 0);
+      w = w.map((v) => v / s);
+      for (let iter = 0; iter < 60; iter++) {
+        const mrc = [0, 1, 2].map((i) => {
+          let c = 0;
+          for (let j = 0; j < 3; j++) c += w[j] * vols[i] * vols[j] * getRho(i, j);
+          return c;
+        });
+        const totalVar = w.reduce((acc, wi, i) => acc + wi * mrc[i], 0);
+        const target = totalVar / 3;
+        w = w.map((wi, i) => wi * Math.sqrt(target / Math.max(1e-12, wi * mrc[i])));
+        s = w.reduce((a, b) => a + b, 0);
+        w = w.map((v) => v / s);
+      }
+      return calcPortfolio(w);
     };
 
     const equal = calcPortfolio([1 / 3, 1 / 3, 1 / 3]);
     const invSum = 1 / vols[0] + 1 / vols[1] + 1 / vols[2];
     const invVol = calcPortfolio([1 / vols[0] / invSum, 1 / vols[1] / invSum, 1 / vols[2] / invSum]);
+    const trueErc = solveErc();
 
-    return { effectiveCorr, equal, invVol };
-  }, [corr, volHigh, crisisMode]);
+    return { effectiveCorr, equal, invVol, trueErc };
+  }, [corr, volHigh, crisisMode, asymmetricCorr]);
 
   return (
     <div className="my-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1621] p-5 sm:p-6 shadow-sm">
@@ -53,17 +81,30 @@ export default function PortfolioRiskParityLab() {
             组合包含：策略 A（低波做市 8%）、策略 B（中波套利 12%）、策略 C（高波趋势 {volHigh}%）。一键模拟危机日相关性飙升至 0.92。
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => { setCrisisMode((v) => !v); touch(); }}
-          className={`rounded-lg px-3 py-1.5 text-xs font-semibold border cursor-pointer transition-colors ${
-            crisisMode
-              ? 'bg-rose-500/15 border-rose-500 text-rose-500'
-              : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-rose-500/60'
-          }`}
-        >
-          {crisisMode ? '⚠ 危机模式：ρ = 0.92 + 2.8σ 尾部冲击' : '模拟黑天鹅相关性崩塌 (ρ → 0.92，2.8σ 尾部冲击)'}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => { setAsymmetricCorr((v) => !v); setCrisisMode(false); touch(); }}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold border cursor-pointer transition-colors ${
+              asymmetricCorr && !crisisMode
+                ? 'bg-violet-500/15 border-violet-500 text-violet-700 dark:text-violet-300'
+                : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-violet-500/60'
+            }`}
+          >
+            {asymmetricCorr && !crisisMode ? '✓ 非对称相关：A/B 抱团 (0.85)，C 独立 (0)' : '检验 IVW ≠ 真 ERC（A/B 相关 0.85）'}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setCrisisMode((v) => !v); touch(); }}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold border cursor-pointer transition-colors ${
+              crisisMode
+                ? 'bg-rose-500/15 border-rose-500 text-rose-500'
+                : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-rose-500/60'
+            }`}
+          >
+            {crisisMode ? '⚠ 危机模式：ρ = 0.92 + 2.8σ 尾部冲击' : '模拟黑天鹅相关性崩塌 (ρ → 0.92，2.8σ 尾部冲击)'}
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
@@ -96,7 +137,14 @@ export default function PortfolioRiskParityLab() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {[
           { title: '等权资金分配（1/3, 1/3, 1/3）', data: result.equal, accent: 'rose' },
-          { title: '逆波动率（等相关假设下风险平价）', data: result.invVol, accent: 'emerald' },
+          {
+            title: asymmetricCorr && !crisisMode ? '简单逆波动率（IVW：未计入 A/B 抱团）' : '逆波动率（等相关假设下等价于风险平价）',
+            data: result.invVol,
+            accent: 'emerald',
+          },
+          ...(asymmetricCorr && !crisisMode
+            ? [{ title: '完整协方差真 ERC（三者严格各占 33.3% 风险）', data: result.trueErc, accent: 'violet' }]
+            : []),
         ].map((card) => (
           <div key={card.title} className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4">
             <div className="text-xs font-bold text-slate-800 dark:text-slate-100 mb-3">{card.title}</div>
@@ -128,6 +176,11 @@ export default function PortfolioRiskParityLab() {
               <strong className={`ml-1 font-mono ${card.data.rcC > 60 ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
                 {card.data.rcC.toFixed(1)}%
               </strong>
+              {asymmetricCorr && !crisisMode && (
+                <span className="ml-2 font-mono text-[10px] text-slate-400">
+                  (A {card.data.rcs[0].toFixed(1)}% / B {card.data.rcs[1].toFixed(1)}% / C {card.data.rcs[2].toFixed(1)}%)
+                </span>
+              )}
             </div>
           </div>
         ))}

@@ -17,6 +17,25 @@ pub struct OptionGreeks {
     pub theta_per_day: f64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OptionInputWithRate {
+    pub spot: f64,
+    pub strike: f64,
+    pub rate: f64,
+    pub time_years: f64,
+    pub iv: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OptionGreeksWithRho {
+    pub price: f64,
+    pub delta: f64,
+    pub gamma: f64,
+    pub vega_per_pct: f64,
+    pub theta_per_day: f64,
+    pub rho_per_pct: f64,
+}
+
 pub type CallGreeks = OptionGreeks;
 
 impl OptionInput {
@@ -33,75 +52,169 @@ impl OptionInput {
     }
 }
 
+impl OptionInputWithRate {
+    pub fn validate(self) -> Option<Self> {
+        let valid = self.spot > 0.0
+            && self.strike > 0.0
+            && self.time_years > 0.0
+            && self.iv > 0.0
+            && self.spot.is_finite()
+            && self.strike.is_finite()
+            && self.rate.is_finite()
+            && self.time_years.is_finite()
+            && self.iv.is_finite();
+        valid.then_some(self)
+    }
+}
+
 fn norm_pdf(x: f64) -> f64 {
     (-0.5 * x * x).exp() / (2.0 * PI).sqrt()
 }
 
-/// Abramowitz & Stegun approximation for standard normal CDF (max error < 1.5e-7).
+/// Abramowitz & Stegun approximation for standard normal CDF (max error < 1.5e-7),
+/// computing the tail `0.5 * poly * exp(-ax^2)` directly so negative tails stay smooth
+/// and strictly monotone without `1.0 - (1.0 - tail)` catastrophic cancellation.
 fn norm_cdf(x: f64) -> f64 {
-    let sign = if x < 0.0 { -1.0 } else { 1.0 };
+    if x == 0.0 {
+        return 0.5;
+    }
     let ax = x.abs() / std::f64::consts::SQRT_2;
     let t = 1.0 / (1.0 + 0.3275911 * ax);
     let poly = (((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t)
         + 0.254829592)
         * t;
-    let y = 1.0 - poly * (-ax * ax).exp();
-    0.5 * (1.0 + sign * y)
+    let tail = (0.5 * poly * (-ax * ax).exp()).clamp(0.0, 0.5);
+    if x < 0.0 { tail } else { 1.0 - tail }
 }
 
-/// Computes European Black-Scholes call price and Greeks under zero risk-free rate and zero dividends
-/// (note: Black-76 futures options still multiply by exp(-rT) when r != 0; theta is per calendar day / 365).
-pub fn black_scholes_call(input: OptionInput) -> Option<CallGreeks> {
+/// Computes European Black-Scholes call price and Greeks with an explicit risk-free rate `rate`
+/// (zero dividends; vega and rho are per 1 percentage point; theta is per calendar day / 365).
+pub fn black_scholes_call_with_rate(input: OptionInputWithRate) -> Option<OptionGreeksWithRho> {
     let inp = input.validate()?;
     let sqrt_t = inp.time_years.sqrt();
     let vol_sqrt_t = inp.iv * sqrt_t;
     if !vol_sqrt_t.is_finite() || vol_sqrt_t <= 0.0 {
         return None;
     }
-    let d1 = ((inp.spot / inp.strike).ln() + 0.5 * inp.iv * inp.iv * inp.time_years) / vol_sqrt_t;
+    let d1 = ((inp.spot / inp.strike).ln()
+        + (inp.rate + 0.5 * inp.iv * inp.iv) * inp.time_years)
+        / vol_sqrt_t;
     let d2 = d1 - vol_sqrt_t;
     if !d1.is_finite() || !d2.is_finite() {
         return None;
     }
 
+    let disc = (-inp.rate * inp.time_years).exp();
     let pdf_d1 = norm_pdf(d1);
-    let delta = norm_cdf(d1);
-    let price = (inp.spot * delta - inp.strike * norm_cdf(d2)).max(0.0);
+    let nd1 = norm_cdf(d1);
+    let nd2 = norm_cdf(d2);
+    let price = (inp.spot * nd1 - inp.strike * disc * nd2).max(0.0);
+    let delta = nd1;
     let gamma = pdf_d1 / (inp.spot * vol_sqrt_t);
     let vega_per_pct = (inp.spot * pdf_d1 * sqrt_t) / 100.0;
-    let theta_per_day = -(inp.spot * pdf_d1 * inp.iv) / (2.0 * sqrt_t) / 365.0;
+    let theta_per_year =
+        -(inp.spot * pdf_d1 * inp.iv) / (2.0 * sqrt_t) - inp.rate * inp.strike * disc * nd2;
+    let theta_per_day = theta_per_year / 365.0;
+    let rho_per_pct = (inp.strike * inp.time_years * disc * nd2) / 100.0;
 
-    if ![price, delta, gamma, vega_per_pct, theta_per_day]
+    if ![price, delta, gamma, vega_per_pct, theta_per_day, rho_per_pct]
         .into_iter()
         .all(f64::is_finite)
     {
         return None;
     }
 
-    Some(CallGreeks {
+    Some(OptionGreeksWithRho {
         price,
         delta,
         gamma,
         vega_per_pct,
         theta_per_day,
+        rho_per_pct,
     })
 }
 
-/// Computes European Black-Scholes put price and Greeks under zero risk-free rate and zero dividends.
-pub fn black_scholes_put(input: OptionInput) -> Option<OptionGreeks> {
-    let call = black_scholes_call(input)?;
-    // Under r = 0, put-call parity gives P = C - S + K and Delta_put = Delta_call - 1.
-    let price = (call.price - input.spot + input.strike).max(0.0);
-    let delta = call.delta - 1.0;
-    if !price.is_finite() || !delta.is_finite() {
+/// Computes European Black-Scholes put price and Greeks directly from `K e^{-rT} N(-d2) - S N(-d1)`
+/// to avoid catastrophic cancellation in deep out-of-the-money puts.
+pub fn black_scholes_put_with_rate(input: OptionInputWithRate) -> Option<OptionGreeksWithRho> {
+    let inp = input.validate()?;
+    let sqrt_t = inp.time_years.sqrt();
+    let vol_sqrt_t = inp.iv * sqrt_t;
+    if !vol_sqrt_t.is_finite() || vol_sqrt_t <= 0.0 {
         return None;
     }
-    Some(OptionGreeks {
+    let d1 = ((inp.spot / inp.strike).ln()
+        + (inp.rate + 0.5 * inp.iv * inp.iv) * inp.time_years)
+        / vol_sqrt_t;
+    let d2 = d1 - vol_sqrt_t;
+    if !d1.is_finite() || !d2.is_finite() {
+        return None;
+    }
+
+    let disc = (-inp.rate * inp.time_years).exp();
+    let pdf_d1 = norm_pdf(d1);
+    let n_neg_d1 = norm_cdf(-d1);
+    let n_neg_d2 = norm_cdf(-d2);
+    let price = (inp.strike * disc * n_neg_d2 - inp.spot * n_neg_d1).max(0.0);
+    let delta = -n_neg_d1;
+    let gamma = pdf_d1 / (inp.spot * vol_sqrt_t);
+    let vega_per_pct = (inp.spot * pdf_d1 * sqrt_t) / 100.0;
+    let theta_per_year =
+        -(inp.spot * pdf_d1 * inp.iv) / (2.0 * sqrt_t) + inp.rate * inp.strike * disc * n_neg_d2;
+    let theta_per_day = theta_per_year / 365.0;
+    let rho_per_pct = -(inp.strike * inp.time_years * disc * n_neg_d2) / 100.0;
+
+    if ![price, delta, gamma, vega_per_pct, theta_per_day, rho_per_pct]
+        .into_iter()
+        .all(f64::is_finite)
+    {
+        return None;
+    }
+
+    Some(OptionGreeksWithRho {
         price,
         delta,
-        gamma: call.gamma,
-        vega_per_pct: call.vega_per_pct,
-        theta_per_day: call.theta_per_day,
+        gamma,
+        vega_per_pct,
+        theta_per_day,
+        rho_per_pct,
+    })
+}
+
+/// Computes European Black-Scholes call price and Greeks under zero risk-free rate and zero dividends.
+pub fn black_scholes_call(input: OptionInput) -> Option<CallGreeks> {
+    let g = black_scholes_call_with_rate(OptionInputWithRate {
+        spot: input.spot,
+        strike: input.strike,
+        rate: 0.0,
+        time_years: input.time_years,
+        iv: input.iv,
+    })?;
+    Some(CallGreeks {
+        price: g.price,
+        delta: g.delta,
+        gamma: g.gamma,
+        vega_per_pct: g.vega_per_pct,
+        theta_per_day: g.theta_per_day,
+    })
+}
+
+/// Computes European Black-Scholes put price and Greeks under zero risk-free rate and zero dividends,
+/// using the direct formula instead of parity subtraction to preserve tail monotonicity.
+pub fn black_scholes_put(input: OptionInput) -> Option<OptionGreeks> {
+    let g = black_scholes_put_with_rate(OptionInputWithRate {
+        spot: input.spot,
+        strike: input.strike,
+        rate: 0.0,
+        time_years: input.time_years,
+        iv: input.iv,
+    })?;
+    Some(OptionGreeks {
+        price: g.price,
+        delta: g.delta,
+        gamma: g.gamma,
+        vega_per_pct: g.vega_per_pct,
+        theta_per_day: g.theta_per_day,
     })
 }
 
@@ -171,5 +284,43 @@ mod tests {
             iv: f64::MIN_POSITIVE,
         };
         assert_eq!(black_scholes_call(extreme), None);
+    }
+
+    #[test]
+    fn deep_otm_put_remains_monotone_in_spot_and_norm_cdf_exact_at_zero() {
+        assert_eq!(norm_cdf(0.0), 0.5);
+        let p_175 = black_scholes_put(OptionInput {
+            spot: 175.0,
+            strike: 100.0,
+            time_years: 30.0 / 365.0,
+            iv: 0.25,
+        })
+        .unwrap();
+        let p_178 = black_scholes_put(OptionInput {
+            spot: 178.0,
+            strike: 100.0,
+            time_years: 30.0 / 365.0,
+            iv: 0.25,
+        })
+        .unwrap();
+        assert!(p_175.price >= p_178.price);
+    }
+
+    #[test]
+    fn nonzero_rate_satisfies_put_call_parity_and_positive_deep_itm_put_theta() {
+        let inp = OptionInputWithRate {
+            spot: 60.0,
+            strike: 100.0,
+            rate: 0.05,
+            time_years: 1.0,
+            iv: 0.20,
+        };
+        let call = black_scholes_call_with_rate(inp).unwrap();
+        let put = black_scholes_put_with_rate(inp).unwrap();
+        let parity_rhs = inp.spot - inp.strike * (-inp.rate * inp.time_years).exp();
+        assert!(((call.price - put.price) - parity_rhs).abs() < 1e-6);
+        assert!(call.rho_per_pct > 0.0 && put.rho_per_pct < 0.0);
+        // Deep ITM European put under positive interest rate can have positive theta.
+        assert!(put.theta_per_day > 0.0);
     }
 }

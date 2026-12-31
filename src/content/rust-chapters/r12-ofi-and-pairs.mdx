@@ -100,7 +100,7 @@ pub fn compute_normalized_ofi(prev: TopOfBook, curr: TopOfBook) -> Option<f64> {
       id: "r12-zero-div-guard",
       match: "if !avg_depth.is_finite() || avg_depth <= 0.0",
       label: "双帧深度归一化与除零守卫",
-      plain: "使用前后两帧顶档深度的均值做归一化，并在除法前显式拦截非有限或非正分母返回 None（单帧深度在档位击穿时会骤缩，容易把 OFI 放大到数百倍）。注意这种双帧瞬时归一化值域落在 [-2, 2]（例如买一抬升且卖一同时抬升撤离时），而原论文 Cont-Kukanov-Stoikov (2014) 采用滚动时间窗口内的平均深度作为尺度因子。",
+      plain: "使用前后两帧顶档深度的均值做归一化，并在除法前保留防御性非正/非有限分母守卫（虽然入口已校验顶档量严格为正，此处仍作不变量兜底；若改成允许单边清档为 0 的版本，该守卫即直接拦截除零）。注意这种双帧瞬时归一化值域落在 [-2, 2]，而原论文 Cont-Kukanov-Stoikov (2014) 采用滚动时间窗口内的平均深度作为尺度因子。",
       guard: "当交易所盘口瞬间变薄或清空时，上游信号模块既不会收到 NaN/Inf，也不会被极端失真的异常倍率带偏。",
       firstAppearance: true,
     },
@@ -218,10 +218,11 @@ pub fn on_pair_tick(
 
 ## 5. 本地实践：单腿风险
 
-配套源码：[code/src/ofi.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/ofi.rs)、[code/src/pairs.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/pairs.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照口径差异：`code/src/ofi.rs` 提供未归一化整数版本——生产请优先使用与本章一致拒绝交叉盘口、非正顶档量与溢出的 `try_compute_ofi`（另有演示用的 `compute_ofi` 采用饱和算术且不做盘口校验）；`code/src/pairs.rs` 将信号判定与单腿超时拆分为纯函数：`evaluate_spread`（以及带迟滞平仓带 `exit_z < entry_z` 的 `evaluate_spread_with_exit`）负责输出 `SpreadSignal::StopLossRegimeBreak` 协整破裂止损，`check_legging_timeout` 同时覆盖 `LegAFilledWaitingHedge` 与 `LegBFilledWaitingHedge`，采用纳秒时间戳并以严格大于（`>`）判定单腿超时强平。
+配套源码：[code/src/ofi.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/ofi.rs)、[code/src/pairs.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/pairs.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照口径差异：`code/src/ofi.rs` 提供未归一化整数版本——生产请优先使用与本章一致拒绝交叉盘口、非正顶档量与溢出的 `try_compute_ofi`（另有演示用的 `compute_ofi` 采用饱和算术且不做盘口校验）；`code/src/pairs.rs` 将信号判定与单腿超时拆分为纯函数：`evaluate_spread`（以及带迟滞平仓带 `exit_z < entry_z` 的 `evaluate_spread_with_exit`——注意触发 `StopLossRegimeBreak` 协整破裂止损后会保持冷却锁定，直到 `|z| <= exit_z` 回归均值带才解锁回 `Flat`，防止在 `stop_z` 边缘下一跳立刻重仓冲回），`check_legging_timeout` 同时覆盖 `LegAFilledWaitingHedge` 与 `LegBFilledWaitingHedge`，采用纳秒时间戳并以严格大于（`>`）判定单腿超时强平。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml ofi::tests
+cargo test --locked --manifest-path code/Cargo.toml pairs::tests
 ```
 
-练习：只撤掉卖一的 3 手，先判断 OFI 符号；再用 pairs::tests 检查标准差为零与单腿超时。
+练习：参考 `ofi::tests::ask_cancellation_produces_positive_ofi`（该用例同时把买一加 5 手、卖一撤 3 手，合计 `OFI = +8`），再自己构造一条“仅卖一撤 3 手、买一不变”的纯撤单用例判断 OFI 符号；并在 `pairs::tests` 中核对止损后防重入、标准差为零与单腿超时。

@@ -35,6 +35,7 @@ export default function E2eFaultRecoveryLab() {
     setHasFaulted(true);
     setMode('LOCKED');
     setBookValid(false);
+    setPosition(2);
     setUncertainQty(2);
     setOrdersSynced(false);
     setLedgerClosed(false);
@@ -42,7 +43,7 @@ export default function E2eFaultRecoveryLab() {
     append(
       '注入网络分区 + 闪退重启',
       false,
-      '行情序号断档（盘口作废），且 1 笔 2 手买单撤单超时转入 Uncertain；守护进程重启后默认进入 LOCKED（禁止增险）。',
+      '回到基准持仓 +2 手并注入故障：行情序号断档（盘口作废），且 1 笔 2 手买单撤单超时转入 Uncertain；守护进程重启后默认进入 LOCKED（禁止增险）。',
     );
   };
 
@@ -64,8 +65,10 @@ export default function E2eFaultRecoveryLab() {
     setRecoveredProbeOk(true);
     if (sawReject) {
       markLabComplete('lab-e2e-fault-recovery');
+      append('探测下单（+1 手预检）', true, '三项核验全部通过且系统已解锁，最小探测单顺利放行（风控预检通过，不改变演练持仓）！');
+    } else {
+      append('探测下单（+1 手预检）', true, '最小探测单顺利放行！还差最后一项验证：请点一次「⚡ 注入断网与撤单超时」并在 LOCKED 期间点击「发送探测单」验证 Fail-Closed 拒单，即可完成全部验收。');
     }
-    append('探测下单（+1 手预检）', true, '三项核验全部通过且系统已解锁，最小探测单顺利放行（风控预检通过，不改变演练持仓）！');
   };
 
   const reconcileOrders = () => {

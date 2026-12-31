@@ -5,7 +5,7 @@ stage: 4
 stageName: "实盘交易系统避坑常识"
 title: "两个记账员同时改一本账，为什么一定会算错？"
 subtitle: "两人同时看到余额 100 块、同时取走 80 块——为什么专业系统只让一个人排队记账"
-readMinutes: 13
+readMinutes: 9
 quantFocus:
   - "多人同时改账制造的“一半旧、一半新”撕裂状态"
   - "为什么顶级交易系统反而只让一个记账员排队处理"
@@ -16,6 +16,7 @@ rustChapterTitle: "R09：单写者事件循环与全序确定性回放"
 ---
 
 import Term from '../../components/ui/Term';
+import LessonLink from '../../components/ui/LessonLink.astro';
 import SingleWriterReplayLab from '../../components/labs/SingleWriterReplayLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
@@ -32,7 +33,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 - 决策线程先加读锁看了眼 <Term client:visible id="double-entry">账户账本</Term>，记下「当前持仓 **0 份**」后释放读锁；
 - 就在这一微秒间隙里，成交回报线程把持仓改成了 **+5 份**，行情线程把盘口更新成了 **100.00 元**；
-- 决策线程接着加读锁读到新盘口 **100.00 元**，把它和刚才手里缓存的旧持仓 **0 份**拼成一个现实中从未同时存在过的“缝合怪快照”——于是误以为自己还没买进，又下了一笔 **+5 份**，瞬间重复买入酿成超仓事故（注：若是行情本身比成交回报早到网络，则属于跨通道时差，须靠前文 OMS 在途预占防范，单写者消除的是进程内并发撕裂）。
+- 决策线程接着加读锁读到新盘口 **100.00 元**，把它和刚才手里缓存的旧持仓 **0 份**拼成一个现实中从未同时存在过的“缝合怪快照”——于是误以为自己还没买进，又下了一笔 **+5 份**，瞬间重复买入酿成超仓事故（注：若是行情本身比成交回报早到网络，则属于跨通道时差，须靠前文 <LessonLink slug="11-oms-state-machine">11 课 OMS</LessonLink> 在途预占防范，单写者消除的是进程内并发撕裂）。
 
 更让人崩溃的是：因为每次几个助手撞车的时机都是随机的，**事后你根本查不出昨晚到底怎么错的，也无法重演当时的现场！**
 

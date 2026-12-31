@@ -64,11 +64,11 @@ export default function MarketDataSyncLab() {
   };
 
   const injectStaleDelta = () => {
+    const oldSeq = Math.max(1, (book.seq ?? 100) - 2);
     if (!book.valid || book.seq === null) {
-      pushLog('OldDelta(seq=98)', 'warn', '盘口当前已作废，旧包忽略');
+      pushLog(`OldDelta(seq=${oldSeq})`, 'warn', '盘口当前已作废，旧包忽略');
       return;
     }
-    const oldSeq = book.seq - 2;
     pushLog(`OldDelta(seq=${oldSeq})`, 'warn', `last_sequence=${book.seq} >= ${oldSeq}，幂等跳过陈旧增量包，盘口保持健康。`);
   };
 

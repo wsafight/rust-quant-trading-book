@@ -21,6 +21,13 @@ impl OrderStatus {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum UncertainOrigin {
+    PendingNew,
+    Working,
+    PendingCancel,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Order {
     client_order_id: ClientOrderId,
@@ -28,6 +35,7 @@ pub struct Order {
     filled_qty: i64,
     status: OrderStatus,
     cancel_pending: bool,
+    uncertain_origin: Option<UncertainOrigin>,
     executions: HashMap<ExecutionKey, QtyLots>,
 }
 
@@ -39,8 +47,130 @@ impl Order {
             filled_qty: 0,
             status: OrderStatus::PendingNew,
             cancel_pending: false,
+            uncertain_origin: None,
             executions: HashMap::new(),
         }
+    }
+
+    /// Zero-copy in-place state transition: validates all invariants before mutating,
+    /// leaving `self` completely intact on `Err` (avoiding move-on-error order destruction).
+    pub fn apply_event(&mut self, event: OrderEvent) -> Result<(), ReduceError> {
+        match event {
+            OrderEvent::Fill { key, qty } => {
+                if let Some(previous) = self.executions.get(&key) {
+                    return if *previous == qty {
+                        Ok(())
+                    } else {
+                        Err(ReduceError::ConflictingExecution {
+                            previous: previous.get(),
+                            received: qty.get(),
+                        })
+                    };
+                }
+                if self.status == OrderStatus::Rejected {
+                    return Err(ReduceError::IllegalTransition);
+                }
+                let previous_status = self.status;
+                let attempted = i128::from(self.filled_qty) + i128::from(qty.get());
+                if attempted > i128::from(self.total_qty.get()) {
+                    return Err(ReduceError::Overfill {
+                        total: self.total_qty.get(),
+                        attempted,
+                    });
+                }
+                self.executions.insert(key, qty);
+                self.filled_qty = attempted as i64;
+                self.status = if attempted == i128::from(self.total_qty.get()) {
+                    self.cancel_pending = false;
+                    self.uncertain_origin = None;
+                    OrderStatus::Filled
+                } else if previous_status == OrderStatus::Uncertain {
+                    // Partial fill cannot confirm the fate of the remaining quantity while uncertain.
+                    OrderStatus::Uncertain
+                } else if previous_status == OrderStatus::Cancelled {
+                    // Cancel ack and execution reports can arrive out of order.
+                    OrderStatus::Cancelled
+                } else if previous_status == OrderStatus::PendingCancel {
+                    OrderStatus::PendingCancel
+                } else {
+                    OrderStatus::PartiallyFilled
+                };
+            }
+            OrderEvent::NewAck
+                if self.status == OrderStatus::PendingNew
+                    || (self.status == OrderStatus::Uncertain
+                        && !self.cancel_pending
+                        && self.uncertain_origin == Some(UncertainOrigin::PendingNew)) =>
+            {
+                self.uncertain_origin = None;
+                self.status = if self.filled_qty == 0 {
+                    OrderStatus::Open
+                } else {
+                    OrderStatus::PartiallyFilled
+                };
+            }
+            OrderEvent::NewAck if self.status == OrderStatus::Uncertain => {
+                // Retransmitted NewAck must never unlock cancel-timeout or post-open link-loss Uncertain orders.
+            }
+            OrderEvent::NewAck
+                if matches!(
+                    self.status,
+                    OrderStatus::Open
+                        | OrderStatus::PendingCancel
+                        | OrderStatus::PartiallyFilled
+                        | OrderStatus::Filled
+                        | OrderStatus::Cancelled
+                ) => {}
+            OrderEvent::Reject
+                if (self.status == OrderStatus::PendingNew
+                    || (self.status == OrderStatus::Uncertain
+                        && !self.cancel_pending
+                        && self.uncertain_origin == Some(UncertainOrigin::PendingNew)))
+                    && self.filled_qty == 0 =>
+            {
+                self.uncertain_origin = None;
+                self.status = OrderStatus::Rejected;
+            }
+            OrderEvent::Reject if self.status == OrderStatus::Rejected => {}
+            OrderEvent::CancelRequested
+                if matches!(
+                    self.status,
+                    OrderStatus::Open | OrderStatus::PartiallyFilled
+                ) =>
+            {
+                self.cancel_pending = true;
+                self.status = OrderStatus::PendingCancel;
+            }
+            OrderEvent::CancelAck
+                if matches!(
+                    self.status,
+                    OrderStatus::PendingNew
+                        | OrderStatus::Open
+                        | OrderStatus::PartiallyFilled
+                        | OrderStatus::PendingCancel
+                        | OrderStatus::Uncertain
+                ) =>
+            {
+                self.cancel_pending = false;
+                self.uncertain_origin = None;
+                self.status = OrderStatus::Cancelled;
+            }
+            OrderEvent::CancelAck
+                if matches!(self.status, OrderStatus::Filled | OrderStatus::Cancelled) => {}
+            OrderEvent::Timeout if !self.status.is_terminal() => {
+                if self.status != OrderStatus::Uncertain {
+                    self.uncertain_origin = Some(match self.status {
+                        OrderStatus::PendingNew => UncertainOrigin::PendingNew,
+                        OrderStatus::PendingCancel => UncertainOrigin::PendingCancel,
+                        _ => UncertainOrigin::Working,
+                    });
+                }
+                self.status = OrderStatus::Uncertain;
+            }
+            OrderEvent::Timeout if self.status.is_terminal() => {}
+            _ => return Err(ReduceError::IllegalTransition),
+        }
+        Ok(())
     }
 
     pub const fn cancel_pending(&self) -> bool {
@@ -106,106 +236,7 @@ impl fmt::Display for ReduceError {
 impl std::error::Error for ReduceError {}
 
 pub fn reduce(mut order: Order, event: OrderEvent) -> Result<Order, ReduceError> {
-    match event {
-        OrderEvent::Fill { key, qty } => {
-            if let Some(previous) = order.executions.get(&key) {
-                return if *previous == qty {
-                    Ok(order)
-                } else {
-                    Err(ReduceError::ConflictingExecution {
-                        previous: previous.get(),
-                        received: qty.get(),
-                    })
-                };
-            }
-            if order.status == OrderStatus::Rejected {
-                return Err(ReduceError::IllegalTransition);
-            }
-            let previous_status = order.status;
-            let attempted = i128::from(order.filled_qty) + i128::from(qty.get());
-            if attempted > i128::from(order.total_qty.get()) {
-                return Err(ReduceError::Overfill {
-                    total: order.total_qty.get(),
-                    attempted,
-                });
-            }
-            order.executions.insert(key, qty);
-            order.filled_qty = attempted as i64;
-            order.status = if attempted == i128::from(order.total_qty.get()) {
-                order.cancel_pending = false;
-                OrderStatus::Filled
-            } else if previous_status == OrderStatus::Uncertain {
-                // Partial fill cannot confirm the fate of the remaining quantity while uncertain.
-                OrderStatus::Uncertain
-            } else if previous_status == OrderStatus::Cancelled {
-                // Cancel ack and execution reports can arrive out of order.
-                OrderStatus::Cancelled
-            } else if previous_status == OrderStatus::PendingCancel {
-                OrderStatus::PendingCancel
-            } else {
-                OrderStatus::PartiallyFilled
-            };
-        }
-        OrderEvent::NewAck
-            if order.status == OrderStatus::PendingNew
-                || (order.status == OrderStatus::Uncertain && !order.cancel_pending) =>
-        {
-            order.status = if order.filled_qty == 0 {
-                OrderStatus::Open
-            } else {
-                OrderStatus::PartiallyFilled
-            };
-        }
-        OrderEvent::NewAck if order.status == OrderStatus::Uncertain && order.cancel_pending => {
-            // A late or retransmitted NewAck must never unlock a cancel-timeout Uncertain order.
-        }
-        OrderEvent::NewAck
-            if matches!(
-                order.status,
-                OrderStatus::Open
-                    | OrderStatus::PendingCancel
-                    | OrderStatus::PartiallyFilled
-                    | OrderStatus::Filled
-                    | OrderStatus::Cancelled
-            ) => {}
-        OrderEvent::Reject
-            if (order.status == OrderStatus::PendingNew
-                || (order.status == OrderStatus::Uncertain && !order.cancel_pending))
-                && order.filled_qty == 0 =>
-        {
-            order.status = OrderStatus::Rejected;
-        }
-        OrderEvent::Reject if order.status == OrderStatus::Rejected => {}
-        OrderEvent::CancelRequested
-            if matches!(
-                order.status,
-                OrderStatus::Open | OrderStatus::PartiallyFilled
-            ) =>
-        {
-            order.cancel_pending = true;
-            order.status = OrderStatus::PendingCancel;
-        }
-        OrderEvent::CancelAck
-            if matches!(
-                order.status,
-                OrderStatus::PendingNew
-                    | OrderStatus::Open
-                    | OrderStatus::PartiallyFilled
-                    | OrderStatus::PendingCancel
-                    | OrderStatus::Uncertain
-            ) =>
-        {
-            order.cancel_pending = false;
-            order.status = OrderStatus::Cancelled;
-        }
-        OrderEvent::CancelAck
-            if matches!(order.status, OrderStatus::Filled | OrderStatus::Cancelled) => {}
-        OrderEvent::Timeout if !order.status.is_terminal() => {
-            order.status = OrderStatus::Uncertain;
-        }
-        OrderEvent::Timeout if order.status.is_terminal() => {}
-        _ => return Err(ReduceError::IllegalTransition),
-    }
+    order.apply_event(event)?;
     Ok(order)
 }
 
@@ -237,5 +268,37 @@ mod tests {
             reduce(open, OrderEvent::Reject),
             Err(ReduceError::IllegalTransition)
         );
+    }
+
+    #[test]
+    fn retransmitted_new_ack_cannot_unlock_post_open_timeout_and_apply_event_preserves_order() {
+        let mut order = Order::pending(
+            ClientOrderId::new("link-loss-1").unwrap(),
+            QtyLots::new(5).unwrap(),
+        );
+        order.apply_event(OrderEvent::NewAck).unwrap();
+        assert_eq!(order.status(), OrderStatus::Open);
+
+        // Invalid transition leaves order intact without cloning or dropping it.
+        assert_eq!(
+            order.apply_event(OrderEvent::Reject),
+            Err(ReduceError::IllegalTransition)
+        );
+        assert_eq!(order.status(), OrderStatus::Open);
+
+        // Timeout after Open marks Uncertain from Working; stale NewAck must NOT unlock it.
+        order.apply_event(OrderEvent::Timeout).unwrap();
+        assert_eq!(order.status(), OrderStatus::Uncertain);
+        order.apply_event(OrderEvent::NewAck).unwrap();
+        assert_eq!(order.status(), OrderStatus::Uncertain);
+        assert_eq!(
+            order.apply_event(OrderEvent::Reject),
+            Err(ReduceError::IllegalTransition)
+        );
+        assert_eq!(order.status(), OrderStatus::Uncertain);
+
+        // Explicit terminal CancelAck resolves the lock.
+        order.apply_event(OrderEvent::CancelAck).unwrap();
+        assert_eq!(order.status(), OrderStatus::Cancelled);
     }
 }

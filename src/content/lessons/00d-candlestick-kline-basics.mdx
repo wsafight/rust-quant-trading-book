@@ -5,7 +5,7 @@ stage: 0
 stageName: "交易零基础先修"
 title: "一眼读懂 K 线图：红绿蜡烛藏着什么，又隐瞒了什么？"
 subtitle: "开高低收（OHLCV）和上下影线怎么看？为什么两段截然不同的走势会压出同一根 K 线？"
-readMinutes: 14
+readMinutes: 8
 quantFocus:
   - "一根蜡烛的 5 个数字：开、高、低、收与成交量（OHLCV）"
   - "实体、上下影线，以及 A 股与美股/加密的红绿反转"
@@ -65,7 +65,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 - **<Term client:visible id="timeframe">时间周期（Timeframe）</Term>**：`1m`、`5m`、`1H`、`1D` 看的是同一段行情的不同压缩尺度；周期越长越干净，但藏掉的盘中剧烈震荡也越多。
 - **<Term client:visible id="volume">成交量（Volume）</Term>**：K 线底下的竖柱（按价格乘数量合计则称 <Term client:visible id="turnover-value">成交额</Term>）。少量成交拉出来的“缩量暴涨”往往一碰大卖单就泄气，放量换手的价格信号才更有分量。
 - **分时图与 <Term client:visible id="moving-average">均线（MA）</Term>**：软件里的「分时图」通常按每分钟（或固定秒级快照）采样价格连成线，并附带一条日内均价线（本质即盘中累计 <Term client:visible id="vwap">VWAP</Term>，并非把每毫秒逐笔成交全画出来）；K 线上方常叠着几条彩色曲线（如 `MA5`、`MA20`），它们是“过去 N 根收盘价的平均线”，用来过滤杂音看大方向，但天然**滞后**于当前价格。
-- **复权口径与 Y 轴缩放错觉**：股票分红除权会让不复权 K 线出现向下跳空缺口——**日常看盘对齐当前价位可用「前复权」，但做跨期量化回测不能直接用前复权**（它以未来分红为锚倒推并重写历史价格：其中**等差前复权**甚至会把早期价格减成负数；**等比前复权**虽然计算单期收益率 `P_t / P_(t-1) − 1` 时常数因子会约掉、与等比后复权数值等价，但它破坏了 Point-in-Time 历史价格水平，会扭曲低价股筛选、最小价位与手数约束。量化回测算收益应改用**等比后复权**，撮合则用不复权原价加公司行动事件，见 <LessonLink slug="08b-survivorship-bias-data-traps">08B 课</LessonLink>）。另外软件会自动拉伸右侧纵坐标——有时只涨了 `0.3%` 的横盘也会被拉满全屏显得像暴涨，**看图前先瞄一眼右侧涨跌幅刻度**！
+- **复权与 Y 轴缩放错觉**：股票分红除权会让原始 K 线出现向下跳空缺口，日常看盘对齐当前价格常切到「前复权」，但跨期量化回测不能直接拿前复权筛低价股（前复权/后复权/不复权的严格分工见 <LessonLink slug="08b-survivorship-bias-data-traps">08B 课</LessonLink>）。另外行情软件会自动拉伸右侧纵坐标——有时只涨了 `0.3%` 的横盘也会被拉满全屏显得像暴涨，**看图前先瞄一眼右侧涨跌幅刻度**！
 
 <PredictQuiz
   quizId="00D"

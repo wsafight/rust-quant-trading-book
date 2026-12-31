@@ -6,11 +6,12 @@ function normPdf(x: number): number {
 }
 
 function normCdf(x: number): number {
-  const sign = x < 0 ? -1 : 1;
+  if (x === 0) return 0.5;
   const ax = Math.abs(x) / Math.sqrt(2);
   const t = 1 / (1 + 0.3275911 * ax);
-  const y = 1 - (((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t) * Math.exp(-ax * ax);
-  return 0.5 * (1 + sign * y);
+  const poly = (((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t);
+  const tail = Math.min(0.5, Math.max(0, 0.5 * poly * Math.exp(-ax * ax)));
+  return x < 0 ? tail : 1 - tail;
 }
 
 export default function OptionsGreeksLab() {
@@ -61,6 +62,7 @@ export default function OptionsGreeksLab() {
     return {
       callPrice,
       delta: sign * delta,
+      netPortfolioDelta: sign * (delta - entryDelta),
       gamma: sign * gamma,
       vega: sign * vega,
       theta: sign * theta,
@@ -135,14 +137,20 @@ export default function OptionsGreeksLab() {
       </div>
 
       {/* Greeks Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-4">
         <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-3">
-          <div className="text-[11px] text-slate-500">期权理论价</div>
+          <div className="text-[11px] text-slate-500">期权理论价（1 份标的）</div>
           <div className="mt-1 font-mono text-lg font-bold text-slate-800 dark:text-slate-100">${bs.callPrice.toFixed(2)}</div>
         </div>
         <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-3">
           <div className="text-[11px] text-slate-500">单腿期权 Delta (Δ)</div>
           <div className="mt-1 font-mono text-lg font-bold text-sky-600 dark:text-sky-400">{bs.delta.toFixed(3)}</div>
+        </div>
+        <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-amber-500/30 p-3">
+          <div className="text-[11px] text-slate-500">对冲后组合净 Delta</div>
+          <div className="mt-1 font-mono text-lg font-bold text-amber-600 dark:text-amber-400">
+            {bs.netPortfolioDelta >= 0 ? `+${bs.netPortfolioDelta.toFixed(3)}` : bs.netPortfolioDelta.toFixed(3)}
+          </div>
         </div>
         <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-3">
           <div className="text-[11px] text-slate-500">Gamma (Γ)</div>
@@ -150,8 +158,8 @@ export default function OptionsGreeksLab() {
             {bs.gamma.toFixed(4)}
           </div>
         </div>
-        <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-3">
-          <div className="text-[11px] text-slate-500">Theta (Θ/天)</div>
+        <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-3" title="瞬时日化偏导斜率（∂V/∂t ÷ 365），临近到期因 1/√T 非线性加速，最后 1 天实际剩余时间价值将全部归零">
+          <div className="text-[11px] text-slate-500">Theta (瞬时 Θ/天)</div>
           <div className={`mt-1 font-mono text-lg font-bold ${bs.theta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
             {bs.theta >= 0 ? `+$${bs.theta.toFixed(2)}` : `-$${Math.abs(bs.theta).toFixed(2)}`}
           </div>

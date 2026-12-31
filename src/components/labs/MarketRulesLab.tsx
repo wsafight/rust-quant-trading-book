@@ -25,7 +25,8 @@ export default function MarketRulesLab() {
 
   const outcomes = useMemo<MarketOutcome[]>(() => {
     if (scenario === 'crash') {
-      const aStockNextDayDrop = Math.min(20, dropPct + (dropPct >= 10 ? 3.5 : 1.0));
+      // A 股主板涨跌停 ±10%，连续两日跌停复利极限为 1 - 0.9 * 0.9 = 19.0%（绝非简单相加 20%）
+      const aStockNextDayDrop = Math.min(19, dropPct + (dropPct >= 10 ? 3.5 : 1.0));
       const aStockLoss = PRINCIPAL * (aStockNextDayDrop / 100) + PRINCIPAL * 0.00082; // comm 3bps + stamp 5bps + transfer 0.2bps
       const etfNextDayDrop = Math.min(18, dropPct + (dropPct >= 10 ? 2.5 : 0.8));
       const etfLoss = PRINCIPAL * (etfNextDayDrop / 100) + PRINCIPAL * 0.0002;

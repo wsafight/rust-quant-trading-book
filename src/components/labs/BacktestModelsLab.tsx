@@ -15,12 +15,13 @@ export default function BacktestModelsLab() {
 
     for (let i = 1; i <= steps; i++) {
       const wave = Math.sin(i * 0.7) * 0.6;
-      // Touch: ignores latency & queue, assumes 100% passive fill at touch (lowest maker fee drag)
+      // Assume 10 single-sided turns per period so 1 bps fee = 0.10% period drag.
+      // Microstructure ordering: Touch (most optimistic) >= L2Queue (interpolates by queue_ahead) >= TradeThrough (most conservative).
+      const queueFrac = Math.min(1, queueAhead / 40);
       const rTouch = 1.9 - feeBps * 0.10 + wave;
-      // TradeThrough: requires price to cross level, loses edge with latency and pays higher effective fee
-      const rTT = 1.15 - latencyMs * 0.014 - feeBps * 0.14 + wave * 0.9;
-      // L2Queue: realistic queue + latency + adverse selection (missed passive fills force taker chase)
-      const rL2 = 1.05 - latencyMs * 0.018 - queueAhead * 0.032 - feeBps * 0.18 + wave * 0.85;
+      const rTT = 1.05 - latencyMs * 0.015 - feeBps * 0.14 + wave * 0.85;
+      const rL2Front = 1.65 - latencyMs * 0.012 - feeBps * 0.11 + wave * 0.92;
+      const rL2 = Math.min(rTouch, Math.max(rTT, rL2Front * (1 - queueFrac) + rTT * queueFrac));
 
       touch.push(touch[i - 1] * (1 + rTouch / 100));
       tradeThrough.push(tradeThrough[i - 1] * (1 + rTT / 100));
@@ -65,7 +66,7 @@ export default function BacktestModelsLab() {
             交互实验室 · 25 个交易周期情景模拟（Touch vs TradeThrough vs L2Queue）
           </span>
         </div>
-        <span className="font-mono text-[11px] text-slate-500">合成多周期示意 · 含漏单追价成本</span>
+        <span className="font-mono text-[11px] text-slate-500">合成 25 周期示意 · 假设每周期 10 次单边换手（Touch ≥ L2Queue ≥ TradeThrough）</span>
       </div>
 
       <div className="p-5 space-y-4">
@@ -100,16 +101,16 @@ export default function BacktestModelsLab() {
               {sim.returnTouch >= 0 ? '+' : ''}{sim.returnTouch.toFixed(0)}% 区间
             </div>
           </div>
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/8 p-3">
-            <div className="text-[11px] font-sans text-amber-700 dark:text-amber-300">② TradeThrough（穿价成交）</div>
-            <div className="mt-1 text-lg font-bold text-amber-600 dark:text-amber-400">
-              {sim.returnTT >= 0 ? '+' : ''}{sim.returnTT.toFixed(0)}% 区间
+          <div className="rounded-xl border border-sky-500/30 bg-sky-500/8 p-3">
+            <div className="text-[11px] font-sans text-sky-700 dark:text-sky-300">② L2Queue（按真实排队位置与延迟成交）</div>
+            <div className={`mt-1 text-lg font-bold ${sim.returnL2 >= 0 ? 'text-sky-600 dark:text-sky-400' : 'text-rose-500'}`}>
+              {sim.returnL2 >= 0 ? '+' : ''}{sim.returnL2.toFixed(0)}% 区间
             </div>
           </div>
           <div className="rounded-xl border border-rose-500/30 bg-rose-500/8 p-3">
-            <div className="text-[11px] font-sans text-rose-700 dark:text-rose-300">③ L2Queue（排队 + 延迟 + 漏单转吃单）</div>
-            <div className={`mt-1 text-lg font-bold ${sim.returnL2 >= 0 ? 'text-sky-500' : 'text-rose-500'}`}>
-              {sim.returnL2 >= 0 ? '+' : ''}{sim.returnL2.toFixed(0)}% 区间
+            <div className="text-[11px] font-sans text-rose-700 dark:text-rose-300">③ TradeThrough（必须穿价 · 最保守）</div>
+            <div className="mt-1 text-lg font-bold text-rose-600 dark:text-rose-400">
+              {sim.returnTT >= 0 ? '+' : ''}{sim.returnTT.toFixed(0)}% 区间
             </div>
           </div>
         </div>
@@ -118,8 +119,8 @@ export default function BacktestModelsLab() {
           <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto">
             <line x1={padL} x2={width - padR} y1={y(100)} y2={y(100)} stroke="#64748b" strokeDasharray="4 4" strokeWidth={1} />
             <path d={toPath(sim.touch)} fill="none" stroke="#10b981" strokeWidth={2.5} />
-            <path d={toPath(sim.tradeThrough)} fill="none" stroke="#f59e0b" strokeWidth={2.5} />
-            <path d={toPath(sim.l2Queue)} fill="none" stroke="#f43f5e" strokeWidth={3} />
+            <path d={toPath(sim.l2Queue)} fill="none" stroke="#0ea5e9" strokeWidth={2.75} />
+            <path d={toPath(sim.tradeThrough)} fill="none" stroke="#f43f5e" strokeWidth={2.5} />
             <text x={padL - 6} y={y(100) + 3} textAnchor="end" className="fill-slate-400 font-mono text-[10px]">100</text>
           </svg>
         </div>

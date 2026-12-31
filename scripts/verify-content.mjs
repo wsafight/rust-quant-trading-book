@@ -279,6 +279,53 @@ for (const label of [`${numeric} 道计算填空`, `${patches} 道 Rust 纠错�
 }
 console.log(`Verified ${PROJECTS.length} project reading lists and README counts.`);
 
+// 8. Verify every AnnotatedCode annotation match actually tokenizes inside its code block (zero dead highlights)
+const { tokenizeLine } = await loadData('src/lib/codeTokens.ts');
+let annotatedBlocks = 0;
+let checkedAnnotations = 0;
+for (const slug of rustFiles) {
+  const txt = fs.readFileSync(`src/content/rust-chapters/${slug}.mdx`, 'utf8');
+  for (const m of txt.matchAll(/<AnnotatedCode\b([\s\S]*?)\n\/>/g)) {
+    annotatedBlocks++;
+    const sf = ts.createSourceFile('ac.tsx', `<AnnotatedCode ${m[1]} />`, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const evalNode = (node) => {
+      if (!node) return undefined;
+      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+      if (ts.isJsxExpression(node)) return evalNode(node.expression);
+      if (ts.isArrayLiteralExpression(node)) return node.elements.map(evalNode);
+      if (ts.isObjectLiteralExpression(node)) {
+        const obj = {};
+        for (const p of node.properties) {
+          if (ts.isPropertyAssignment(p)) obj[p.name.getText(sf)] = evalNode(p.initializer);
+        }
+        return obj;
+      }
+      return undefined;
+    };
+    const tag = sf.statements[0]?.expression;
+    if (!tag || !ts.isJsxSelfClosingElement(tag)) continue;
+    let codeStr = '';
+    let annotations = [];
+    for (const attr of tag.attributes.properties) {
+      if (!ts.isJsxAttribute(attr)) continue;
+      const name = attr.name.getText(sf);
+      if (name === 'code') codeStr = evalNode(attr.initializer) ?? '';
+      if (name === 'annotations') annotations = evalNode(attr.initializer) ?? [];
+    }
+    const lines = codeStr.split('\n');
+    for (const ann of annotations) {
+      checkedAnnotations++;
+      const matched = lines.some((line) =>
+        tokenizeLine(line, annotations).some((seg) => seg.annotation?.id === ann.id),
+      );
+      if (!matched) {
+        errors.push(`Dead AnnotatedCode highlight "${ann.id}" (match="${ann.match}") in ${slug}`);
+      }
+    }
+  }
+}
+console.log(`Verified ${checkedAnnotations} AnnotatedCode highlights across ${annotatedBlocks} blocks.`);
+
 if (errors.length > 0) {
   console.error(`Content verification failed with ${errors.length} error(s):`);
   for (const err of errors) console.error(`  - ${err}`);

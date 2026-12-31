@@ -16,6 +16,7 @@ interface SimOrder {
   filledQty: number;
   status: OrderStatus;
   cancelPending: boolean;
+  uncertainOrigin: 'PendingNew' | 'Working' | 'PendingCancel' | null;
   executions: Record<string, number>;
 }
 
@@ -42,6 +43,7 @@ const INITIAL_ORDER: SimOrder = {
   filledQty: 0,
   status: 'PendingNew',
   cancelPending: false,
+  uncertainOrigin: null,
   executions: {},
 };
 
@@ -128,7 +130,15 @@ function reduceOrder(
             note: '已处于撤单超时 Uncertain：迟到/重传的 NewAck 不能解除风险锁，必须等待 CancelAck 或主动查单确认！',
           };
         }
+        if (next.uncertainOrigin === 'Working') {
+          return {
+            ok: true,
+            next,
+            note: '挂单期间发生链路超时进入 Uncertain：重传的历史 NewAck 不能证明订单仍存活，继续保持 Uncertain 锁等待对账！',
+          };
+        }
         next.status = next.filledQty === 0 ? 'Open' : 'PartiallyFilled';
+        next.uncertainOrigin = null;
         return {
           ok: true,
           next,
@@ -152,11 +162,16 @@ function reduceOrder(
     }
 
     case 'Reject': {
+      if (next.status === 'Rejected') {
+        return { ok: true, next, dedup: true, note: '已处于终态 Rejected，幂等忽略重复 Reject 回报（与 code/src/oms.rs 一致）' };
+      }
       if (
-        (next.status === 'PendingNew' || (next.status === 'Uncertain' && !next.cancelPending)) &&
+        (next.status === 'PendingNew' ||
+          (next.status === 'Uncertain' && !next.cancelPending && next.uncertainOrigin === 'PendingNew')) &&
         next.filledQty === 0
       ) {
         next.status = 'Rejected';
+        next.uncertainOrigin = null;
         return { ok: true, next, note: '交易所明确拒单且 0 成交，安全解除在途敞口' };
       }
       return {
@@ -196,6 +211,14 @@ function reduceOrder(
 
     case 'Timeout': {
       if (!isTerminal(next.status)) {
+        if (next.status !== 'Uncertain') {
+          next.uncertainOrigin =
+            next.status === 'PendingNew'
+              ? 'PendingNew'
+              : next.status === 'PendingCancel'
+                ? 'PendingCancel'
+                : 'Working';
+        }
         next.status = 'Uncertain';
         return {
           ok: true,
@@ -397,6 +420,10 @@ export default function OmsStateMachineLab() {
             <line x1="473" y1="175" x2="505" y2="175" />
             <path d="M 135 88 Q 182 126 205 149" strokeDasharray="3 3" />
             <line x1="357" y1="175" x2="305" y2="175" strokeDasharray="3 3" />
+            {/* Out-of-order PendingNew -> Filled & Uncertain recovery edges */}
+            <path d="M 110 41 Q 325 2 545 41" strokeDasharray="4 3" />
+            <path d="M 228 151 Q 214 120 228 89" strokeDasharray="3 3" />
+            <path d="M 275 199 Q 415 224 545 199" strokeDasharray="3 3" />
           </g>
 
           {(Object.keys(NODE_POS) as OrderStatus[]).map((st) => {

@@ -125,7 +125,7 @@ export default function Term({ id, children }: Props) {
             {entry.short}
           </span>
           <span className="mt-2 block rounded-xl bg-emerald-50/80 dark:bg-emerald-950/35 border border-emerald-500/20 px-2.5 py-2 text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
-            <strong className="text-emerald-700 dark:text-emerald-300 font-semibold">例子：</strong>
+            <strong className="text-emerald-700 dark:text-emerald-300 font-semibold">示例 / 提示：</strong>
             {entry.analogy}
           </span>
         </span>

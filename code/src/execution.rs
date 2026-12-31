@@ -9,6 +9,7 @@ pub enum ChildState {
     PendingCancel,
     Filled,
     Cancelled,
+    Rejected,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,7 +28,7 @@ impl ChildOrder {
     fn potential_fill_lots(&self) -> i64 {
         match self.state {
             ChildState::Working | ChildState::PendingCancel => self.remaining_lots(),
-            ChildState::Filled | ChildState::Cancelled => 0,
+            ChildState::Filled | ChildState::Cancelled | ChildState::Rejected => 0,
         }
     }
 }
@@ -150,7 +151,10 @@ impl ParentExecution {
             .children
             .get_mut(client_order_id)
             .ok_or_else(|| ExecutionError::UnknownChild(client_order_id.clone()))?;
-        if matches!(child.state, ChildState::Filled | ChildState::Cancelled) {
+        if matches!(
+            child.state,
+            ChildState::Filled | ChildState::Cancelled | ChildState::Rejected
+        ) {
             return Err(ExecutionError::ChildNotActive(client_order_id.clone()));
         }
         let child_attempted = i128::from(child.filled_lots) + i128::from(qty.get());
@@ -206,6 +210,22 @@ impl ParentExecution {
         child.state = ChildState::Cancelled;
         Ok(())
     }
+
+    /// Releases parent capacity when a working child with zero fills is rejected by the venue.
+    pub fn reject_child(
+        &mut self,
+        client_order_id: &ClientOrderId,
+    ) -> Result<(), ExecutionError> {
+        let child = self
+            .children
+            .get_mut(client_order_id)
+            .ok_or_else(|| ExecutionError::UnknownChild(client_order_id.clone()))?;
+        if child.state != ChildState::Working || child.filled_lots != 0 {
+            return Err(ExecutionError::ChildNotActive(client_order_id.clone()));
+        }
+        child.state = ChildState::Rejected;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -238,5 +258,16 @@ mod tests {
         parent.confirm_cancel(&maker).unwrap();
         assert_eq!(parent.open_risk_lots(), 0);
         assert_eq!(parent.new_child_capacity_lots(), 9);
+    }
+
+    #[test]
+    fn rejected_child_releases_parent_capacity() {
+        let mut parent = ParentExecution::new(Side::Buy, qty(10));
+        let child = ClientOrderId::new("child-rej").unwrap();
+        parent.register_child(child.clone(), qty(4)).unwrap();
+        assert_eq!(parent.new_child_capacity_lots(), 6);
+        parent.reject_child(&child).unwrap();
+        assert_eq!(parent.open_risk_lots(), 0);
+        assert_eq!(parent.new_child_capacity_lots(), 10);
     }
 }

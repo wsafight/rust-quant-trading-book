@@ -50,7 +50,7 @@ export default function RateGravityLab() {
         color: 'bg-emerald-500',
       },
       {
-        name: '高成长科技股（画大饼型）',
+        name: '高成长科技股（远期现金流主导）',
         durationTag: '利润在 10 年后（隐含久期 ≈ 16 年）',
         priceChg: growthChg,
         extra: '远期利润折现对利率极度敏感',

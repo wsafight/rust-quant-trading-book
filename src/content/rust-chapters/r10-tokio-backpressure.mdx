@@ -31,7 +31,14 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 2. 核心 Rust 设计与在线语法点读
 
-下面这段 Tokio 管线代码展示了：**有界通道 `try_send` 非阻塞背压**，以及**显式区分“通道满载”、“网关已关闭”与“本地等待超时”的下单网关封装**。点击高亮语法标签即可展开解析。
+下面这段 Tokio 管线代码展示了：**有界通道 `try_send` 负载剥离快拒（Load Shedding）**，以及**显式区分“通道满载”、“网关已关闭”与“本地等待超时”的下单网关封装**。先理清三种发送语义：
+- `tx.send(req).await`：**异步挂起背压（Async Backpressure）**，队列满时挂起当前任务（不阻塞 OS 线程）直到下游腾出空位；但若外层套 `timeout`/`select!` 取消，可能丢失所有权内的 `req`；
+- `tx.reserve().await`：**Cancel-Safe 预留背压**，先拿到发送许可（`Permit`）再 `permit.send(req)`，超时取消时原请求毫发无损；
+- `tx.try_send(req)`：**过载快速拒绝（Load Shedding）**，队满不等待而是立刻把请求退回上游，避免拖慢行情/策略主循环。
+
+> **前置语法速览（第一次见 `async`？）**：`async fn` 返回一个惰性 `Future`，遇到 `.await` 时会把执行权交还 Tokio 调度器等待事件就绪；`tokio::spawn(async move { ... })` 将任务丢到后台并发运行，因此编译器要求跨任务移交的数据必须满足 `Send`（可安全跨线程发送）和 `'static`（不借用短生命周期局部变量）。
+
+点击高亮语法标签即可展开解析。
 
 <AnnotatedCode
   client:visible
@@ -91,8 +98,8 @@ pub async fn submit_with_boundary(
     {
       id: "r10-try-send-backpressure",
       match: "tx.try_send(req)",
-      label: "非阻塞背压 try_send",
-      plain: "立即尝试入队并区分两种确定未发出的失败：TrySendError::Full 映射为 BackpressureFull，TrySendError::Closed 映射为 QueueClosedBeforeSend（请求根本没离队，无需按 Uncertain 锁仓）。",
+      label: "过载快拒 try_send",
+      plain: "立即尝试入队（Load Shedding）并区分两种确定未发出的失败：TrySendError::Full 映射为 BackpressureFull，TrySendError::Closed 映射为 QueueClosedBeforeSend（请求根本没离队，无需按 Uncertain 锁仓）；若需要反向降速等待且保持取消安全，改用 tx.reserve().await。",
       guard: "防止下游网络卡顿时反向把上游策略主循环拖死，同时把“确定未发出的通道关闭”与“已入队后的网关断连（GatewayDisconnected）”彻底拆开处理。",
       firstAppearance: true,
     },
@@ -128,8 +135,9 @@ pub async fn submit_with_boundary(
         let mut processed: u64 = 0;
         while let Some(req) = rx.recv().await {
             processed = processed.saturating_add(1);
-            // 实际项目中在发出网络报文前还应检查 req.reply_tx.is_closed() 或请求 deadline，
-            // 避免把已在本地排队超时废弃的陈旧买单继续发往交易所。
+            // 实际项目中在发出网络报文前还应检查 req.reply_tx.is_closed() 或请求 deadline：
+            // 若决定跳过本地已超时的陈旧买单，务必同时通过独立回报通道向 OMS 发出确定性的
+            // LocalExpiredBeforeSend 本地拒单回执，避免 OMS 的 Uncertain 敞口锁永久悬挂。
             let venue_id = req.cl_ord_id.checked_add(10_000).ok_or_else(|| "id overflow".to_string());
             let _ = req.reply_tx.send(venue_id);
         }
@@ -186,4 +194,4 @@ pub async fn submit_with_boundary(
 cargo test --locked --manifest-path code/Cargo.toml --test tokio_examples
 ```
 
-练习：`code/tests/tokio_examples.rs` 中的 `bounded_channel_delivers_before_close` 默认使用阻塞式 `tx.send(...).await` 验证有界通道的背压与交付。你可以尝试新建一个单元测试，把通道容量设为 1 并改用非阻塞 `tx.try_send(...)`，在消费者调用 `rx.recv()` 之前连续发两条消息，观察第二次 `try_send` 立刻返回 `TrySendError::Full`。注意在本地测试里，`tokio::time::timeout` 会直接取消并丢弃内层的 `sleep` Future；而实盘里之所以仍可能收到迟到成交回报，是因为下单报文已由独立网关协程发出到达外部交易所，并非被丢弃的本地 Future 继续执行。
+练习：`code/tests/tokio_examples.rs` 已覆盖三类核心异步边界：`bounded_channel_delivers_before_close` 用容量 `1` 的通道配合 `yield_now` 验证异步挂起背压（`tx.send(...).await` 在消费者消费前保持挂起），`try_send_sheds_load_and_reserve_is_cancel_safe` 分别验证 `try_send` 满载快拒返回 `TrySendError::Full` 与 `tx.reserve().await` 在 `timeout` 取消后仍完整保留待发消息。注意在本地测试里，`tokio::time::timeout` 会直接取消并丢弃内层的 `sleep` Future；而实盘里之所以仍可能收到迟到成交回报，是因为下单报文已由独立网关协程发出到达外部交易所，并非被丢弃的本地 Future 继续执行。

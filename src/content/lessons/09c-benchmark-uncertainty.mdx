@@ -5,7 +5,7 @@ stage: 3
 stageName: "策略研发与回测防骗"
 title: "比基准好一点，是能力还是波动？"
 subtitle: "把净超额收益、样本长度与估计误差放在一起"
-readMinutes: 9
+readMinutes: 7
 quantFocus: ["基准", "跟踪误差", "均值置信区间"]
 labName: "超额收益区间估算"
 rustChapterSlug: "r11-research-fdr"
@@ -28,7 +28,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 - 按大样本正态近似（`z = 1.96`），95% <Term client:visible id="confidence-interval">置信区间</Term>是 `0.30 ± 1.96 × 0.25 = [−0.19, +0.79]` 个百分点（若严格使用小样本 Student's `t` 分布，`df = 35` 临界值 `t ≈ 2.03`，区间会更宽至 `[−0.21, +0.81]`；金融收益常见厚尾还会进一步拉宽真实不确定性）。
 - **区间跨过零**：说明哪怕连赢三年、年化超额 3.6%，单凭这段样本仍难以在统计上把微弱优势与随机波动分开！
 
-拖动下方样本月数与跟踪误差滑块，体会验证一套低信噪比策略需要多长的历史：
+拖动下方样本月数（试着从 `36` 一路拖到 `108` 个月，亲眼看下界何时尚能脱离零点转正）与跟踪误差滑块，体会验证一套低信噪比策略需要多长的历史：
 
 <MeanIntervalLab client:visible />
 
@@ -66,4 +66,4 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 - **别拿 3 个月实盘业绩就宣布“打败大盘”**：金融市场噪音远大于信号，在 <Term client:visible id="sharpe">夏普比率</Term> / <Term client:visible id="information-ratio">信息比率</Term> 0.5–0.8 的常见水平下，往往需要数年以上样本才能统计显著。
 - **对比基准先统一分红与费用**：用含息策略去比不含分红的价格指数，很容易凭空多出每年 2%–3% 的假超额。
-- 至此你已走完策略研发与回测防骗全流程。进入下一阶段（Stage 4，从 <LessonLink slug="11-oms-state-machine">11 课</LessonLink> 起；做市策略10 课安排在 Stage 5 进阶策略篇），我们将专门拆解实盘交易系统最致命的工程事故与避坑常识。
+- 至此你已走完策略研发与回测防骗全流程。进入下一阶段（Stage 4，从 <LessonLink slug="11-oms-state-machine">11 课</LessonLink> 起；做市策略 <LessonLink slug="10-fair-value-inventory-skew">10 课</LessonLink> 安排在 Stage 5 进阶策略篇），我们将专门拆解实盘交易系统最致命的工程事故与避坑常识。

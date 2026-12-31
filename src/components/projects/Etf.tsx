@@ -8,9 +8,27 @@ export default function Etf() {
     [bps, setBps] = useState(10);
   const [shock, setShock] = useState<keyof typeof shocks>('股债同跌');
   const [method, setMethod] = useState('');
+  const invRaw = vol.map((v) => 1 / v);
+  const invSum = invRaw.reduce((a, b) => a + b, 0);
+  const invExact = invRaw.map((v) => (v / invSum) * 100);
+  // Respect single-asset cap and sum to 100% (1 decimal rounded -> integer %) for inverse-vol risk parity comparison
+  const invFloored = invExact.map((v) => Math.min(cap, Math.floor(v)));
+  let invRem = 100 - invFloored.reduce((a, b) => a + b, 0);
+  const invOrder = invExact
+    .map((v, idx) => ({ idx, frac: v - invFloored[idx] }))
+    .sort((a, b) => b.frac - a.frac || a.idx - b.idx);
+  for (let pass = 0; pass < 100 && invRem > 0; pass++) {
+    for (const item of invOrder) {
+      if (invRem > 0 && invFloored[item.idx] < cap) {
+        invFloored[item.idx] += 1;
+        invRem -= 1;
+      }
+    }
+  }
   const plans = [
     { name: '固定配比', weights: [40, 40, 20] },
     { name: '网格最小方差', weights: optimize(rho, cap) },
+    { name: '逆波动率风险平价', weights: invFloored },
   ];
   const weights = plans.find((p) => p.name === method)?.weights;
   const settings = `初始 100000 元，忽略建仓费，允许分数份额。股、债、金年化波动率依次为 ${vol.join('%、')}%。共同相关系数 ${rho}。每项上限 ${cap}%，只做多，按 5 个百分点枚举满仓方案。`;
@@ -95,9 +113,9 @@ export default function Etf() {
               ['网格解中债券的目标权重（填百分数）', plans[1].weights[1], '读取最小方差行，不是固定配比行。'],
               ['再平衡前的总市值（元）', Math.round(result.balance), '相加三项漂移后的市值，先不扣费。'],
               [
-                '压力后资产合计（元，四舍五入至整数）',
+                '压力后资产合计（元，四舍五入 / .5 向上取整至整数）',
                 Math.round(result.end),
-                '用冲击前余额加上三项压力损益。',
+                '用冲击前余额加上三项压力损益，按标准半数向上取整。',
               ],
             ]}
             conclusion={`压力后资产 ${result.end.toFixed(2)} 元。损益基于实际调仓后的金额；给定冲击不是概率预测，未模拟折溢价、流动性或税费。`}

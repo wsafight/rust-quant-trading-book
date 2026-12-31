@@ -158,8 +158,10 @@ export default function FactorCrowdingLab() {
         </div>
 
         <div className="grid grid-cols-5 gap-2 sm:gap-3 pt-2">
-          {buckets.map((b, idx) => {
-            const halfPct = Math.min(100, Math.abs(b.value) * 4.2);
+          {(() => {
+            const maxAbsVal = Math.max(15, ...buckets.map((x) => Math.abs(x.value)));
+            return buckets.map((b, idx) => {
+            const halfPct = Math.min(100, (Math.abs(b.value) / maxAbsVal) * 100);
             const isZero = Math.abs(b.value) < 0.05;
             const pos = b.value >= 0;
             return (
@@ -206,7 +208,8 @@ export default function FactorCrowdingLab() {
                 </span>
               </div>
             );
-          })}
+          });
+          })()}
         </div>
       </div>
 
@@ -219,8 +222,8 @@ export default function FactorCrowdingLab() {
       >
         {quakeActive ? (
           <span>
-            <strong>这就是 2007 美国量化地震与 2024 年初小微盘踩踏的本质：</strong>
-            成百上千家基金持仓高度雷同，一家被迫砍仓砸低 Q5 价格，引发其他家触发风控一起夺门而出——越是前期拥挤度高（{crowding}%）的因子，踩踏瞬间摔得越惨！
+            <strong>拥挤去杠杆的核心传导机制（如 2007 美国市场中性量化地震）：</strong>
+            成百上千家基金在同质因子上持仓高度雷同，一家被迫砍仓砸低 Q5 价格，引发同行触发风控夺门而出；而在 2024 年初 A 股小微盘风波中，除因子拥挤外还叠加了显著的市值风格暴露、DMA 杠杆强平与股指期货深贴水等多重放大器。拥挤度（{crowding}%）越高，踩踏瞬间摔得越惨！
           </span>
         ) : (
           <span>

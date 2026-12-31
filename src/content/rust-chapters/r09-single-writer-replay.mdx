@@ -130,7 +130,7 @@ impl<E> SingleWriterReplayer<E> {
       id: "r09-mut-self-owner",
       match: "&mut self",
       label: "所有权独占（单写者）",
-      plain: "在 Rust 借用规则下，持有 &mut self 意味着此刻全程序只有当前循环能读写队列与账本状态，编译器静态禁止其他线程并发修改（线程封闭，而非原子无锁并发）。",
+      plain: "在 Rust 借用规则下（aliasing XOR mutability），持有 &mut self 意味着此刻即便单线程内也没有其他活跃引用，且全程序只有当前循环能读写队列与账本状态，编译器静态禁止其他线程并发修改（线程封闭，而非原子无锁并发）。",
       guard: "把核心状态机的锁竞争与死锁风险彻底移出业务热路径，由编译器担保单写者不变量。",
       firstAppearance: false,
     },
@@ -145,7 +145,7 @@ impl<E> SingleWriterReplayer<E> {
   ]}
 />
 
-这里与配套源码 `code/src/replay.rs` 保持完全一致的前置校验契约：`push()`（源码中叫 `schedule()`）借助 `seen_keys` 与 `last_dispatched` 在入队瞬间拦截时钟倒退（含同纳秒高优事件晚到）与任何重复键，从而保证 `next_event()` 只需返回 `Option<...>`、不会在已经弹出一条脏事件后才迟钝报错。需要特别留意内存规模边界：对于亿级逐笔历史回放，把所有事件一次性装进无界内存堆和无界去重集合会直接耗尽内存；生产级长周期回放应改为对磁盘已排序分区文件做**流式 K 路归并（Streaming K-way Merge）**，只在内存中保留各流头部缓冲。单写者主循环拿到 `Some((key, event))` 后，直接把 `&mut Ledger`、`&mut OrderBook` 传给处理函数即可，全程零状态锁竞争。
+这里与配套源码 `code/src/replay.rs` 保持一致的前置校验契约：`push()`（源码中叫 `schedule()`）借助 `seen_keys` 与 `last_dispatched` 在入队瞬间拦截时钟倒退（含同纳秒高优事件晚到）与任何重复键，从而保证 `next_event()` 只需返回 `Option<...>`、不会在已经弹出一条脏事件后才迟钝报错。需要特别留意长跑内存边界：上方教学代码为简洁使用不清理的 `HashSet`（仅适合短周期有界测试）；而配套源码 `code/src/replay.rs` 已改用有序 `BTreeSet` 并在每次 `next_event()` 推进后自动淘汰严格早于 `last_dispatched_key` 的旧键（因为旧键本就会被前置单调校验拦截），从而把在线去重内存控制在堆内活跃窗口规模；对于亿级离线逐笔历史，则应进一步采用磁盘分区文件的**流式 K 路归并（Streaming K-way Merge）**。单写者主循环拿到 `Some((key, event))` 后，直接把 `&mut Ledger`、`&mut OrderBook` 传给处理函数即可，全程零状态锁竞争。
 
 ## 3. 找 Bug / 架构设计小测验
 

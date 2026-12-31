@@ -5,6 +5,22 @@ import { tokenizeLine, type CodeAnnotation } from '../../lib/codeTokens';
 export type { CodeAnnotation, TokenSegment } from '../../lib/codeTokens';
 export { tokenizeLine } from '../../lib/codeTokens';
 
+function renderInlineCode(text: string) {
+  const parts = text.split(/(`[^`]+`)/g);
+  return parts.map((part, idx) =>
+    part.startsWith('`') && part.endsWith('`') && part.length > 2 ? (
+      <code
+        key={idx}
+        className="rounded bg-slate-200/80 dark:bg-slate-800 px-1 py-0.5 font-mono text-[12px] text-slate-900 dark:text-amber-200"
+      >
+        {part.slice(1, -1)}
+      </code>
+    ) : (
+      <Fragment key={idx}>{part}</Fragment>
+    ),
+  );
+}
+
 interface AnnotatedCodeProps {
   title: string;
   filePath?: string;
@@ -170,13 +186,13 @@ export default function AnnotatedCode({
               <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
                 ① 大白话是什么意思
               </div>
-              <p className="text-slate-800 dark:text-slate-200 m-0!">{activeAnn.plain}</p>
+              <p className="text-slate-800 dark:text-slate-200 m-0!">{renderInlineCode(activeAnn.plain)}</p>
             </div>
             <div className="rounded-xl bg-white/80 dark:bg-slate-900/60 border border-emerald-500/25 p-3">
               <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mb-1">
                 ② 在这笔交易逻辑里防住了什么坑
               </div>
-              <p className="text-slate-800 dark:text-slate-200 m-0!">{activeAnn.guard}</p>
+              <p className="text-slate-800 dark:text-slate-200 m-0!">{renderInlineCode(activeAnn.guard)}</p>
             </div>
           </div>
         </div>

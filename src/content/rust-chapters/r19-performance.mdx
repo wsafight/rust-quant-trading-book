@@ -72,6 +72,26 @@ pub fn summarize_performance(initial: f64, nav: &[f64], total_fees: f64) -> Opti
         net_pnl,
         max_drawdown,
     })
+}
+
+pub fn simple_returns(initial: f64, nav: &[f64]) -> Option<Vec<f64>> {
+    if !initial.is_finite() || initial <= 0.0 || nav.is_empty() {
+        return None;
+    }
+    let mut out = Vec::with_capacity(nav.len());
+    let mut prev = initial;
+    for &v in nav {
+        if !v.is_finite() || v < 0.0 || prev <= 0.0 {
+            return None;
+        }
+        let ret = (v - prev) / prev;
+        if !ret.is_finite() {
+            return None;
+        }
+        out.push(ret);
+        prev = v;
+    }
+    Some(out)
 }`}
   annotations={[
     {
@@ -86,16 +106,16 @@ pub fn summarize_performance(initial: f64, nav: &[f64], total_fees: f64) -> Opti
       id: "r19-finite-guard",
       match: '!v.is_finite() || v < 0.0',
       label: "非法净值拒收",
-      plain: "在迭代每条净值记录时拦截 NaN、无穷大与负值（并在返回前检查 net_pnl/gross_pnl 有限性）。在 IEEE-754 与 Rust 中，f64::max(peak, NaN) 会返回非 NaN 的一侧从而静默吞掉坏数据，必须先显式拦截。",
-      guard: "防止单个脏数据被 f64::max 静默吞掉或把最大回撤污染成虚假数字。",
+      plain: "在遍历每条净值记录前显式拦截 NaN、无穷大与负值。在 IEEE-754 与 Rust 中，f64::max(peak, NaN) 会静默返回非 NaN 的一侧从而吞掉坏数据，必须先做入口守卫。",
+      guard: "防止单个脏数据被 f64::max 静默吞掉或把最大回撤与收益序列污染成虚假数字。",
       firstAppearance: true,
     },
     {
       id: "r19-initial-peak",
-      match: 'let mut peak = initial;',
-      label: "期初本金作初始峰值",
-      plain: "与 drawdown() 从首日净值起算不同，summarize_performance 从期初本金开始追踪峰值。",
-      guard: "即使策略第一天建仓扣费就跌破本金，首日亏损也会被如实计入最大回撤。",
+      match: 'pub fn simple_returns(',
+      label: "简单收益序列与期初峰值",
+      plain: "从期初本金 initial 递推逐期简单收益 (v - prev) / prev，同时拒绝 prev <= 0 的归零后分母奇点；配套 summarize_performance 也从期初本金起算峰值。",
+      guard: "把首日亏损如实计入回撤，并为后续夏普/Sortino 指标提供零奇点、口径一致的收益序列。",
       firstAppearance: true,
     },
   ]}
@@ -111,7 +131,7 @@ pub fn summarize_performance(initial: f64, nav: &[f64], total_fees: f64) -> Opti
 
 ## 本地实践
 
-在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)。对照结构体差异：`code/src/trend.rs` 中的 `Performance` 字段为 `net_pnl: i128`、`fees: i128`（均为万分之一元缩放整数）、`fills: usize` 与 `max_drawdown: f64`；同时注意 `performance(&log)` 始终以常量 `INITIAL`（1,000 元）为初始峰值，因此若直接把后半段切片 `&log[12..]` 传给它，基准起点仍是 1,000 而非第 12 日期末权益 994.791，分段核账应显式以切分日真实权益为起点（见 R22）。
+在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)。对照结构体差异：`code/src/trend.rs` 中的 `Performance` 字段为 `net_pnl: i128`、`fees: i128`（均为万分之一元缩放整数）、`fills: usize` 与 `max_drawdown: f64`，同时提供分段统计 `performance_from(&log[12..], start_equity, initial_long)`、逐期简单收益 `simple_returns` 与带零方差守卫的未年化夏普 `unannualized_sharpe`。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml measured_performance

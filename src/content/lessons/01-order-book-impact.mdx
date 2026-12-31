@@ -4,8 +4,8 @@ lessonCode: "01"
 stage: 1
 stageName: "看懂成交与隐形成本"
 title: "中间价 100.05，为什么买 60 手的均价是 100.303？"
-subtitle: "急着买 60 箱苹果如何一路买空便宜摊位，把成交均价推高"
-readMinutes: 12
+subtitle: "急着买 60 手市价单如何一路买空卖一至卖四，把成交均价推高"
+readMinutes: 7
 quantFocus:
   - "订单簿深度与买一卖一价差"
   - "吃穿盘口如何推高成交均价（VWAP）"
@@ -16,12 +16,13 @@ rustChapterTitle: "R02：L2 订单簿深度与增量同步作废"
 ---
 
 import Term from '../../components/ui/Term';
+import LessonLink from '../../components/ui/LessonLink.astro';
 import OrderBookLab from '../../components/labs/OrderBookLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 1. 定量算清一笔大单：买 60 手到底多花多少钱？
 
-在 00A 课建立买一/卖一与限价/市价直觉后，本课直接定量拆分滑点成本。假设买一是 100.00 元，<Term client:visible id="bid-ask">卖一</Term> 是 100.10 元。两者的平均值 100.05 是**<Term client:visible id="mid">中间价</Term>**，既不等于上一笔成交价，也不是对手盘给你的承诺。你下一笔 60 手的 <Term client:visible id="market-order">市价买单</Term>，假设 <Term client:visible id="order-book">订单簿</Term> 在这期间不变，逐档成交如下：
+在 <LessonLink slug="00a-exchange-market-basics">00A 课</LessonLink> 建立买一/卖一与限价/市价直觉后，本课直接定量拆分滑点成本。假设买一是 100.00 元，<Term client:visible id="bid-ask">卖一</Term> 是 100.10 元。两者的平均值 100.05 是**<Term client:visible id="mid">中间价</Term>**，既不等于上一笔成交价，也不是对手盘给你的承诺。你下一笔 60 手的 <Term client:visible id="market-order">市价买单</Term>，假设 <Term client:visible id="order-book">订单簿</Term> 在这期间不变，逐档成交如下：
 
 | 卖价 | 可卖 | 买到 | 还差 | 本档金额 |
 | ---: | ---: | ---: | ---: | ---: |
@@ -36,11 +37,11 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 2. 动手体验：亲手把盘口“买穿”一次
 
-先别记任何公式，直接在下面的 **L2 订单簿与盘口冲击沙盒** 里做 3 个小实验，亲眼看看“多买几箱”是怎么让账单飙升的：
+先别记任何公式，直接在下面的 **L2 订单簿与盘口冲击沙盒** 里做 3 个小实验，亲眼看看“多买几手”是怎么让账单飙升的：
 
 1. 保持右上角在 **「正常流动性」**，先把下单数量拖到 **5 手**——观察你只买走了卖一的一部分，实际成交均价严格等于卖一价 `100.100`。
-2. 把下单数量一路拖到 **60 手**——盯着左侧盘口上方的卖盘一档一档被吃空，看看右侧实时归因面板里的 <Term client:visible id="vwap">成交均价（VWAP）</Term> 和 <Term client:visible id="slippage">滑点</Term> 是怎么蹭蹭往上跳的。
-3. 点击右上角切换到 **「极端行情（盘口变薄）」**（就像下暴雨时摊主纷纷收摊，每个价位只剩零星几箱货）——同样的 60 手买单，五档合计 <Term client:visible id="depth">盘口深度</Term> 只够 <Term client:visible id="partial-fill">部分成交</Term> 51 手，剩下 9 手未成交。均价 102.220 只覆盖成交部分，不能拿总金额除以 60。
+2. 把下单数量一路拖到 **60 手**（或点下方快捷按钮 **「砸穿 115」** 模拟超额扫穿全部五档）——盯着左侧盘口上方的卖盘一档一档被吃空，看看右侧实时归因面板里的 <Term client:visible id="vwap">成交均价（VWAP）</Term> 和 <Term client:visible id="slippage">滑点</Term> 是怎么蹭蹭往上跳的。
+3. 点击右上角切换到 **「极端行情（盘口变薄）」**（就像流动性突然抽干时，每个价位只剩零星挂单）——同样的 60 手买单，五档合计 <Term client:visible id="depth">盘口深度</Term> 只够 <Term client:visible id="partial-fill">部分成交</Term> 51 手，剩下 9 手未成交。均价 102.220 只覆盖成交部分，不能拿总金额除以 60。
 
 <OrderBookLab client:visible />
 

@@ -5,7 +5,7 @@ stage: 3
 stageName: "策略研发与回测防骗"
 title: "第一套双均线策略：把想法写成规则"
 subtitle: "先定义可观察的信息，再规定下一笔订单"
-readMinutes: 10
+readMinutes: 7
 quantFocus: ["均线窗口", "预热期", "目标仓位"]
 labName: "快慢线决策台"
 rustChapterSlug: "r17-strategy-interface"
@@ -43,7 +43,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 - 连续三天目标都是 `1 手`，第一天买完后差额为 `0`，后两天只需静静持有；
 - 若上一笔买单仍在途未确认，必须先预占其数量，防止重复发单；若目标反方向切换而盘口还挂着旧单，实盘必须**先撤旧单并确认终态后再按净差额补发**，避免双边同时成交或自成交（详见 <LessonLink slug="11-oms-state-machine">11 课 OMS</LessonLink>）。
 
-完成实验后，记得随手核对 4 个边界约定：快慢线恰好相等取 `0`、数据少于 5 日为空仓预热、中间缺一天行情直接拒收整批不前向填充、期末未平仓按最后一日收盘估值不虚构强平。我们在 <LessonLink slug="22-research-hypothesis">22 课毕业项目</LessonLink> 会用完全相同的规则跑通整份 24 日基准研究报告。
+完成实验后，记得随手核对 4 个边界约定：快慢线恰好相等取 `0`、数据少于 5 日为空仓预热、期末未平仓按最后一日收盘估值不虚构强平；此外在本书连续合成交易日历契约下，中间缺一天行情直接拒收整批不做前向填充（真实市场需借助交易所交易日历，严格区分法定休市、个股停牌与数据源漏包）。我们在 <LessonLink slug="22-research-hypothesis">22 课毕业项目</LessonLink> 会用完全相同的规则跑通整份 24 日基准研究报告。
 
 ## 4. 检查你的判断
 

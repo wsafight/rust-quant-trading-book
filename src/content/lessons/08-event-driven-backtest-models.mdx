@@ -5,7 +5,7 @@ stage: 3
 stageName: "策略研发与回测防骗"
 title: "为什么“历史回测年化 200%”，一买真钱就亏？"
 subtitle: "拿着明天的彩票中奖号复盘昨天——拆穿历史回测里的 3 大幻觉"
-readMinutes: 15
+readMinutes: 8
 quantFocus:
   - "历史回测为什么常常“过于美好”"
   - "未来函数、网络延迟与排队幻想"
@@ -26,15 +26,15 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 但一旦拿真钱按同样的方法去实盘交易，收益立刻腰斩甚至倒亏！并不是市场故意针对你，而是**绝大多数粗糙的回测，都在不知不觉中作弊了**，最常见的有 3 个幻觉：
 
-1. **偷看答案（未来函数）**：比如用一整天的 <Term client:visible id="ohlcv">K 线</Term>「收盘价」来决定当天早上要不要买，或者只看粗 <Term client:visible id="timeframe">时间周期</Term> 里的最高/最低价就默认自己先止盈而不是先止损（回想 <LessonLink slug="00d-candlestick-kline-basics">00D 课</LessonLink> 的路径丢失）——这就像拿着今晚的彩票中奖号码，去复盘自己昨天“本来能中 500 万”。
+1. **偷看答案（<Term client:visible id="look-ahead">未来函数</Term>）**：比如用一整天的 <Term client:visible id="ohlcv">K 线</Term>「收盘价」来决定当天早上要不要买，或者只看粗 <Term client:visible id="timeframe">时间周期</Term> 里的最高/最低价就默认自己先止盈而不是先止损（回想 <LessonLink slug="00d-candlestick-kline-basics">00D 课</LessonLink> 的路径丢失）——这就像拿着今晚的彩票中奖号码，去复盘自己昨天“本来能中 500 万”。
 2. **以为自己永远排在队头（排队幻想）**：你在 100.0 元挂了 <Term client:visible id="limit-order">限价买单</Term>，历史上价格刚刚碰了一下 100.0 元就飞涨。粗糙回测以为你立刻买到了；但在真实市场里，你前面还排着 500 个人，根本轮不到你！
 3. **忘了网速延迟和隐性滑点**：前两课我们在 <LessonLink slug="08c-moving-average-signal">08C</LessonLink> 与 <LessonLink slug="08d-execution-costs">08D</LessonLink> 刚算清了收盘延迟和显性成本，但在毫秒级真实撮合里，下单信号传到交易所还有几十毫秒物理延迟，等你的单子赶到现场，好价格早被别人抢光了。
 
 ## 2. 动手体验：三种回测假设同场对比器
 
-在下面的对比器里，三条曲线共享合成波动，按预设系数演示费用、延迟和排队的敏感性。不是历史订单回放，也不是配套引擎的输出，试着做这 3 步观察：
+在下面的对比器里，三条曲线共享合成波动，按「每期 10 次单边换手」的示范频率演示费用、延迟和排队的敏感性（不是历史订单回放，也不是配套引擎的输出），试着做这 3 步观察：
 1. 先看最乐观的 **Touch（碰价即成交）** 模型——观察绿色曲线的区间收益。
-2. 对比 **TradeThrough（价格穿过去才算成交）** 与包含排队假设的 **L2Queue（必须等前面排队的人全买完才轮到你）**——看同一套策略的示意利润如何大幅缩水。
+2. 对比 **L2Queue（必须按前方排队量依次轮到你）** 与最保守的 **TradeThrough（价格穿过去才算成交）**——观察三者始终遵守微观结构单调边界 `Touch ≥ L2Queue ≥ TradeThrough`：前方排队量越长，L2Queue 越向严苛的 TradeThrough 靠拢。
 3. 调大**往返网络延迟**（从默认 `20 ms` 拉到 `50 ms` 以上）或**前方排队量**滑块——亲眼感受为什么“多出 30~50 毫秒”就足以把原本略正的 L2Queue 策略变成亏钱机器。
 
 <BacktestModelsLab client:visible />

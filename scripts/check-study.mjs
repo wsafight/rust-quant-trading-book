@@ -28,4 +28,7 @@ assert.match(incomplete.stderr, /incomplete replay log/);
 const changed = verify(log.replace('"close":100', '"close":101'));
 assert.equal(changed.status, 1);
 assert.match(changed.stderr, /replay mismatch on day 1/);
-console.log(`Rust and browser agree on ${expected.length} daily records; truncated and altered logs rejected.`);
+const trailing = verify(`${log.trim()}\n{"day":25,"close":99,"long":false,"fee":0,"equity":9763830}\n`);
+assert.equal(trailing.status, 1);
+assert.match(trailing.stderr, /trailing log records/);
+console.log(`Rust and browser agree on ${expected.length} daily records; truncated, altered, and trailing logs rejected.`);

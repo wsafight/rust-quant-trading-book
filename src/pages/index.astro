@@ -8,6 +8,20 @@ import { withBase } from '../lib/url';
 
 const totalLessons = CURRICULUM.length;
 const totalTerms = GLOSSARY.length;
+const labSources = import.meta.glob<string>('../components/labs/*.tsx', { query: '?raw', import: 'default', eager: true });
+const validLabIds = [
+  ...new Set(
+    Object.values(labSources).flatMap((source) =>
+      Array.from(source.matchAll(/markLabComplete\(\s*['"]([^'"]+)['"]\s*\)/g), (m) => m[1]),
+    ),
+  ),
+];
+
+const STAGE5_GROUPS: Array<{ title: string; codes: string[] }> = [
+  { title: '5A · 做市、微观结构与单标的策略', codes: ['10', '17', '18', '18B', '18D'] },
+  { title: '5B · 截面信号、多因子与机器学习', codes: ['17B', '18E', '18C', '18F'] },
+  { title: '5C · 组合风险、期权衍生品与实盘监控', codes: ['19', '19B', '19C', '19D', '20', '20C', '20B', '21'] },
+];
 ---
 
 <BaseLayout
@@ -120,7 +134,11 @@ const totalTerms = GLOSSARY.length;
         </div>
         <div class="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4">
           <div class="text-xs text-slate-500">已上手交互沙盒</div>
-          <div id="home-labs-done" class="mt-1 font-mono text-2xl font-bold text-sky-600 dark:text-sky-400 tabular-nums">
+          <div
+            id="home-labs-done"
+            data-valid-labs={JSON.stringify(validLabIds)}
+            class="mt-1 font-mono text-2xl font-bold text-sky-600 dark:text-sky-400 tabular-nums"
+          >
             0 / {totalLessons}
           </div>
         </div>
@@ -151,7 +169,7 @@ const totalTerms = GLOSSARY.length;
           全书 {totalLessons} 篇零基础学习路线
         </h2>
         <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          全书按推荐阅读顺序编排为第 01–{totalLessons} 课（括号内为稳定课程代号，如 00A、06B、18C，方便与习题及笔记对应；其中 `18F`、`19D`、`20C` 为计入总课时的选修专题，可按兴趣略过或精读）。初学者从第 01 课开始；有交易经验可从 06B–09C 补齐仓位数学和回测验证，最后用 22–27 完成毕业研究报告。
+          全书按推荐阅读顺序编排为第 01–{totalLessons} 课（括号内为稳定课程代号，如 00A、06B、18C，方便与习题及笔记对应；其中 <code class="font-mono text-xs rounded bg-slate-200/70 dark:bg-slate-800 px-1 py-0.5">18F</code>、<code class="font-mono text-xs rounded bg-slate-200/70 dark:bg-slate-800 px-1 py-0.5">19D</code>、<code class="font-mono text-xs rounded bg-slate-200/70 dark:bg-slate-800 px-1 py-0.5">20C</code> 为计入总课时的选修专题，可按兴趣略过或精读）。初学者从第 01 课开始；有交易经验可从 06B–09C 补齐仓位数学和回测验证，最后用 22–27 完成毕业研究报告。
         </p>
       </div>
 
@@ -174,40 +192,101 @@ const totalTerms = GLOSSARY.length;
                 </p>
               </div>
 
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                {items.map((lesson) => (
-                  <a
-                    href={withBase(`/lessons/${lesson.slug}`)}
-                    class="group flex flex-col justify-between rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1621] p-4 hover:border-emerald-500/50 hover:shadow-sm transition-all"
-                  >
-                    <div>
-                      <div class="flex items-center justify-between gap-2 mb-2">
-                        <span class="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                          <span>第 {formatLessonOrder(lesson.slug)} 课</span>
-                          <span class="text-[10px] font-medium text-slate-400 dark:text-slate-500" title={`课程代号 ${lesson.lessonCode}`}>
-                            ({lesson.lessonCode})
-                          </span>
-                          <span class="rounded bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-medium">
-                            {lesson.labName}
-                          </span>
-                        </span>
-                        <span
-                          data-home-badge={lesson.slug}
-                          class="text-[11px] font-mono text-slate-400"
-                        >
-                          {lesson.readMinutes} min
-                        </span>
+              {stageMeta.stage === 5 ? (
+                <div class="space-y-5">
+                  {STAGE5_GROUPS.map((grp) => {
+                    const grpItems = items.filter((l) => grp.codes.includes(l.lessonCode));
+                    return (
+                      <div>
+                        <div class="text-xs font-semibold text-rose-700 dark:text-rose-300 mb-2.5 flex items-center gap-2">
+                          <span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span>
+                          <span>{grp.title}</span>
+                          <span class="font-mono text-[11px] font-normal text-slate-400">({grpItems.length} 课)</span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                          {grpItems.map((lesson) => (
+                            <a
+                              href={withBase(`/lessons/${lesson.slug}`)}
+                              class="group flex flex-col justify-between rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1621] p-4 hover:border-emerald-500/50 hover:shadow-sm transition-all"
+                            >
+                              <div>
+                                <div class="flex items-center justify-between gap-2 mb-2">
+                                  <span class="inline-flex flex-wrap items-center gap-1.5 font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                                    <span>第 {formatLessonOrder(lesson.slug)} 课</span>
+                                    <span class="text-[10px] font-normal text-slate-400/80 dark:text-slate-500" title={`课程代号 ${lesson.lessonCode}`}>
+                                      ({lesson.lessonCode})
+                                    </span>
+                                    {lesson.optional && (
+                                      <span class="rounded bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/25 px-1.5 py-0.5 text-[10px] font-semibold">
+                                        选修
+                                      </span>
+                                    )}
+                                    <span class="rounded bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-medium">
+                                      {lesson.labName}
+                                    </span>
+                                  </span>
+                                  <span
+                                    data-home-badge={lesson.slug}
+                                    class="shrink-0 text-[11px] font-mono text-slate-400"
+                                  >
+                                    {lesson.readMinutes} min
+                                  </span>
+                                </div>
+                                <h4 class="font-bold text-slate-900 dark:text-slate-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                                  {lesson.title}
+                                </h4>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                                  {lesson.subtitle}
+                                </p>
+                              </div>
+                            </a>
+                          ))}
+                        </div>
                       </div>
-                      <h4 class="font-bold text-slate-900 dark:text-slate-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                        {lesson.title}
-                      </h4>
-                      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                        {lesson.subtitle}
-                      </p>
-                    </div>
-                  </a>
-                ))}
-              </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {items.map((lesson) => (
+                    <a
+                      href={withBase(`/lessons/${lesson.slug}`)}
+                      class="group flex flex-col justify-between rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1621] p-4 hover:border-emerald-500/50 hover:shadow-sm transition-all"
+                    >
+                      <div>
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                          <span class="inline-flex flex-wrap items-center gap-1.5 font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                            <span>第 {formatLessonOrder(lesson.slug)} 课</span>
+                            <span class="text-[10px] font-normal text-slate-400/80 dark:text-slate-500" title={`课程代号 ${lesson.lessonCode}`}>
+                              ({lesson.lessonCode})
+                            </span>
+                            {lesson.optional && (
+                              <span class="rounded bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/25 px-1.5 py-0.5 text-[10px] font-semibold">
+                                选修
+                              </span>
+                            )}
+                            <span class="rounded bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-medium">
+                              {lesson.labName}
+                            </span>
+                          </span>
+                          <span
+                            data-home-badge={lesson.slug}
+                            class="shrink-0 text-[11px] font-mono text-slate-400"
+                          >
+                            {lesson.readMinutes} min
+                          </span>
+                        </div>
+                        <h4 class="font-bold text-slate-900 dark:text-slate-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                          {lesson.title}
+                        </h4>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                          {lesson.subtitle}
+                        </p>
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              )}
             </div>
           );
         })}
@@ -260,7 +339,16 @@ const totalTerms = GLOSSARY.length;
       const doneTerms = p.exploredTerms.filter((id) =>
         GLOSSARY.some((g) => g.id === id),
       ).length;
-      const doneLabs = Math.min(p.completedLabs.length, total);
+      const validLabs: string[] = (() => {
+        try {
+          return JSON.parse(labsEl?.dataset.validLabs || '[]');
+        } catch {
+          return [];
+        }
+      })();
+      const doneLabs = validLabs.length
+        ? p.completedLabs.filter((id) => validLabs.includes(id)).length
+        : Math.min(p.completedLabs.length, total);
       if (lessonsEl) lessonsEl.textContent = `${doneLessons} / ${total}`;
       if (labsEl) labsEl.textContent = `${doneLabs} / ${total}`;
       if (termsEl) termsEl.textContent = `${doneTerms} / ${totalTerms}`;

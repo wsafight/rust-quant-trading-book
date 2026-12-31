@@ -27,8 +27,9 @@ export default function BackpressureLatencyLab() {
       const subCritBacklog = util >= 0.5 ? Math.max(1, Math.round(subCritQueueItems)) : 0;
       const backlog = overload > 0 ? overload * 3 : subCritBacklog;
       const drainMs = overload > 0 ? (backlog / consumerRate) * 1000 : 0;
-      const p50Ms = serviceMs + hockeyStickMs * 0.45 + drainMs * 0.45;
-      const p99Ms = serviceMs * 2 + hockeyStickMs * 2.2 + drainMs * 0.95;
+      // Transition smoothly from sub-critical M/M/1 queueing to overload fluid drain without double-counting both terms.
+      const p50Ms = serviceMs + (overload > 0 ? Math.max(hockeyStickMs * 0.45, drainMs * 0.5) : hockeyStickMs * 0.45);
+      const p99Ms = serviceMs * 2 + (overload > 0 ? Math.max(hockeyStickMs * 2.2, drainMs * 0.99) : hockeyStickMs * 2.2);
       return {
         util,
         backlog,
@@ -50,11 +51,12 @@ export default function BackpressureLatencyLab() {
     if (policy === 'bounded-block') {
       const backlog = overload > 0 ? BOUNDED_CAP : Math.min(BOUNDED_CAP, Math.round(subCritQueueItems));
       const localQueueMs = overload > 0 ? BOUNDED_CAP * serviceMs : hockeyStickMs;
-      const upstreamQueue = overload > 0 ? Math.max(0, overload * 3 - BOUNDED_CAP) : 0;
-      const upstreamDrainMs = (upstreamQueue / consumerRate) * 1000;
-      // Use the same end-to-end observation boundary (local bounded queue + blocked upstream socket buffer) for both P50 and P99.
-      const p50Ms = serviceMs + localQueueMs * 0.5 + upstreamDrainMs * 0.45;
-      const p99Ms = serviceMs * 2 + localQueueMs * (overload > 0 ? 1.0 : 2.2) + upstreamDrainMs * 0.95;
+      const totalExcess = overload * 3;
+      const upstreamQueue = overload > 0 ? Math.max(0, totalExcess - BOUNDED_CAP) : 0;
+      const totalDrainMs = overload > 0 ? (totalExcess / consumerRate) * 1000 : 0;
+      // Same end-to-end conservation boundary as unbounded when zero packets are dropped: local bounded queue + upstream socket buffer.
+      const p50Ms = serviceMs + (overload > 0 ? Math.max(hockeyStickMs * 0.45, totalDrainMs * 0.5) : localQueueMs * 0.45);
+      const p99Ms = serviceMs * 2 + (overload > 0 ? Math.max(hockeyStickMs * 2.2, totalDrainMs * 0.99) : localQueueMs * 2.2);
       return {
         util,
         backlog,
@@ -73,7 +75,7 @@ export default function BackpressureLatencyLab() {
 
     // Bounded drop-oldest (Latest-Only): strictly conserve netExcess = backlog + dropped under overload
     const netExcess = overload * 3;
-    const backlog = overload > 0 ? Math.min(LATEST_CAP, netExcess) : Math.min(LATEST_CAP, Math.max(1, Math.round(util * 6)));
+    const backlog = overload > 0 ? Math.min(LATEST_CAP, netExcess) : util >= 0.5 ? Math.min(LATEST_CAP, Math.max(1, Math.round(subCritQueueItems))) : 0;
     const dropped = Math.max(0, netExcess - backlog);
     const drainCapMs = (backlog / consumerRate) * 1000;
     const p50Ms = serviceMs + drainCapMs * 0.35;

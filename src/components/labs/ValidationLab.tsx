@@ -7,12 +7,42 @@ export default function ValidationLab() {
   const [slow, setSlow] = useState(5);
   const [revealed, setRevealed] = useState(false);
   const fixed = study();
-  return <section className="my-6 grid gap-3 rounded-xl border border-teal-500/40 p-5">
-    <label>快线 {fast} 日 <input type="range" min="1" max="3" value={fast} disabled={revealed} onChange={e => setFast(+e.target.value)} /></label>
-    <label>慢线 {slow} 日 <input type="range" min="4" max="6" value={slow} disabled={revealed} onChange={e => setSlow(+e.target.value)} /></label>
-    <output>候选开发段末值 {study(fast, slow).split.toFixed(3)} · 2/5 基准 {fixed.split.toFixed(3)}</output>
-    <button type="button" disabled={revealed} className="cursor-pointer rounded bg-teal-700 p-2 text-white disabled:opacity-60"
+  const cand = study(fast, slow);
+  const devPoints = cand.log.slice(0, 12);
+  const allVals = [...fixed.log.map((r) => r.equity), ...devPoints.map((r) => r.equity), 1000];
+  const lo = Math.min(...allVals) - 2;
+  const hi = Math.max(...allVals) + 2;
+  const toX = (idx: number) => 28 + (idx / 23) * 324;
+  const toY = (v: number) => 80 - ((v - lo) / Math.max(2, hi - lo)) * 64;
+  const devPath = devPoints.map((r, i) => `${i === 0 ? 'M' : 'L'} ${toX(i).toFixed(1)} ${toY(r.equity).toFixed(1)}`).join(' ');
+  const fixedDevPath = fixed.log.slice(0, 12).map((r, i) => `${i === 0 ? 'M' : 'L'} ${toX(i).toFixed(1)} ${toY(r.equity).toFixed(1)}`).join(' ');
+  const oosPath = fixed.log.slice(11).map((r, i) => `${i === 0 ? 'M' : 'L'} ${toX(i + 11).toFixed(1)} ${toY(r.equity).toFixed(1)}`).join(' ');
+  const splitX = toX(11);
+
+  return <section className="my-6 grid gap-3 rounded-xl border border-teal-500/40 p-5 text-sm">
+    <div className="grid gap-3 sm:grid-cols-2">
+      <label>快线 {fast} 日 <input type="range" className="mt-1 w-full accent-teal-600" min="1" max="3" value={fast} disabled={revealed} onChange={e => setFast(+e.target.value)} /></label>
+      <label>慢线 {slow} 日 <input type="range" className="mt-1 w-full accent-teal-600" min="4" max="6" value={slow} disabled={revealed} onChange={e => setSlow(+e.target.value)} /></label>
+    </div>
+    <output className="rounded-lg bg-teal-500/10 p-3 tabular-nums">
+      候选 ({fast}/{slow}) 开发段末值 {cand.split.toFixed(3)} · 事前登记 2/5 基准开发末值 {fixed.split.toFixed(3)}
+    </output>
+    <svg viewBox="0 0 370 98" className="w-full max-w-lg h-24 rounded-lg bg-slate-50/70 dark:bg-[#0b1017] border border-slate-200 dark:border-slate-800 select-none" aria-label="开发段与保留验证段净值曲线">
+      <line x1="28" y1={toY(1000)} x2="352" y2={toY(1000)} stroke="#94a3b8" strokeDasharray="3 3" strokeWidth="1" />
+      <line x1={splitX} y1="10" x2={splitX} y2="82" stroke="#f59e0b" strokeDasharray="4 3" strokeWidth="1.2" />
+      {!revealed && <rect x={splitX} y="10" width={352 - splitX} height="72" fill="#94a3b8" fillOpacity="0.18" />}
+      <path d={fixedDevPath} fill="none" stroke="#0d9488" strokeWidth="2.2" />
+      {(fast !== 2 || slow !== 5) && <path d={devPath} fill="none" stroke="#6366f1" strokeDasharray="4 2" strokeWidth="1.8" />}
+      {revealed ? (
+        <path d={oosPath} fill="none" stroke="#f43f5e" strokeWidth="2.4" />
+      ) : (
+        <text x={(splitX + 352) / 2} y="48" textAnchor="middle" className="fill-slate-500 text-[9px] font-mono">第 13–24 日验证段（已锁定）</text>
+      )}
+      <text x="24" y={toY(1000) + 3} textAnchor="end" className="fill-slate-400 text-[8px] font-mono">1000</text>
+      <text x={splitX} y="93" textAnchor="middle" className="fill-amber-600 text-[8px] font-mono">切分 D12</text>
+    </svg>
+    <button type="button" disabled={revealed} className="cursor-pointer rounded-lg bg-teal-700 hover:bg-teal-600 p-2 text-white font-semibold disabled:opacity-60"
       onClick={() => { setRevealed(true); markLabComplete('project-25'); }}>按登记的 2/5 规则揭晓验证结果</button>
-    {revealed && <output>基准末值 {fixed.end.toFixed(3)} · 验证收益 {((fixed.end / fixed.split - 1) * 100).toFixed(2)}% · 现金基准 0%</output>}
+    {revealed && <output className="rounded-lg bg-rose-500/10 border border-rose-500/30 p-3 tabular-nums">基准末值 {fixed.end.toFixed(3)} · 验证收益 {((fixed.end / fixed.split - 1) * 100).toFixed(2)}% · 现金基准 0%</output>}
   </section>;
 }

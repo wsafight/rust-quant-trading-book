@@ -1,5 +1,6 @@
 ---
 import { EXERCISES } from '../data/exercises';
+import SiteHeader from '../components/ui/SiteHeader.astro';
 import StudyNav from '../components/ui/StudyNav.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ReviewDesk from '../components/ui/ReviewDesk';
@@ -8,6 +9,7 @@ const items = Object.values(EXERCISES);
 const numeric = items.filter(item => 'answer' in item).length;
 ---
 <BaseLayout title="双书阶段测验与错题回顾">
+  <SiteHeader section="阶段测验与错题回顾" />
   <main class="mx-auto max-w-3xl px-5 py-10 text-slate-900 dark:text-slate-100">
     <StudyNav books />
     <h1 class="mt-8 text-3xl font-bold">阶段测验与错题回顾</h1>

@@ -1,10 +1,12 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import SiteHeader from '../../components/ui/SiteHeader.astro';
 import StudyNav from '../../components/ui/StudyNav.astro';
 import { PROJECTS } from '../../data/projects';
 import { withBase } from '../../lib/url';
 ---
 <BaseLayout title="实践项目中心">
+  <SiteHeader section="实践项目中心" />
   <main class="mx-auto max-w-4xl px-5 py-10">
     <StudyNav books />
     <h1 class="mt-8 text-3xl font-bold">实践项目中心</h1>

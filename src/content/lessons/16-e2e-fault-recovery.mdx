@@ -5,7 +5,7 @@ stage: 4
 stageName: "实盘交易系统避坑常识"
 title: "断网、停电、软件闪退后，重启前必须做的 3 件事"
 subtitle: "从一次网络分区看懂订单终态、账实核对和行情恢复"
-readMinutes: 11
+readMinutes: 8
 quantFocus:
   - "极端故障下的默认停机保护"
   - "重启恢复前的三步对账清场协议"
@@ -33,7 +33,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 下面的交互演练台真实维护了系统运行模式、盘口状态、<Term client:visible id="uncertain-order">未知单（Uncertain）</Term> 敞口与三步核对闸门。按这个顺序动手试一遍：
 
 1. 点击 **「⚡ 注入断网与撤单超时」**——系统瞬间进入 `LOCKED`，盘口作废且遗留 2 手撤单超时未知单。
-2. 先点 **「发送探测单（+1 手）」** 验证锁定期间 <Term client:visible id="kill-switch">硬风控急停</Term> 坚决拒单；再故意试点一次 **「申请解锁恢复」**——亲眼看到在未核对完成前系统如何按 Fail-Closed 拒绝开闸！
+2. 先点 **「发送探测单（+1 手）」** 验证锁定期间 <Term client:visible id="kill-switch">硬风控急停</Term> 坚决拒单；再故意试点一次 **「申请解锁恢复」**——亲眼看到在未核对完成前系统如何按 <Term client:visible id="fail-closed">Fail-Closed（默认关闭）</Term> 原则拒绝开闸！
 3. 依次点击 **「① 查单补记终态」→「② 核对账户权益」→「③ 重建盘口快照」**，全部绿灯后再点 **「申请解锁恢复」** 并再次 **「发送探测单（+1 手）」** 完成闭环验收。
 
 <E2eFaultRecoveryLab client:visible />

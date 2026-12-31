@@ -31,8 +31,8 @@ export default function CompoundReturnsLab() {
           <button type="button" onClick={() => applyPreset(20, -20)} className="rounded-md border border-teal-500/35 bg-teal-500/10 px-2 py-1 cursor-pointer">
             +20% / −20%
           </button>
-          <button type="button" onClick={() => applyPreset(20, -16.67)} className="rounded-md border border-teal-500/35 bg-teal-500/10 px-2 py-1 cursor-pointer">
-            +20% / −16.67%（回原点）
+          <button type="button" onClick={() => applyPreset(25, -20)} className="rounded-md border border-teal-500/35 bg-teal-500/10 px-2 py-1 cursor-pointer">
+            +25% / −20%（精确回原点）
           </button>
           <button type="button" onClick={() => applyPreset(-50, 50)} className="rounded-md border border-teal-500/35 bg-teal-500/10 px-2 py-1 cursor-pointer">
             −50% / +50%
@@ -82,6 +82,28 @@ export default function CompoundReturnsLab() {
         <br />
         对数和 {log.toFixed(5)} · 几何日均 {((Math.sqrt(x) - 1) * 100).toFixed(3)}%
       </div>
+      {(() => {
+        const day1 = 100 * (1 + a / 100);
+        const day2 = 100 * x;
+        const arithEnd = 100 + arith;
+        const lo = Math.min(45, day1, day2, arithEnd) - 5;
+        const hi = Math.max(155, day1, day2, arithEnd) + 5;
+        const y = (v: number) => 12 + ((hi - v) / Math.max(1, hi - lo)) * 76;
+        return (
+          <svg viewBox="0 0 360 100" className="w-full h-24 rounded-lg bg-slate-50/70 dark:bg-[#0b1017] border border-slate-200 dark:border-slate-800">
+            <line x1="36" x2="340" y1={y(100)} y2={y(100)} stroke="#64748b" strokeDasharray="3 3" strokeWidth="1" />
+            <line x1="36" y1={y(100)} x2="320" y2={y(arithEnd)} stroke="#94a3b8" strokeDasharray="4 3" strokeWidth="1.5" />
+            <polyline fill="none" stroke="#14b8a6" strokeWidth="2.5" points={`36,${y(100)} 178,${y(day1)} 320,${y(day2)}`} />
+            <circle cx="36" cy={y(100)} r="3" fill="#64748b" />
+            <circle cx="178" cy={y(day1)} r="3.5" fill="#14b8a6" />
+            <circle cx="320" cy={y(day2)} r="4" fill={day2 >= 100 ? '#10b981' : '#f43f5e'} />
+            <text x="32" y={y(100) + 3} textAnchor="end" className="fill-slate-400 font-mono text-[9px]">100</text>
+            <text x="178" y={Math.max(11, y(day1) - 6)} textAnchor="middle" className="fill-teal-600 dark:fill-teal-400 font-mono text-[9px]">D1 {day1.toFixed(1)}</text>
+            <text x="320" y={Math.max(11, y(day2) - 6)} textAnchor="end" className="fill-slate-700 dark:fill-slate-200 font-mono text-[9px]">实 {day2.toFixed(1)}</text>
+            <text x="320" y={Math.min(96, y(arithEnd) + 10)} textAnchor="end" className="fill-slate-400 font-mono text-[9px]">算术 {arithEnd.toFixed(1)}</text>
+          </svg>
+        );
+      })()}
       <div className="flex items-center justify-between gap-3 text-xs">
         <span>{changedA && changedB ? '已比较全部变量' : `分别调整两日收益或点击上方快捷场景（${Number(changedA) + Number(changedB)}/2）`}</span>
         <button type="button" className="cursor-pointer underline" onClick={() => { setA(10); setB(-10); }}>

@@ -88,7 +88,7 @@ export default function AdverseSelectionLab() {
   const padR = 20;
   const padT = 18;
   const padB = 30;
-  const yMin = -12;
+  const yMin = Math.min(-12, Math.floor(Math.min(...metrics.points.map((p) => p.toxicPath)) - 1));
   const yMax = 5;
 
   const xScale = (idx: number) =>

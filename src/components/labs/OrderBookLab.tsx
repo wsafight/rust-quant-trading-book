@@ -180,7 +180,7 @@ export default function OrderBookLab() {
               { label: '小单 5', qty: 5 },
               { label: '中单 25', qty: 25 },
               { label: '大单 60', qty: 60 },
-              { label: '砸穿 105', qty: 105 },
+              { label: '砸穿 115', qty: 115 },
             ].map((p) => (
               <button
                 key={p.qty}
