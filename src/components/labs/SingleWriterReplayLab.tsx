@@ -12,7 +12,7 @@ const STEPS = {
     { t: 'seq=1 (100ns)', actor: '单写者队列', action: '出队事件 #1：BookDelta(best_bid=100.00)，更新本地 Book', bug: false },
     { t: 'seq=2 (105ns)', actor: '单写者队列', action: '出队事件 #2：Fill(+5)，原子更新本地 Position=5', bug: false },
     { t: 'seq=3 (108ns)', actor: '单写者队列', action: '出队事件 #3：StrategyTick，在同一线程看到一致的 (Book, Pos=5)，跳过加仓', bug: false },
-    { t: 'seq=4 (回放)', actor: 'Replay 引擎', action: '✓ 相同 (at_ns, priority, local_sequence) 序列重放 1000 次，结果逐字节一致！', bug: false },
+    { t: 'seq=4 (回放)', actor: 'Replay 引擎', action: '✓ 用同一组 (at_ns, priority, local_sequence) 与相同初态复核派发顺序。', bug: false },
   ],
 };
 
@@ -21,11 +21,11 @@ export default function SingleWriterReplayLab() {
   const [stepIdx, setStepIdx] = useState(0);
 
   const list = STEPS[mode];
+  const [finished, setFinished] = useState({ rwlock: false, single: false });
 
   const handleMode = (m: 'rwlock' | 'single') => {
     setMode(m);
     setStepIdx(0);
-    markLabComplete('lab-single-writer-replay');
   };
 
   return (
@@ -57,18 +57,26 @@ export default function SingleWriterReplayLab() {
 
       <div className="p-5 space-y-4">
         <div className="flex items-center justify-between">
-          <span className="text-xs text-slate-500">当前步进：{stepIdx + 1} / {list.length}</span>
+          <span className="text-xs text-slate-500">已看完 {Number(finished.rwlock) + Number(finished.single)}/2 种模式 · 当前步进：{stepIdx + 1} / {list.length}</span>
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={() => { setStepIdx((i) => Math.max(0, i - 1)); markLabComplete('lab-single-writer-replay'); }}
+              onClick={() => { setStepIdx((i) => Math.max(0, i - 1)); }}
               className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1 text-xs cursor-pointer"
             >
               ← 上一步
             </button>
             <button
               type="button"
-              onClick={() => { setStepIdx((i) => Math.min(list.length - 1, i + 1)); markLabComplete('lab-single-writer-replay'); }}
+              disabled={stepIdx === list.length - 1}
+              onClick={() => {
+                setStepIdx(stepIdx + 1);
+                if (stepIdx + 1 === list.length - 1) {
+                  const next = { ...finished, [mode]: true };
+                  setFinished(next);
+                  if (next.rwlock && next.single) markLabComplete('lab-single-writer-replay');
+                }
+              }}
               className="rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1 text-xs font-semibold cursor-pointer"
             >
               单步执行 →
