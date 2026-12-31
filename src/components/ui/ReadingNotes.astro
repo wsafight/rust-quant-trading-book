@@ -22,6 +22,7 @@ const papers = {
   momentum: ['Jegadeesh & Titman (1993) · Returns to Buying Winners and Selling Losers', 'https://doi.org/10.1111/j.1540-6261.1993.tb04702.x'],
   rust: ['The Rust Programming Language · 测试、类型与所有权', 'https://doc.rust-lang.org/book/'],
   tokio: ['Tokio · Channels 与背压', 'https://tokio.rs/tokio/tutorial/channels'],
+  outage: ['GitHub Engineering · October 21, 2018 post-incident analysis', 'https://github.blog/news-insights/company-news/oct21-post-incident-analysis/'],
   fix: ['FIX Trading Community · 协议规范', 'https://www.fixtrading.org/standards/'],
 } as const;
 const topics: Record<string, (keyof typeof papers)[]> = {
@@ -29,7 +30,7 @@ const topics: Record<string, (keyof typeof papers)[]> = {
   '01': ['market', 'ofi'], '02': ['ofi'], '03': ['market', 'fix'], '04': ['depth'],
   '05': ['funding', 'margin'], '05B': ['leveraged', 'oil'], '05C': ['etf'], '05D': ['allocation'],
   '06': ['kelly', 'sharpe'], '06B': ['kelly'], '06C': ['kelly'], '06D': ['sharpe'], '07': ['fix'],
-  '09': ['research', 'fdr'], '10': ['ofi'], '11': ['fix'], '12': ['fix'], '13': ['depth', 'fix'], '14': ['rust'], '15': ['tokio'], '16': ['fix'],
+  '09': ['research', 'fdr'], '10': ['ofi'], '11': ['fix'], '12': ['fix'], '13': ['depth', 'fix'], '14': ['rust'], '15': ['tokio'], '16': ['fix', 'outage'],
   '17': ['ofi'], '17B': ['ofi', 'research'], '18': ['pairs'], '18B': ['momentum'], '18C': ['momentum', 'research'], '18E': ['momentum'],
   '19': ['allocation', 'erc'], '19B': ['allocation'], '19C': ['allocation'], '20': ['options'], '20B': ['research', 'fdr'],
   '18F': ['research'],
