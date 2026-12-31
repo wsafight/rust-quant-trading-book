@@ -10,6 +10,7 @@ export const GET: APIRoute = ({ site }) => {
     '/',
     '/rust',
     '/review',
+    '/progress/',
     '/projects/',
     ...PROJECTS.map(p => `/projects/${p.id}/`),
     ...CURRICULUM.map((lesson) => `/lessons/${lesson.slug}`),

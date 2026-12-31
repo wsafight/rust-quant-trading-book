@@ -17,6 +17,12 @@ export default function ReviewDesk({ base }: { base: string }) {
     window.addEventListener(PROGRESS_EVENT, refresh);
     return () => window.removeEventListener(PROGRESS_EVENT, refresh);
   }, []);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('question');
+    if (id && topics.some((t) => t.group === filter && t.ids.includes(id))) {
+      document.getElementById(`quiz-${id}`)?.scrollIntoView();
+    }
+  }, [filter]);
   const selected = topics.filter((t) => t.group === filter);
   const ids = selected.flatMap((t) => t.ids.slice(1));
   const scores = ids.map((id) => attempts[id]).filter(Boolean);

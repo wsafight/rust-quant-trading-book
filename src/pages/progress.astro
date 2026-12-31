@@ -1,0 +1,15 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import StudyNav from '../components/ui/StudyNav.astro';
+import Dashboard from '../components/ui/Dashboard';
+import { withBase } from '../lib/url';
+import '../styles/workbook.css';
+---
+<BaseLayout title="学习仪表盘">
+  <main class="workbook">
+    <StudyNav books />
+    <h1>学习仪表盘</h1>
+    <p>按章节查看阅读和答题进度。只有已答题计入正确率，未答题不会记为错误。</p>
+    <Dashboard base={withBase('/')} client:load />
+  </main>
+</BaseLayout>

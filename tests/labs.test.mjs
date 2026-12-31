@@ -282,3 +282,21 @@ test('calculation and Rust repairs reject malformed input and keep first vs late
   assert.equal(progress.loadProgress().attempts['practice-R00'].first,true);
   setInput(0,'mistakes','select'); assert.match(text(), /重做填空或纠错题/);
 });
+
+test('dashboard counts attempted questions only and targets the actual weak item', () => {
+  const {summarize}=load('src/lib/learning');
+  progress.recordAnswer('01',false); progress.recordAnswer('01',true);
+  progress.recordAnswer('practice-01',false); progress.markProjectComplete('ledger');
+  const {byGroup,pending}=summarize(progress.loadProgress());
+  assert.equal(byGroup.reduce((s,g)=>s+g.total,0),200);
+  assert.deepEqual(pending.map(t=>t.id),['practice-01']);
+  mount('ui/Dashboard',{base:'/book/'});
+  assert.ok(document.querySelector('a[href="/book/review/?group=s1&question=practice-01"]'));
+  assert.match(text(), /已通过/);
+  const rows=document.querySelectorAll('tbody tr');
+  assert.equal(rows.length,12);
+  assert.match(rows[0].textContent,/——/);
+  assert.match(rows[1].textContent,/0%50%/);
+  act(()=>progress.resetProgress());
+  assert.doesNotMatch(text(), /已通过/);
+});

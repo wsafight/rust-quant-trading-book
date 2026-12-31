@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { PROJECTS } from '../../data/projects';
 import { CURRICULUM } from '../../data/curriculum';
 import { GLOSSARY, type GlossaryEntry } from '../../data/glossary';
 import { RUST_CURRICULUM, RUST_PARTS } from '../../data/rustCurriculum';
@@ -150,9 +151,17 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
       done: completedRust.includes(r.slug),
     }));
 
+    const tools = [
+      { path:'progress/', title:'学习仪表盘', subtitle:'查看掌握情况、导出或导入进度' },
+      { path:'review/', title:'阶段测验与错题回顾', subtitle:'选择、计算填空和 Rust 纠错' },
+      ...PROJECTS.map(p=>({path:`projects/${p.id}/`,title:p.title,subtitle:`实践项目：${p.output}`})),
+    ].filter(t=>q && `${t.title} ${t.subtitle}`.toLowerCase().includes(q)).map(t=>({
+      key:t.path, title:t.title, subtitle:t.subtitle, badge:'实践',
+      href:`${normalizedBase}${t.path}`, badgeClass:'bg-teal-500/12 text-teal-700 dark:text-teal-300',
+    }));
     return isRustContext
-      ? [...termItems, ...rustItems, ...lessonItems]
-      : [...termItems, ...lessonItems, ...rustItems];
+      ? [...tools, ...termItems, ...rustItems, ...lessonItems]
+      : [...tools, ...termItems, ...lessonItems, ...rustItems];
   }, [query, completedLessons, completedRust, isRustContext]);
 
   useEffect(() => {
