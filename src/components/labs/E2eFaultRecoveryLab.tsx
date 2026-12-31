@@ -28,7 +28,7 @@ const DRILLS: DrillStep[] = [
     id: 'seq-gap',
     title: '③ Sequence Gap（行情跳号丢包）',
     stage: 'Book → Hard Risk',
-    outcome: 'OrderBook 立即 valid=false，硬风控对后续新单返回 Reject(UntradableBook)，直到全量 Snapshot 重建恢复。',
+    outcome: 'OrderBook 立即 valid=false，硬风控对后续新单返回 Reject(StaleMarketData)，直到全量 Snapshot 重建恢复。',
     healthy: true,
   },
   {
@@ -53,8 +53,9 @@ export default function E2eFaultRecoveryLab() {
 
   const runDrill = (d: DrillStep) => {
     setCurrent(d);
-    setCompleted((prev) => (prev.includes(d.id) ? prev : [...prev, d.id]));
-    markLabComplete('lab-e2e-fault-recovery');
+    const next = completed.includes(d.id) ? completed : [...completed, d.id];
+    setCompleted(next);
+    if (next.length === DRILLS.length) markLabComplete('lab-e2e-fault-recovery');
   };
 
   const runAll = () => {
@@ -69,7 +70,7 @@ export default function E2eFaultRecoveryLab() {
         <div className="flex items-center gap-2.5">
           <span className="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
           <span className="font-bold text-sm text-slate-900 dark:text-white">
-            交互实验室 · 全链路故障注入与灾难演练台（镜像 code/src/bin/demo.rs）
+            交互实验室 · 全链路故障注入与灾难演练台（参照 code/src/bin/demo.rs 的教学情景）
           </span>
         </div>
         <button

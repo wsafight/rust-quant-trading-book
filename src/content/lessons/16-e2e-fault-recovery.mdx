@@ -39,11 +39,11 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 2. 动手体验：当一回灾难总导演，逐个引爆实盘故障
 
-下面的演练面板把前面所有实盘环节（行情、风控、订单大管家、总账本）连成了一条完整流水线。按顺序点一遍这 4 个按钮，看专业系统是怎么层层兜底的：
+面板展示五个故障情景，分别核对被保护的状态。它不连接交易所，最后一项重启对账是设计演练。
 
-1. 先点 **「① 注入行情跳号」**——观察系统发现 <Term client:visible id="sequence-gap">消息漏包</Term> 后，如何立刻暂停新开仓，直到盘口重新同步。
-2. 再点 **「② 注入断网超时」** 和 **「③ 注入重复成交回报」**——看看 <Term client:visible id="oms">订单大管家</Term> 如何把超时单锁进 <Term client:visible id="uncertain-order">未知态</Term>，同时拦截重复推送，守住 <Term client:visible id="double-entry">账户账本</Term> 零误差。
-3. 最后点 **「④ 进程崩溃并安全重启对账」**——重点观察重启后的第一秒，系统是如何保持 <Term client:visible id="kill-switch">红色急停锁定</Term> 状态，先查交易所、撤遗留单、对平账目，最后才放行交易的！
+1. 点击 **① Fill-Before-Ack** 与 **② Duplicate Fill**，看 <Term client:visible id="oms">订单大管家</Term> 与 <Term client:visible id="double-entry">账户账本</Term> 怎样避免重复记账。
+2. 点击 **③ Sequence Gap**，观察 <Term client:visible id="sequence-gap">消息漏包</Term> 后的拒单；再点 **④ Cancel Timeout**，确认 <Term client:visible id="uncertain-order">未知态</Term> 仍占额度。
+3. 点击 **⑤ 重启对账恢复**，检查持仓和挂单是否都已核对。看完五项后，想想为什么核对失败时不能解除 <Term client:visible id="kill-switch">急停锁定</Term>。
 
 <E2eFaultRecoveryLab client:visible />
 
