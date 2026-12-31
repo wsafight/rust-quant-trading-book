@@ -16,6 +16,7 @@ rustChapterTitle: "R11：多重检验 FDR 与数值稳定性边界"
 ---
 
 import Term from '../../components/ui/Term';
+import LessonLink from '../../components/ui/LessonLink.astro';
 import KellyDrawdownLab from '../../components/labs/KellyDrawdownLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
@@ -43,17 +44,17 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 令导数 `pb/(1 + bf) − (1 − p)/(1 − f)` 为零，得到 <Term client:visible id="kelly">凯利比例</Term> `f* = p − (1 − p)/b`。这里不允许反向押注，负值截到零。硬币例子得 20%，但这不代表每 100 局都能盈利。
 
-1. 保持实验默认的 55% 胜率、1.2 盈亏比，满凯利仓位 17.5%，每局期望对数增长约 1.83%。
-2. 切到半凯利：理论增速降至约 1.37%，同一段 40 笔样本的最大回撤却从 62.0% 降到 36.2%。比较这个样本和长期期望，哪个更适合估计下一笔结果？两者都不能预测单笔输赢。
+1. 保持实验默认的 55% 胜率、1.2 盈亏比，满凯利仓位 17.5%，每局期望对数增长 `g(f*) ≈ 0.01827`（记作 1.83%，精确等价于几何复利 `e^0.01827 − 1 ≈ 1.84%`）。注意右下角标注了该 40 笔固定样本的实际胜率（20/40 = 50%），体会有限样本随机性。
+2. 切到半凯利：理论对数增速降至约 1.37%，同一段 40 笔样本的最大回撤却从 62.0% 降到 36.2%。比较这个样本和长期期望，哪个更适合估计下一笔结果？两者都不能预测单笔输赢。
 3. 试 2.3 倍凯利，观察增长率符号；再把胜率降至 45%、盈亏比降到 0.8。此时不下注比任何正仓位的期望对数增长都高。
 
 <KellyDrawdownLab client:visible />
 
 ## 3. 用白话看懂 3 个仓位核心词
 
-- **<Term client:visible id="sharpe">夏普比率（Sharpe Ratio）</Term>**：简单说就是“性价比”。策略 A 和策略 B 一年都赚 20%，A 每天稳稳涨一点，B 动不动先腰斩再涨回来——A 的夏普比率远高于 B，也更敢放心投钱。
-- **凯利公式（Kelly Criterion）**：数学家算出的“长期复利增长最快”的下注比例。
-- **何时要打折？** 胜率和赔率是估计值。若胜率从 60% 降到 52%，等赔率下理论仓位就从 20% 降到 4%。半凯利只是对估计误差的一种折中，回撤还取决于亏损发生的顺序。
+- **<Term client:visible id="sharpe">夏普比率（Sharpe Ratio）</Term>**：简单说就是“扣掉无风险利率后的风险调整性价比”——公式为 `(策略平均收益 − 无风险利率) ÷ 收益标准差`。策略 A 和策略 B 一年都赚 20%，A 每天稳稳涨一点，B 动不动先腰斩再涨回来——A 的夏普比率远高于 B（具体月度公式、Sortino 与 Calmar 对比见 <LessonLink slug="06d-performance-ratios">06D 课</LessonLink>）。
+- **凯利公式（Kelly Criterion）**：最大化长期期望对数增长率的下注比例（关于对数收益与期望值的基础推导，见 <LessonLink slug="06b-compound-returns">06B 课</LessonLink> 与 <LessonLink slug="06c-expectancy">06C 课</LessonLink>）。
+- **何时要打折？** 胜率和赔率都是历史估计值。若胜率从 60% 降到 52%，等赔率下理论仓位就从 20% 降到 4%。半凯利只是对估计误差的一种折中，回撤还取决于亏损发生的顺序。
 
 <PredictQuiz
   quizId="06"
