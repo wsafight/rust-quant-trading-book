@@ -381,7 +381,7 @@ export const CURRICULUM: CurriculumLesson[] = [
     stage: 3,
     stageName: '策略回测防骗与报价思维',
     title: '历史数据里的「隐形毒药」：幸存者偏差、退市股与复权陷阱',
-    subtitle: '不改一行策略代码，仅靠脏数据就能把年化 2% 的庸才策略洗成年化 25% 的股神',
+    subtitle: '不改一行策略代码，仅靠脏数据就能把平庸的策略“洗”出惊人的虚假年化',
     quantCore: '幸存者偏差、未来成分股泄露、前复权除权缺口、财报发布日对齐',
     labName: '历史数据「造假美颜」对比器',
     readMinutes: 12,
