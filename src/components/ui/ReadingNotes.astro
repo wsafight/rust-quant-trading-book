@@ -32,6 +32,7 @@ const topics: Record<string, (keyof typeof papers)[]> = {
   '17': ['ofi'], '17B': ['ofi', 'research'], '18': ['pairs'], '18B': ['momentum'], '18C': ['momentum', 'research'], '18E': ['momentum'],
   '19': ['allocation', 'erc'], '19B': ['allocation'], '19C': ['allocation'], '20': ['options'], '20B': ['research', 'fdr'],
   '18F': ['research'],
+  '19D': ['allocation'],
   R02: ['depth'], R08: ['depth'], R10: ['tokio'], R11: ['fdr'], R12: ['ofi', 'pairs'], R13: ['options', 'erc'],
 };
 const links = topics[code] ?? [code.startsWith('R') ? 'rust' : 'research'];
