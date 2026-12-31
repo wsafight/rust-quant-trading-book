@@ -25,25 +25,64 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 从 Rust 抽象角度看，`&impl Target` 属于编译期静态分发（单态化），零虚表开销且便于内联，适合单一核心回测循环；若同一引擎要在运行时动态加载多种策略组合（如 `Vec<Box<dyn Target>>`），则改用 Trait Object 动态分发，两者共享同一份 `Target` 契约。
 
-## 代码点读：trait
+## 代码点读：trait、静态分发与目标仓位差额
 
 <AnnotatedCode
   client:visible
-  title="区分持有与重复下单"
+  title="区分持有与重复下单：Target 接口、双均线与纯现金基准"
   filePath="独立教学示例 · R17"
-  code={`pub trait Target { fn long(&self, history: &[i64]) -> bool; }
+  code={`pub trait Target {
+    fn long(&self, history: &[i64]) -> bool;
+}
+
+pub struct CashOnly;
+impl Target for CashOnly {
+    fn long(&self, _history: &[i64]) -> bool { false }
+}
+
+pub struct MaCross { pub fast: usize, pub slow: usize }
+impl Target for MaCross {
+    fn long(&self, history: &[i64]) -> bool {
+        if self.fast == 0 || self.fast >= self.slow || history.len() < self.slow {
+            return false;
+        }
+        let sum = |n: usize| -> i128 {
+            history[history.len() - n..].iter().map(|&p| i128::from(p)).sum()
+        };
+        // 用交叉相乘比较 fast/slow 均线，完全避开浮点除法精度误差
+        sum(self.fast) * self.slow as i128 > sum(self.slow) * self.fast as i128
+    }
+}
 
 pub fn change(s: &impl Target, history: &[i64], held: bool) -> i8 {
     i8::from(s.long(history)) - i8::from(held)
 }`}
-  annotations={[{
-    id: "r17-practice",
-    match: '&impl Target',
-    label: "trait",
-    plain: "调用者可替换规则，执行逻辑只关心目标仓位；静态分发不引入虚表调用开销。",
-    guard: "连续相同目标的差额为零，避免逐日重复买入。",
-    firstAppearance: true,
-  }]}
+  annotations={[
+    {
+      id: "r17-practice",
+      match: '&impl Target',
+      label: "trait 静态分发",
+      plain: "通过 trait 抽象策略契约，执行层对任意实现 Target 的规则（如 MaCross、CashOnly）一视同仁；编译期单态化零虚表开销。",
+      guard: "连续相同目标的差额 i8::from(target) - i8::from(held) 为 0，彻底杜绝把“看多信号”误变成“天天重复买入”。",
+      firstAppearance: true,
+    },
+    {
+      id: "r17-cross-mul",
+      match: 'sum(self.fast) * self.slow as i128 > sum(self.slow) * self.fast as i128',
+      label: "整数交叉相乘防浮点误差",
+      plain: "判断 sum_fast / fast > sum_slow / slow 等价于 sum_fast * slow > sum_slow * fast，升维到 i128 防止求和与乘法溢出。",
+      guard: "两条均线精确相等时返回 false（空仓），绝不会因浮点舍入尾差误触发开仓。",
+      firstAppearance: true,
+    },
+    {
+      id: "r17-cash-baseline",
+      match: 'impl Target for CashOnly',
+      label: "零仓位基准复用同一引擎",
+      plain: "把对比基准（始终空仓拿现金）也写成 Target 的一个实现，直接插进同一条回测管线。",
+      guard: "保证策略与基准共享同一套时间索引和会计口径，消除手工拼对照表引入的对齐误差。",
+      firstAppearance: true,
+    },
+  ]}
 />
 
 ## 工程检查清单
@@ -60,7 +99,7 @@ pub fn change(s: &impl Target, history: &[i64], held: bool) -> i8 {
 cargo test --locked --manifest-path code/Cargo.toml signal_warmup_and_ties
 ```
 
-实现一个始终返回 false 的 Signal。交给 replay 后应得到零成交、零费用和不变权益。
+在完整工程 `code/src/trend.rs` 中，上述教学 trait 命名为 `Signal`（入参为强类型 `&[PriceTicks]`，而不是裸 `&[i64]`）。动手实现一个始终返回 `false` 的 `Signal`，交给 `replay` 后应得到零成交、零费用和不变权益。
 
 ## 工程作业：compare_with_cash_and_delayed_entry
 

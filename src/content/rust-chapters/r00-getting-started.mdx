@@ -52,7 +52,7 @@ fn rejects_missing_quote() {
 
 ## 从空目录写到第一个集成测试
 
-如果还不熟悉工程结构，先在独立临时目录试一遍。以下命令适用于 POSIX shell，已安装的 Rust 工具链须支持 edition 2024；子 shell 结束后回到仓库根目录。
+如果还不熟悉工程结构，先在独立临时目录试一遍。以下命令适用于 POSIX shell，已安装的默认 Rust 工具链须支持 edition 2024（由于临时目录脱离了仓库根目录的 `rust-toolchain.toml` 作用域，若默认工具链旧于 1.85，可改用 `cargo +1.101.0 ...`）；子 shell 结束后回到仓库根目录。
 
 ```bash
 (

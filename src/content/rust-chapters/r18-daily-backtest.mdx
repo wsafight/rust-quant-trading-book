@@ -21,25 +21,74 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 一致的计量单位
 
-工程将金额放大 10,000 倍。整数价格乘费率基点恰是同尺度的费用。买时扣价款与费用，卖时收价款再扣费。期末未平仓按收盘估值，不暗中强平。本模型不含队列、部分成交和停牌；需要逐笔研究时回到 R05。
+工程将金额放大 10,000 倍存入 128 位有符号整数 `i128`（提供远超日常资金规模的精确整数范围，且配合 `checked_add` 防止越界回绕）。整数价格乘费率基点恰是同尺度的费用。买时扣价款与费用，卖时收价款再扣费。期末未平仓按收盘估值，不暗中强平。本模型不含盘口队列、部分成交和停牌；若后续走进阶路线 B，可在 R05 中学习逐笔撮合与排队模型。
 
-## 代码点读：前缀切片
+## 代码点读：前缀切片与受检整数回测
 
 <AnnotatedCode
   client:visible
-  title="只允许昨日及更早的收盘影响今日成交"
+  title="只允许昨日及更早的收盘影响今日成交（含万分之一整数成本核算）"
   filePath="独立教学示例 · R18"
-  code={`pub fn decisions(prices: &[i64], signal: impl Fn(&[i64]) -> bool) -> Vec<bool> {
+  code={`pub const SCALE: i128 = 10_000;
+pub const INITIAL_CASH: i128 = 1_000 * SCALE;
+
+pub fn decisions(prices: &[i64], signal: impl Fn(&[i64]) -> bool) -> Vec<bool> {
     (0..prices.len()).map(|i| i > 0 && signal(&prices[..i])).collect()
+}
+
+pub fn run_daily_backtest(
+    prices: &[i64],
+    cost_bps: u16,
+    signal: impl Fn(&[i64]) -> bool,
+) -> Result<Vec<i128>, &'static str> {
+    if prices.is_empty() || cost_bps > 10_000 {
+        return Err("invalid backtest input");
+    }
+    let targets = decisions(prices, signal);
+    let mut cash = INITIAL_CASH;
+    let mut held = false;
+    let mut equities = Vec::with_capacity(prices.len());
+    for (&close, target) in prices.iter().zip(targets) {
+        if close <= 0 { return Err("nonpositive price"); }
+        let px = i128::from(close);
+        if target != held {
+            let fee = px.checked_mul(i128::from(cost_bps)).ok_or("fee overflow")?;
+            let trade = if target { -px } else { px }.checked_mul(SCALE).ok_or("notional overflow")?;
+            cash = cash.checked_add(trade).and_then(|c| c.checked_sub(fee)).ok_or("cash overflow")?;
+            if cash < 0 { return Err("insufficient cash"); }
+            held = target;
+        }
+        let equity = cash.checked_add(if held { px * SCALE } else { 0 }).ok_or("equity overflow")?;
+        equities.push(equity);
+    }
+    Ok(equities)
 }`}
-  annotations={[{
-    id: "r18-practice",
-    match: '&prices[..i]',
-    label: "前缀切片",
-    plain: "索引 i 是今日，半开区间在它之前停止。",
-    guard: "第一个交易日强制空仓，策略看不到当天成交价。",
-    firstAppearance: false,
-  }]}
+  annotations={[
+    {
+      id: "r18-practice",
+      match: '&prices[..i]',
+      label: "前缀切片防未来函数",
+      plain: "索引 i 代表今日，半开区间 ..i 严格在昨日停止，信号函数物理上看不到今日收盘价。",
+      guard: "第 0 个交易日强制空仓，彻底阻断“拿今日收盘算均线又按今日收盘成交”的时间穿越。",
+      firstAppearance: true,
+    },
+    {
+      id: "r18-scale-fee",
+      match: 'let fee = px.checked_mul(i128::from(cost_bps))',
+      label: "整数放大尺度与受检成本",
+      plain: "资金按 10,000 倍（万分之一元）记账，价格直接乘 bps 恰好就是同单位精确费用，全程零浮点。",
+      guard: "所有乘法和加减均使用 checked_*，极端大额下绝不静默整数回绕。",
+      firstAppearance: true,
+    },
+    {
+      id: "r18-cash-guard",
+      match: 'if cash < 0 { return Err("insufficient cash"); }',
+      label: "资金守恒闸门",
+      plain: "在更新持仓状态前检查扣款与扣费后的现金余额是否非负。",
+      guard: "确保无杠杆现金策略不会在标的价格暴涨超过初始本金时暗中借钱透支。",
+      firstAppearance: true,
+    },
+  ]}
 />
 
 ## 工程检查清单

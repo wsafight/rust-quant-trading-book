@@ -23,23 +23,67 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 这是可重算的研究日志，不是持久化交易网关。生产还要记录原始回报、输入版本、配置与快照水位，处理同步落盘（`fsync`）、原子替换（先写临时文件再 `rename`，避免直接重定向覆盖旧文件导致崩溃时半截残文件）和撤单在途。恢复时先锁定增险，再重放快照之后的事件并与外部账户核对。独立备份之前，不要覆盖唯一日志。
 
-## 代码点读：迭代器比较
+## 代码点读：JSON Lines 序列化与迭代器完整比对
 
 <AnnotatedCode
   client:visible
-  title="仅在日志与重算结果相等后通过核对"
+  title="仅在日志与重算结果逐行且等长相等后通过核对"
   filePath="独立教学示例 · R20"
-  code={`pub fn agrees(expected: &[i64], restored: &[i64]) -> bool {
+  code={`use serde::{Deserialize, Serialize};
+
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DailyMark {
+    pub day: usize,
+    pub close: i64,
+    pub long: bool,
+    pub fee: i128,
+    pub equity: i128,
+}
+
+pub fn agrees(expected: &[i64], restored: &[i64]) -> bool {
     expected.iter().eq(restored.iter())
+}
+
+pub fn verify_jsonl(expected: &[DailyMark], raw_jsonl: &str) -> Result<(), &'static str> {
+    let mut lines = raw_jsonl.lines();
+    for row in expected {
+        let line = lines.next().ok_or("incomplete replay log")?;
+        let parsed: DailyMark = serde_json::from_str(line).map_err(|_| "corrupt json line")?;
+        if parsed != *row {
+            return Err("replay mismatch");
+        }
+    }
+    if lines.next().is_some() {
+        return Err("trailing log records");
+    }
+    Ok(())
 }`}
-  annotations={[{
-    id: "r20-practice",
-    match: 'expected.iter().eq(restored.iter())',
-    label: "迭代器比较",
-    plain: "比较元素顺序和长度。",
-    guard: "仅 zip 后逐对检查会放过缺少尾部的日志。",
-    firstAppearance: false,
-  }]}
+  annotations={[
+    {
+      id: "r20-practice",
+      match: 'expected.iter().eq(restored.iter())',
+      label: "迭代器严格等价",
+      plain: "Iterator::eq 同时核对元素顺序、逐项值与两端是否同时结束。",
+      guard: "仅用 zip().all() 会在较短一侧提前停止，静默放过被截断的尾部日志。",
+      firstAppearance: true,
+    },
+    {
+      id: "r20-serde-jsonl",
+      match: 'serde_json::from_str(line)',
+      label: "JSON Lines 流式逐行解码",
+      plain: "每行一条独立 JSON 对象，无需把整份日志拼成一个大数组即可流式校验。",
+      guard: "任一行写入中断变成半截 JSON 或关键字段被篡改，立刻返回 Err 拒绝放行。",
+      firstAppearance: true,
+    },
+    {
+      id: "r20-trailing-check",
+      match: 'if lines.next().is_some()',
+      label: "尾部多余行拦截",
+      plain: "期望序列比对完后，再探测输入迭代器是否还有残余记录。",
+      guard: "与缺行截断对称，确保多追加的脏记录同样触发失败告警。",
+      firstAppearance: true,
+    },
+  ]}
 />
 
 ## 工程检查清单

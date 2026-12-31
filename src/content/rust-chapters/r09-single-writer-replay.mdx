@@ -80,6 +80,13 @@ pub struct SingleWriterReplayer<E> {
 }
 
 impl<E> SingleWriterReplayer<E> {
+    pub fn new() -> Self {
+        Self {
+            queue: BinaryHeap::new(),
+            last_dispatched: None,
+        }
+    }
+
     pub fn push(&mut self, key: EventKey, event: E) -> Result<(), ReplayError> {
         if let Some(last) = self.last_dispatched {
             if key < last {
@@ -145,7 +152,7 @@ impl<E> SingleWriterReplayer<E> {
   ]}
 />
 
-注意 `push` 和 `next_event` 两处都检查了 `key == last`：前者拦住“已经处理完后再迟到/重复塞入”的事件，后者拦住“同时塞进堆里的两条完全相同键”的事件。配套源码 `code/src/replay.rs` 还额外维护了已见键集合 `seen_keys` 并直接检查 `at_ns < now_ns`。需要特别留意内存规模边界：对于亿级逐笔历史回放，把所有事件一次性装进无界内存堆和无界去重集合会直接耗尽内存；生产级长周期回放应改为对磁盘已排序分区文件做**流式 K 路归并（Streaming K-way Merge）**，只在内存中保留各流头部缓冲。单写者主循环拿到 `Ok(Some((key, event)))` 后，直接把 `&mut Ledger`、`&mut OrderBook` 传给处理函数即可，全程零状态锁竞争。
+注意 `push` 和 `next_event` 两处都检查了 `key == last`：前者拦住“已经处理完后再迟到/重复塞入”的事件，后者拦住“同时塞进堆里的两条完全相同键”的事件。配套源码 `code/src/replay.rs` 还额外维护了已见键集合 `seen_keys` 与已派发全序键 `last_dispatched_key`，不仅拦截 `at_ns < now_ns` 的时钟倒退，也同步拦截同纳秒下更高优先级事件的逆序注入。需要特别留意内存规模边界：对于亿级逐笔历史回放，把所有事件一次性装进无界内存堆和无界去重集合会直接耗尽内存；生产级长周期回放应改为对磁盘已排序分区文件做**流式 K 路归并（Streaming K-way Merge）**，只在内存中保留各流头部缓冲。单写者主循环拿到 `Ok(Some((key, event)))` 后，直接把 `&mut Ledger`、`&mut OrderBook` 传给处理函数即可，全程零状态锁竞争。
 
 ## 3. 找 Bug / 架构设计小测验
 

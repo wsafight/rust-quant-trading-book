@@ -21,27 +21,70 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 什么时候换存储格式？
 
-这份文件只有两个无引号整数字段。通用 CSV 可能有引号、逗号和换行，应交给专用解析器（如 `csv` crate）。列较多、历史跨度达到数年时，可用 Parquet 保存强类型列与行组统计，通过 Polars 的惰性扫描只读时间和价格两列。格式转换前后必须核对行数、首末时间、空值数量与复权口径。此工程不依赖 Polars，也不模拟停牌和公司行动，对应入口实现在 `code/src/trend.rs` 的 `parse_closes` 中。
+这份文件只有两个无引号整数字段。通用 CSV 可能有引号、逗号和换行，应交给专用解析器（如 `csv` crate）。列较多、历史跨度达到数年时，可用 Parquet 保存强类型列与行组统计，通过 Polars 的惰性扫描只读时间和价格两列。格式转换前后必须核对行数、首末时间、空值数量与复权口径。此工程不依赖 Polars，也不模拟停牌和公司行动，对应入口实现在 `code/src/trend.rs` 的 `prices` 函数中，并通过最小正价格新类型 `PriceTicks`（把原始 `i64` 包起来、仅放行严格正数）守住入口类型边界。
 
-## 代码点读：split_once
+## 代码点读：split_once、迭代器与正价格包装
 
 <AnnotatedCode
   client:visible
-  title="拒绝会改变交易时间线的输入"
+  title="拒绝会改变交易时间线的输入（表头、递增日序与正价格包装）"
   filePath="独立教学示例 · R15"
-  code={`pub fn row(line: &str, expected: usize) -> Option<i64> {
+  code={`#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PriceTick(i64);
+
+impl PriceTick {
+    pub fn new(raw: i64) -> Option<Self> {
+        (raw > 0).then_some(Self(raw))
+    }
+    pub const fn get(self) -> i64 { self.0 }
+}
+
+pub fn row(line: &str, expected: usize) -> Option<i64> {
     let (day, price) = line.split_once(',')?;
     if day.parse::<usize>().ok()? != expected { return None; }
     price.parse::<i64>().ok().filter(|p| *p > 0)
+}
+
+pub fn parse_series(csv: &str) -> Result<Vec<PriceTick>, &'static str> {
+    let mut lines = csv.lines();
+    if lines.next() != Some("day,close") {
+        return Err("missing header day,close");
+    }
+    let mut out = Vec::new();
+    for (idx, line) in lines.enumerate() {
+        let raw = row(line, idx + 1).ok_or("invalid or nonconsecutive row")?;
+        let tick = PriceTick::new(raw).ok_or("nonpositive price")?;
+        out.push(tick);
+    }
+    if out.is_empty() { return Err("empty series"); }
+    Ok(out)
 }`}
-  annotations={[{
-    id: "r15-practice",
-    match: 'split_once',
-    label: "split_once",
-    plain: "这里只切第一处分隔符，余下内容必须是整数。",
-    guard: "缺列、多列、非正价格和序号断档不会变成默认零价。",
-    firstAppearance: false,
-  }]}
+  annotations={[
+    {
+      id: "r15-practice",
+      match: 'split_once',
+      label: "split_once",
+      plain: "只切第一处逗号分隔符，余下整段必须恰好是一个合法整数。",
+      guard: "缺列、多列（如 1,2,3）、非正价格和序号断档都不会静默变成默认值。",
+      firstAppearance: true,
+    },
+    {
+      id: "r15-newtype",
+      match: 'pub struct PriceTick(i64);',
+      label: "PriceTicks 强类型入口",
+      plain: "用私有元组结构体包住正整数价格，只能通过 PriceTick::new(raw) 构造（对应完整工程 code/src/domain.rs 的 PriceTicks）。",
+      guard: "一旦通过入口解析，下游策略与回测循环拿到的每个价格天然保证严格大于 0。",
+      firstAppearance: true,
+    },
+    {
+      id: "r15-iter-enum",
+      match: 'lines.enumerate()',
+      label: "迭代器序号核对",
+      plain: "边遍历行迭代器边生成期望交易日 idx + 1，无需先分配中间 Vec<&str>。",
+      guard: "Fail-Closed：只要任意一行出现缺行、重号或零价，整批 CSV 立即返回 Err 拒收。",
+      firstAppearance: true,
+    },
+  ]}
 />
 
 ## 工程检查清单
@@ -58,7 +101,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 cargo test --locked --manifest-path code/Cargo.toml input_contract
 ```
 
-在测试中分别加入 `1,0`、重复编号和多一列的输入。对照错误路径，解释为何宁可拒绝整批也不使用半份数据。
+查看 `input_contract` 已有反例（含 `1,0`、重号与多列），再尝试补加一条负数价格（如 `1,-5`）或带前导空格的行（如 `1, 100`），确认入口同样严格拒收，并思考为何宁可拒绝整批也不使用半份数据。
 
 <PredictQuiz
   quizId="R15"

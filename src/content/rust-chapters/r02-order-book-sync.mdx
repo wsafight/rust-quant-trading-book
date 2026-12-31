@@ -44,6 +44,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 #[derive(Debug, PartialEq, Eq)]
 pub enum BookError {
     Invalidated,
+    InvalidLevel { price: i64, qty: i64 },
     SequenceGap { expected: u64, got: u64 },
     CrossedBook { best_bid: i64, best_ask: i64 },
 }
@@ -56,6 +57,52 @@ pub struct OrderBook {
 }
 
 impl OrderBook {
+    pub fn new() -> Self {
+        Self {
+            bids: BTreeMap::new(),
+            asks: BTreeMap::new(),
+            last_seq: 0,
+            valid: false,
+        }
+    }
+
+    pub fn apply_snapshot(
+        &mut self,
+        seq: u64,
+        bids: &[(i64, i64)],
+        asks: &[(i64, i64)],
+    ) -> Result<(), BookError> {
+        let mut next_bids = BTreeMap::new();
+        for &(price, qty) in bids {
+            if price <= 0 || qty <= 0 {
+                self.valid = false;
+                return Err(BookError::InvalidLevel { price, qty });
+            }
+            next_bids.insert(price, qty);
+        }
+        let mut next_asks = BTreeMap::new();
+        for &(price, qty) in asks {
+            if price <= 0 || qty <= 0 {
+                self.valid = false;
+                return Err(BookError::InvalidLevel { price, qty });
+            }
+            next_asks.insert(price, qty);
+        }
+        if let (Some((&best_bid, _)), Some((&best_ask, _))) =
+            (next_bids.last_key_value(), next_asks.first_key_value())
+        {
+            if best_bid >= best_ask {
+                self.valid = false;
+                return Err(BookError::CrossedBook { best_bid, best_ask });
+            }
+        }
+        self.bids = next_bids;
+        self.asks = next_asks;
+        self.last_seq = seq;
+        self.valid = true;
+        Ok(())
+    }
+
     pub fn apply_delta(
         &mut self,
         seq: u64,
@@ -65,6 +112,10 @@ impl OrderBook {
     ) -> Result<(), BookError> {
         if !self.valid {
             return Err(BookError::Invalidated);
+        }
+        if price <= 0 || qty < 0 {
+            self.valid = false;
+            return Err(BookError::InvalidLevel { price, qty });
         }
         if seq <= self.last_seq {
             return Ok(());
@@ -122,8 +173,8 @@ impl OrderBook {
       id: 'r02-mut-self',
       match: '&mut self',
       label: '&mut self 独占可变借用',
-      plain: '要求调用方必须持有对 OrderBook 的唯一可变引用，在修改盘口期间，编译期禁止任何其他读取方并发访问。',
-      guard: '杜绝“买盘改了一半、卖盘还没改，策略就读出撕裂盘口”的并发读写事故。',
+      plain: '要求调用方必须持有对 OrderBook 的唯一可变引用，在本次更新期间编译期禁止任何并发读取。注意：若交易所同一帧报文同时变更买卖双边，完整引擎须在一次批量 apply_delta 内合并整帧后再统一检查倒挂，避免单边半更新中间态误报交叉盘口。',
+      guard: '杜绝“买盘改了一半、卖盘还没改，策略就并发读出撕裂盘口”的数据竞争事故。',
       firstAppearance: true,
     },
     {
@@ -137,29 +188,30 @@ impl OrderBook {
   ]}
 />
 
-在对外提供买一卖一查询时，也必须先检查 `self.valid`：一旦盘口已经作废，哪怕 `bids` 和 `asks` 里还留着旧数据，也绝不返回过时报价。
+在对外提供买一卖一查询时，先检查 `self.valid`，并显式区分“盘口已作废（`Err(BookError::Invalidated)`）”与“盘口结构有效但单边暂无流动性（`Ok(None)`）”：一旦盘口作废，哪怕 `bids` 和 `asks` 里还留着旧数据，也绝不返回过时报价；而结构完好却暂时单边空盘时，不必触发整本快照重建，只需暂停该方向下单。
 
 <AnnotatedCode
   client:visible
   title="作废状态下的安全读取闸门"
   filePath="Fail-Closed 读屏障"
   code={`impl OrderBook {
-    pub fn top_of_book(&self) -> Result<(i64, i64), BookError> {
+    pub fn top_of_book(&self) -> Result<Option<(i64, i64)>, BookError> {
         if !self.valid {
             return Err(BookError::Invalidated);
         }
-        let (&bid, _) = self.bids.last_key_value().ok_or(BookError::Invalidated)?;
-        let (&ask, _) = self.asks.first_key_value().ok_or(BookError::Invalidated)?;
-        Ok((bid, ask))
+        match (self.bids.last_key_value(), self.asks.first_key_value()) {
+            (Some((&bid, _)), Some((&ask, _))) => Ok(Some((bid, ask))),
+            _ => Ok(None),
+        }
     }
 }`}
   annotations={[
     {
       id: 'r02-ok-or',
-      match: '.ok_or(BookError::Invalidated)?',
-      label: 'Option 转 Result',
-      plain: 'last_key_value() 返回 Option，如果盘口为空（None），ok_or 会把它转换成 Err(BookError::Invalidated) 并立刻返回。',
-      guard: '单边空盘口（流动性瞬间抽干）时不会 unwrap 崩溃，也不会返回 0 价误导策略。',
+      match: 'Ok(None)',
+      label: '区分作废与单边空盘',
+      plain: '外层 Result<_, BookError> 表达盘口是否结构有效，内层 Option<(i64, i64)> 表达当前是否存在双边买一/卖一报价。',
+      guard: '与配套源码 code/src/order_book.rs 区分 is_valid() 和 is_tradable() 保持一致：盘口作废返回 Err 强制重建快照，单边抽干返回 Ok(None) 既不 panic 也不会误把 0 价喂给策略。',
       firstAppearance: true,
     },
   ]}

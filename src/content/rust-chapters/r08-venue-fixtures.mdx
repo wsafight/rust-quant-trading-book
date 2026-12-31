@@ -59,9 +59,9 @@ pub fn decode_depth_frame(raw_json: &str) -> Result<VenueDepthFrame, serde_json:
   annotations={[
     {
       id: "r08-deny-unknown",
-      match: "#[serde(deny_unknown_fields)]",
+      match: "#[derive(Debug, Deserialize)]",
       label: "慎重使用 deny_unknown_fields",
-      plain: "在协议结构体上开启 #[serde(deny_unknown_fields)] 会让任何未声明的 JSON 字段直接导致反序列化失败。交易所常会向后兼容地新增辅助字段（如 Binance 的 \"e\": \"depthUpdate\"）。",
+      plain: "这里故意只写 #[derive(Debug, Deserialize)] 而不开启 #[serde(deny_unknown_fields)]——后者会让任何未声明的 JSON 字段直接导致反序列化失败，而交易所常会向后兼容地新增辅助字段（如 Binance 的 \"e\": \"depthUpdate\"）。",
       guard: "线上实时解码器应默认容忍未知附加字段以防行情中断，把“是否出现新字段”的严格告警放在离线固定样本回归测试中完成。",
       firstAppearance: true,
     },
@@ -210,7 +210,7 @@ pub fn parse_fixed_ticks(raw: &str, scale: u8) -> Result<i64, ParseTickError> {
 
 ## 5. 本地实践：小数精度
 
-配套源码：[code/src/venue_fixture.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/venue_fixture.rs)、[code/examples/venue_fixture.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/venue_fixture.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+配套源码：[code/src/venue_fixture.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/venue_fixture.rs)、[code/examples/venue_fixture.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/venue_fixture.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。配套源码的 `parse_decimal` 现已同步拒收 `"10."` 等悬空小数点；两者的细微差异在于：教学片段先 `.trim()` 裁剪首尾空白且拒收 `'+'` 号前缀，而 `code/src/venue_fixture.rs` 严格按原始字节校验（不自动裁剪首尾空白，且显式按协议处理符号位）。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml decimal_parser_rejects

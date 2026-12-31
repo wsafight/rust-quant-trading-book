@@ -162,7 +162,7 @@ pub fn on_pair_tick(
       match: "now_ms < entered_ms || now_ms - entered_ms >= leg_timeout_ms",
       label: "单调时钟与超时守卫",
       plain: "若时钟倒退（now_ms < entered_ms）或滞留时长达到 leg_timeout_ms，均按 fail-closed 立即切入 ForcedUnwind（绝不能用 saturating_sub 把时钟倒退静音成 0 毫秒而永远不触发超时！）。",
-      guard: "与配套源码 code/src/pairs.rs 保持一致：一旦时钟异常或第二条腿超时未成，果断把第一条腿市价平掉，绝不让瘸腿敞口失控。",
+      guard: "一旦时钟异常或第二条腿超时未成，果断把第一条腿市价平掉，绝不让瘸腿敞口失控。",
       firstAppearance: false,
     },
     {
@@ -200,7 +200,7 @@ pub fn on_pair_tick(
 
 ## 5. 本地实践：单腿风险
 
-配套源码：[code/src/ofi.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/ofi.rs)、[code/src/pairs.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/pairs.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+配套源码：[code/src/ofi.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/ofi.rs)、[code/src/pairs.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/pairs.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照口径差异：`code/src/ofi.rs` 提供的是未归一化整数版本 `try_compute_ofi` / `compute_ofi`（避免浮点除法）；`code/src/pairs.rs` 采用纳秒时间戳并以严格大于（`>`）判定单腿超时，聚焦单腿超时与零标准差守卫，未内置上方的 Z-score 协整破裂止损分支。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml ofi::tests

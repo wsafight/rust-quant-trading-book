@@ -23,23 +23,54 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 改动窗口算法前记录测试结果和基准分布，再在相同工具链、输入长度、编译选项下对比。写微基准时要同时防住两类编译器过度优化：用 `std::hint::black_box` 包住输入防止常量折叠；同时确保返回值被消费（Criterion 的 `b.iter(|| ...)` 会自动对闭包返回值再套一层 `black_box`，防止整段计算被死代码消除 DCE 直接删掉）。24 行不能代表百万行，放大样本时要控制输入分布、缓存预热和分配次数。Criterion 的耗时估计不能直接解释成线上 P99；后者需要真实负载下带时间戳的端到端样本。
 
-## 代码点读：black_box
+## 代码点读：black_box 与热路径缓冲区复用
 
 <AnnotatedCode
   client:visible
-  title="固定输入并隔离计时边界"
+  title="固定输入、隔离计时边界并避免每次迭代重复堆分配"
   filePath="独立教学示例 · R21"
-  code={`pub fn sum(prices: &[i64]) -> i128 {
-    std::hint::black_box(prices).iter().map(|&v| i128::from(v)).sum()
+  code={`use std::hint::black_box;
+
+pub fn sum(prices: &[i64]) -> i128 {
+    black_box(prices).iter().map(|&v| i128::from(v)).sum()
+}
+
+// 反例：每次迭代都分配新 Vec，测出来的其实是系统分配器耗时
+pub fn rolling_diff_alloc(prices: &[i64]) -> Vec<i64> {
+    prices.windows(2).map(|w| w[1] - w[0]).collect()
+}
+
+// 优化：调用方在计时循环外预分配 Vec，热路径只 clear() 复用容量
+pub fn rolling_diff_into(prices: &[i64], out: &mut Vec<i64>) {
+    out.clear();
+    out.extend(black_box(prices).windows(2).map(|w| w[1] - w[0]));
 }`}
-  annotations={[{
-    id: "r21-practice",
-    match: 'std::hint::black_box(prices)',
-    label: "black_box",
-    plain: "让优化器尽量把输入视为运行时才能知道的值；配合 Criterion 的 b.iter 返回值黑盒保护，防止基准循环被常量折叠或死代码消除。",
-    guard: "这只是优化提示，不能代替真实负载或正确性测试。",
-    firstAppearance: true,
-  }]}
+  annotations={[
+    {
+      id: "r21-practice",
+      match: 'black_box(prices)',
+      label: "black_box 防常量折叠",
+      plain: "让优化器把固定样本视为运行时未知输入；配合 Criterion 的 b.iter 返回值黑盒保护，防止基准循环被常量折叠或死代码消除。",
+      guard: "只是编译器优化提示，不能代替真实负载或正确性回归测试。",
+      firstAppearance: true,
+    },
+    {
+      id: "r21-alloc-cost",
+      match: 'prices.windows(2).map(|w| w[1] - w[0]).collect()',
+      label: "识别隐性堆分配",
+      plain: "collect() 每次调用都会向堆申请新缓冲区，短序列下分配开销往往盖过算术本身。",
+      guard: "把解析、计算和堆分配拆开测，才能看清优化到底省在了哪一层。",
+      firstAppearance: true,
+    },
+    {
+      id: "r21-reuse-buf",
+      match: 'out.clear();',
+      label: "切片与缓冲区复用",
+      plain: "clear() 只把长度归零而保留已申请的堆容量 capacity，后续 extend 零系统调用。",
+      guard: "大幅削减低延迟热路径上的分配器抖动，改善长尾延迟。",
+      firstAppearance: true,
+    },
+  ]}
 />
 
 ## 工程检查清单

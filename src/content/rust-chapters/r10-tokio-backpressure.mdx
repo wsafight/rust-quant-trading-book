@@ -10,7 +10,7 @@ rustConcepts:
   - "tokio::sync::mpsc"
   - "有界容量背压"
   - "tokio::time::timeout"
-  - "Send + static 所有权"
+  - "Send + 'static 所有权"
 engineeringGoal: "掌握 tokio::sync::mpsc 背压、timeout 本地语义与 owned 任务返回值"
 quantLessonSlug: "15-backpressure-p99-latency"
 quantLessonTitle: "15：平时网速很快，为什么暴跌那天软件直接卡死？"
@@ -52,7 +52,8 @@ pub enum GatewayOutcome {
     Acked(u64),
     Rejected(String),
     BackpressureFull,
-    GatewayClosed,
+    QueueClosedBeforeSend,
+    GatewayDisconnected,
     LocalWaitTimedOut,
 }
 
@@ -67,14 +68,14 @@ pub async fn submit_with_boundary(
     if let Err(err) = tx.try_send(req) {
         return match err {
             mpsc::error::TrySendError::Full(_) => GatewayOutcome::BackpressureFull,
-            mpsc::error::TrySendError::Closed(_) => GatewayOutcome::GatewayClosed,
+            mpsc::error::TrySendError::Closed(_) => GatewayOutcome::QueueClosedBeforeSend,
         };
     }
 
     match timeout(wait_limit, reply_rx).await {
         Ok(Ok(Ok(venue_id))) => GatewayOutcome::Acked(venue_id),
         Ok(Ok(Err(reason))) => GatewayOutcome::Rejected(reason),
-        Ok(Err(_closed)) => GatewayOutcome::GatewayClosed,
+        Ok(Err(_closed)) => GatewayOutcome::GatewayDisconnected,
         Err(_elapsed) => GatewayOutcome::LocalWaitTimedOut,
     }
 }`}
@@ -91,16 +92,16 @@ pub async fn submit_with_boundary(
       id: "r10-try-send-backpressure",
       match: "tx.try_send(req)",
       label: "非阻塞背压 try_send",
-      plain: "立即尝试入队并区分两种失败：TrySendError::Full 表示队列满载触发背压，TrySendError::Closed 表示下游网关任务已经退出（此时请求尚未发往交易所）。",
-      guard: "防止下游网络卡顿时反向把上游策略主循环拖死，同时区分“拥塞限流”与“网关宕机”两类完全不同的运维故障。",
+      plain: "立即尝试入队并区分两种确定未发出的失败：TrySendError::Full 映射为 BackpressureFull，TrySendError::Closed 映射为 QueueClosedBeforeSend（请求根本没离队，无需按 Uncertain 锁仓）。",
+      guard: "防止下游网络卡顿时反向把上游策略主循环拖死，同时把“确定未发出的通道关闭”与“已入队后的网关断连（GatewayDisconnected）”彻底拆开处理。",
       firstAppearance: true,
     },
     {
       id: "r10-timeout-local",
       match: "timeout(wait_limit, reply_rx).await",
       label: "tokio::time::timeout",
-      plain: "给任意异步 Future 套上一层本地倒计时；若在 wait_limit 内未完成，外层返回 Err(Elapsed) 并丢弃本地等待句柄；若返回 Ok(Err(_closed))，说明请求已入队后网关才崩溃退出，OMS 同样必须按 Uncertain 处理。",
-      guard: "给网络 I/O 划出硬延迟上界，同时通过返回 LocalWaitTimedOut 提醒 OMS：订单去向未知，必须转入 Uncertain 锁仓，绝不能当成失败重发。",
+      plain: "给等待 reply_rx 套上一层本地倒计时；若在 wait_limit 内未完成，返回 LocalWaitTimedOut 并丢弃等待句柄；若返回 Ok(Err(_closed)) 则映射为 GatewayDisconnected——说明请求已入队后网关才崩溃退出，OMS 必须与超时一样转入 Uncertain 对账。",
+      guard: "把网络发送隔离在独立常驻工作协程中，让 timeout 只取消等待 oneshot，守住 Tokio 的 Cancel Safety（不会半途撕裂 TCP 写缓冲），同时把去向不明的订单锁进 Uncertain 杜绝盲目重发。",
       firstAppearance: true,
     },
     {
@@ -114,7 +115,7 @@ pub async fn submit_with_boundary(
   ]}
 />
 
-再看网关工作协程如何用 `tokio::spawn` 启动，并确保所有跨任务数据都是拥有所有权的 `Send + 'static` 类型。需要注意的是，如果在下面的 `while let Some(req) = rx.recv().await` 循环里串行 `.await` 慢速网络请求，会发生**队头阻塞（Head-of-Line Blocking）**——一笔卡住的 HTTP/TCP 请求会挡住后面的撤单与发单；生产网关要么复用单条异步 WebSocket/FIX 长连接按序号异步多路复用，要么配合有界信号量（`Semaphore`）控制并发在途请求数：
+再看网关工作协程如何用 `tokio::spawn` 启动，并确保所有跨任务数据都是拥有所有权的 `Send + 'static` 类型。这里还隐藏着一条关键的异步工程纪律——**取消安全性（Cancel Safety）**：`tokio::time::timeout` 或 `tokio::select!` 在超时/另一分支就绪时会直接 `drop` 未完成的 Future。如果我们把“写 TCP 套接字报文”直接放进 `timeout(...)` 里，中途取消可能只写了半帧字节导致协议流错位；而把实际 I/O 放在下面的独立工作协程里、让调用方只对 `oneshot::Receiver` 做 `timeout`，就能保证取消动作 100% 安全。同时需要注意，如果在 `while let Some(req) = rx.recv().await` 循环里串行 `.await` 慢速网络请求，会发生**队头阻塞（Head-of-Line Blocking）**——一笔卡住的 HTTP/TCP 请求会挡住后面的撤单与发单；生产网关要么复用单条异步 WebSocket/FIX 长连接按序号异步多路复用，要么配合有界信号量（`Semaphore`）控制并发在途请求数：
 
 <AnnotatedCode
   client:visible
@@ -183,4 +184,4 @@ pub async fn submit_with_boundary(
 cargo test --locked --manifest-path code/Cargo.toml --test tokio_examples
 ```
 
-练习：把通道容量改成 1，观察第二次 `try_send` 立刻触发 `Full` 背压。注意在本地测试里，`tokio::time::timeout` 会直接取消并丢弃内层的 `sleep` Future；而实盘里之所以仍可能收到迟到成交回报，是因为下单报文已由独立网关发出到达外部交易所，并非被丢弃的本地 Future 继续执行。
+练习：`code/tests/tokio_examples.rs` 中的 `bounded_channel_delivers_before_close` 默认使用阻塞式 `tx.send(...).await` 验证有界通道的背压与交付。你可以尝试新建一个单元测试，把通道容量设为 1 并改用非阻塞 `tx.try_send(...)`，在消费者调用 `rx.recv()` 之前连续发两条消息，观察第二次 `try_send` 立刻返回 `TrySendError::Full`。注意在本地测试里，`tokio::time::timeout` 会直接取消并丢弃内层的 `sleep` Future；而实盘里之所以仍可能收到迟到成交回报，是因为下单报文已由独立网关协程发出到达外部交易所，并非被丢弃的本地 Future 继续执行。

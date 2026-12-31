@@ -26,7 +26,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 1. **参数顺序传反，却毫无报错**：调用方一时手滑写成 `submit_order(qty, price)`，把“100 股”当成“100 元”，把“10.50 元”当成“10.5 股”。因为两者都是 `f64`，编译器和运行时都会放行，直到交易所瞬间扫穿盘口才发现酿成乌龙指。
 2. **浮点精度漂移导致对账永久平不了**：在二进制 IEEE-754 浮点下，`0.1_f64 + 0.2_f64 == 0.30000000000000004`。挂单价差半个 tick 被交易所拒单，或者几万笔成交累积下来账本差了几分钱，财务对账系统直接告警锁死。
 
-在量化核心引擎里，**金额、价格与数量绝对不能用 `f64`，也不能裸奔为 `i64`**。我们必须用整数最小变动刻度（Tick / Lot）表达所有数值，并借 Rust 的类型系统把“价格”和“数量”变成两种互不兼容的独立类型。需要注意的是，整数刻度消除的是二进制浮点表示漂移；涉及手续费乘除或拆单分配时的截断与余数规则，仍须由账本与执行层显式处理（详见 R03 与 R04）。
+在量化核心引擎里，**金额、价格与数量不应使用 `f64`，在容易传混参数或有严格正数约束的边界也应尽量避免裸奔为 `i64`**。我们用整数最小变动刻度（Tick / Lot）表达所有数值，并借 Rust 的类型系统把“价格”和“数量”变成互不兼容的独立类型；而在允许 `0`（如删档量）或带符号净持仓等内部算术边界，工程上也会权衡使用语义明确的裸整数或独立包装类型（配套引擎 `code/src/{order_book,ledger,risk,ofi}.rs` 中即可看到这种务实取舍）。需要注意的是，整数刻度消除的是二进制浮点表示漂移；涉及手续费乘除或拆单分配时的截断与余数规则，仍须由账本与执行层显式处理（详见 R03 与 R04）。
 
 ---
 
@@ -61,11 +61,15 @@ impl QtyLots {
     pub fn new(raw: i64) -> Option<Self> {
         (raw > 0).then_some(Self(raw))
     }
+
+    pub fn raw(self) -> i64 {
+        self.0
+    }
 }
 
 pub fn calc_notional(price: PriceTicks, qty: QtyLots) -> Option<MoneyTicks> {
     let p = i128::from(price.raw());
-    let q = i128::from(qty.0);
+    let q = i128::from(qty.raw());
     p.checked_mul(q).map(MoneyTicks)
 }`}
   annotations={[
@@ -113,9 +117,19 @@ pub fn calc_notional(price: PriceTicks, qty: QtyLots) -> Option<MoneyTicks> {
   code={`#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TickDelta(i64);
 
+impl TickDelta {
+    pub fn new(raw: i64) -> Self {
+        Self(raw)
+    }
+
+    pub fn raw(self) -> i64 {
+        self.0
+    }
+}
+
 impl PriceTicks {
     pub fn apply_delta(self, delta: TickDelta) -> Option<Self> {
-        self.0.checked_add(delta.0).and_then(Self::new)
+        self.0.checked_add(delta.raw()).and_then(Self::new)
     }
 }
 
@@ -172,10 +186,10 @@ impl QtyLots {
 
 ## 5. 本地实践：单位边界
 
-配套源码：[code/src/domain.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/domain.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。与上方教学片段相比，完整工程中的构造函数返回带原因枚举的 `Result<Self, DomainError>`（而非 `Option`），取值方法为 `.get()`，并额外建模了 `ClientOrderId` 与 `ExecutionKey`。
+配套源码：[code/src/domain.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/domain.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。与上方教学片段相比，完整工程中的构造函数返回带原因枚举的 `Result<Self, DomainError>`（而非 `Option`），取值方法为 `.get()`，并额外建模了 `ClientOrderId` 与 `ExecutionKey`；上方的 `MoneyTicks`、`TickDelta` 与 `calc_notional` 仅作为本章量纲设计范式展示，并未单独放入 `code/src/domain.rs`。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml rejects_invalid_units
 ```
 
-练习：把价格和数量互换，观察编译错误；恢复类型后传入 0，比较编译拒绝与运行时拒绝。
+练习：在 `code/src/ledger.rs` 或单测构造 `Fill` 结构体（含 `price: PriceTicks` 与 `qty: Quantity` 字段）时把价格和数量互换，观察编译错误；恢复类型后在 `PriceTicks::new(0)` / `Quantity::new(0)` 传入 0，比较编译期拒绝与运行时拒绝的区别。

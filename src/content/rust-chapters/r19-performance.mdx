@@ -23,36 +23,83 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 工程报告 24 日净盈亏、费用、实际换仓次数和最大回撤。把单边费用清零，应只改变净值路径，不能改变固定一手策略的触发时间。若要报告夏普，先用相邻净值构造简单收益、扣同周期无风险利率，再以均值除以样本标准差。样本太短、标准差为零或强自相关时，别把年化数字当成稳定估计。
 
-## 代码点读：峰值扫描
+## 代码点读：峰值扫描与绩效归因
 
 <AnnotatedCode
   client:visible
-  title="计算峰值之后的最大损失"
+  title="计算峰值之后的最大损失并拆分毛盈亏与费用"
   filePath="独立教学示例 · R19"
-  code={`pub fn drawdown(nav: &[f64]) -> Option<f64> {
+  code={`#[derive(Debug, PartialEq)]
+pub struct PerfReport {
+    pub gross_pnl: f64,
+    pub total_fees: f64,
+    pub net_pnl: f64,
+    pub max_drawdown: f64,
+}
+
+pub fn drawdown(nav: &[f64]) -> Option<f64> {
     let mut peak = *nav.first()?;
     let mut worst = 0.0_f64;
-    if peak <= 0.0 { return None; }
+    if !peak.is_finite() || peak <= 0.0 { return None; }
     for &v in nav {
         if !v.is_finite() || v < 0.0 { return None; }
         peak = peak.max(v);
         worst = worst.max(1.0 - v / peak);
     }
     Some(worst)
+}
+
+pub fn summarize_performance(initial: f64, nav: &[f64], total_fees: f64) -> Option<PerfReport> {
+    if !initial.is_finite() || initial <= 0.0 || !total_fees.is_finite() || total_fees < 0.0 {
+        return None;
+    }
+    let last = *nav.last()?;
+    let mut peak = initial;
+    let mut max_drawdown = 0.0_f64;
+    for &v in nav {
+        if !v.is_finite() || v < 0.0 { return None; }
+        peak = peak.max(v);
+        max_drawdown = max_drawdown.max(1.0 - v / peak);
+    }
+    let net_pnl = last - initial;
+    Some(PerfReport {
+        gross_pnl: net_pnl + total_fees,
+        total_fees,
+        net_pnl,
+        max_drawdown,
+    })
 }`}
-  annotations={[{
-    id: "r19-practice",
-    match: 'peak = peak.max(v)',
-    label: "峰值扫描",
-    plain: "历史峰值只增不减。",
-    guard: "不会拿未来的高点计算过去的回撤。",
-    firstAppearance: false,
-  }]}
+  annotations={[
+    {
+      id: "r19-practice",
+      match: 'peak = peak.max(v)',
+      label: "单向峰值扫描",
+      plain: "按时间顺序逐日更新历史最高净值 peak，历史峰值只增不减。",
+      guard: "绝不会拿未来出现的高点去计算过去日期的虚假回撤。",
+      firstAppearance: true,
+    },
+    {
+      id: "r19-finite-guard",
+      match: '!v.is_finite() || v < 0.0',
+      label: "非法净值拒收",
+      plain: "在迭代每条净值记录时拦截 NaN、无穷大与负值，任一异常立即返回 None。",
+      guard: "防止单个脏数据把 f64::max 污染或静默吞掉真实最大回撤。",
+      firstAppearance: true,
+    },
+    {
+      id: "r19-initial-peak",
+      match: 'let mut peak = initial;',
+      label: "期初本金作初始峰值",
+      plain: "与 drawdown() 从首日净值起算不同，summarize_performance 从期初本金开始追踪峰值。",
+      guard: "即使策略第一天建仓扣费就跌破本金，首日亏损也会被如实计入最大回撤。",
+      firstAppearance: true,
+    },
+  ]}
 />
 
 ## 峰值口径差异与工程检查清单
 
-留意一个容易忽略的起始峰值细节：上方教学片段以序列第一项 `*nav.first()?` 作为初始峰值（适合只拿到一条已估值净值曲线的场景）；而配套源码 `code/src/trend.rs` 从初始本金 `INITIAL_CASH`（1,000）开始追踪峰值，这样如果策略在第一天建仓扣费后净值就跌破初始资金，首日亏损同样会被计入最大回撤。
+留意一个容易忽略的起始峰值细节：上方 `drawdown()` 以序列第一项 `*nav.first()?` 作为初始峰值（适合只拿到一条已估值净值曲线的场景）；而配套源码 `code/src/trend.rs` 的 `performance()` 从初始本金常量 `INITIAL`（`1_000 * SCALE = 10_000_000`，以万分之一元为单位代表 1,000 元）开始追踪峰值，这样如果策略在第一天建仓扣费后净值就跌破初始资金，首日亏损同样会被计入最大回撤。
 
 - **回撤必须严格按时间顺向扫描**：绝不能拿全期最高点与最低点直接相除，否则会把“先跌后涨”算成虚假暴跌。
 - **同时保留零费与扣费两组指标**：拆分“信号本身的毛盈亏”和“换手成本拖累”，快速定位亏损来自策略失效还是过度交易。

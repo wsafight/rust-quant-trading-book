@@ -67,7 +67,7 @@ pub fn benjamini_hochberg(p_values: &[f64], alpha: f64) -> Result<Vec<bool>, Fdr
     let mut max_passing_rank: Option<usize> = None;
     for (rank_zero, &(_, p)) in indexed.iter().enumerate() {
         let rank = rank_zero + 1;
-        let threshold = (rank as f64 / m) * alpha;
+        let threshold = (rank as f64) * alpha / m;
         if p <= threshold {
             max_passing_rank = Some(rank);
         }
@@ -119,7 +119,7 @@ pub fn benjamini_hochberg(p_values: &[f64], alpha: f64) -> Result<Vec<bool>, Fdr
 
 留意排序后扫描全部排名并记录 `max_passing_rank` 的 BH 判定逻辑：我们必须找到**满足 `p_(k) <= (k / m) * alpha` 的最大排名 `k`**，然后把排名 `1..=k` 的所有假设全部标记为通过，而不能在第一次遇到 `p > threshold` 时就提前 `break`。
 
-同时需要注意两点边界：第一，经典 Benjamini-Hochberg 过程要求各检验统计量独立或满足正相关条件（PRDS）；如果你扫描的是高度相关的相邻参数网格（如 19/20/21 日均线），BH 的名义 FDR 控制会偏乐观，此时应改用更保守的 Benjamini-Yekutieli 校正或自助法（Reality Check / SPA）。第二，本教学片段把空切片和 `alpha >= 1.0` 视为错误；配套源码 `code/src/research.rs` 中对空输入返回 `Ok(vec![])` 且允许 `alpha == 1.0`，调用前应按具体 API 契约核对边界。
+同时需要注意两点边界：第一，经典 Benjamini-Hochberg 过程要求各检验统计量独立或满足正相关条件（PRDS）；如果你扫描的是高度相关的相邻参数网格（如 19/20/21 日均线），BH 的名义 FDR 控制会偏乐观，此时应改用更保守的 Benjamini-Yekutieli 校正或自助法（Reality Check / SPA）。第二，本教学片段把空切片和 `alpha >= 1.0` 视为错误；配套源码 `code/src/research.rs` 中对空输入返回 `Ok(BhResult { rejected_indices: Vec::new(), cutoff: None })` 且允许 `alpha == 1.0`，调用前应按具体 API 契约核对边界。
 
 ## 3. 找 Bug / 架构设计小测验
 

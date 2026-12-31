@@ -55,4 +55,21 @@ fn risk_reducing_order_is_allowed_when_opposite_side_already_breached() {
         pre_trade_check(breached_short, limits, -10),
         RiskDecision::Reject(RejectReason::PositionLimitExceeded)
     );
+
+    let extreme_long_open = RiskSnapshot {
+        kill_switch_armed: false,
+        now_ms: 10,
+        last_quote_ms: 9,
+        net_position: i64::MAX - 10,
+        open_buy_qty: 100,
+        open_sell_qty: 0,
+    };
+    let wide_limits = RiskLimits {
+        max_abs_position: i64::MAX,
+        max_quote_age_ms: 5,
+    };
+    assert_eq!(
+        pre_trade_check(extreme_long_open, wide_limits, -30),
+        RiskDecision::Allow
+    );
 }

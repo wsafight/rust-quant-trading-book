@@ -133,7 +133,9 @@ pub struct ParentOrder {
 impl ParentOrder {
     pub fn available_to_release(&self) -> u64 {
         let committed: u128 = self.children.iter().map(|c| match c.status {
-            ChildStatus::Working | ChildStatus::PendingCancel => u128::from(c.orig_qty),
+            ChildStatus::Working | ChildStatus::PendingCancel => {
+                u128::from(c.orig_qty.max(c.filled_qty))
+            }
             ChildStatus::Filled | ChildStatus::Canceled => u128::from(c.filled_qty),
         }).sum();
         u128::from(self.target_qty).saturating_sub(committed) as u64
@@ -142,9 +144,9 @@ impl ParentOrder {
   annotations={[
     {
       id: 'r04-capacity-invariant',
-      match: 'ChildStatus::Working | ChildStatus::PendingCancel => u128::from(c.orig_qty),',
+      match: 'u128::from(c.orig_qty.max(c.filled_qty))',
       label: '容量不变量',
-      plain: '用 match 模式把 Working 和 PendingCancel 归为同一类：只要撤单还没被交易所终态确认，该子单就按原始委托量 orig_qty 全额占坑，并升维到 u128 求和防止累计溢出。',
+      plain: '用 match 模式把 Working 和 PendingCancel 归为同一类：只要撤单还没被交易所终态确认，该子单就按 orig_qty 与 filled_qty 中的较大值全额占坑（即使遭遇异常 overfill 也不会低估占用），并升维到 u128 求和防止累计溢出。',
       guard: '彻底封死“撤单在途期间重发补单，结果原单与补单双双成交导致父单超买”的经典实盘事故。',
       firstAppearance: true,
     },
@@ -179,7 +181,7 @@ impl ParentOrder {
 
 ## 5. 本地实践：撤单竞态
 
-配套源码：[code/src/execution.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/execution.rs)、[code/examples/parent_execution.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/parent_execution.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。注意 `code/src/execution.rs` 聚焦于父单在途容量守恒与子单状态生命周期，不包含上方的 TWAP/VWAP 静态拆单表生成函数。
+配套源码：[code/src/execution.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/execution.rs)、[code/examples/parent_execution.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/parent_execution.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。注意 `code/src/execution.rs` 聚焦于父单在途容量守恒与子单状态生命周期（且使用英式拼写 `Cancelled`，教学片段为美式 `Canceled`），不包含上方的 TWAP/VWAP 静态拆单表生成函数。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml pending_cancel_still_consumes

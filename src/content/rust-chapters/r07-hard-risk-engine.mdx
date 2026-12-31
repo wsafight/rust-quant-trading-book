@@ -87,31 +87,30 @@ pub fn pre_trade_check(
     {
         return RiskDecision::Reject(RejectReason::InvalidInput);
     }
-    let add_buy = order_signed_qty.max(0);
-    let Some(add_sell) = order_signed_qty.min(0).checked_neg() else {
-        return RiskDecision::Reject(RejectReason::ExposureOverflow);
-    };
+    let pos = i128::from(snap.net_position);
+    let limit = i128::from(limits.max_abs_position);
+    let delta = i128::from(order_signed_qty);
 
-    let worst_long = match snap.net_position
-        .checked_add(snap.open_buy_qty)
-        .and_then(|v| v.checked_add(add_buy))
-    {
-        Some(v) => v,
-        None => return RiskDecision::Reject(RejectReason::ExposureOverflow),
-    };
-    let worst_short = match snap.net_position
-        .checked_sub(snap.open_sell_qty)
-        .and_then(|v| v.checked_sub(add_sell))
-    {
-        Some(v) => v,
-        None => return RiskDecision::Reject(RejectReason::ExposureOverflow),
-    };
-
-    if order_signed_qty > 0 && worst_long > limits.max_abs_position {
-        return RiskDecision::Reject(RejectReason::PositionLimitExceeded);
-    }
-    if order_signed_qty < 0 && worst_short < -limits.max_abs_position {
-        return RiskDecision::Reject(RejectReason::PositionLimitExceeded);
+    if delta > 0 {
+        let Some(worst_long) = pos
+            .checked_add(i128::from(snap.open_buy_qty))
+            .and_then(|v| v.checked_add(delta))
+        else {
+            return RiskDecision::Reject(RejectReason::ExposureOverflow);
+        };
+        if worst_long > limit {
+            return RiskDecision::Reject(RejectReason::PositionLimitExceeded);
+        }
+    } else {
+        let Some(worst_short) = pos
+            .checked_sub(i128::from(snap.open_sell_qty))
+            .and_then(|v| v.checked_add(delta))
+        else {
+            return RiskDecision::Reject(RejectReason::ExposureOverflow);
+        };
+        if worst_short < -limit {
+            return RiskDecision::Reject(RejectReason::PositionLimitExceeded);
+        }
     }
     RiskDecision::Allow
 }`}
@@ -142,9 +141,9 @@ pub fn pre_trade_check(
     },
     {
       id: 'r07-fail-closed',
-      match: 'None => return RiskDecision::Reject(RejectReason::ExposureOverflow),',
+      match: 'return RiskDecision::Reject(RejectReason::ExposureOverflow);',
       label: 'fail-closed 默认拒绝',
-      plain: '无论是时钟倒流（now_ms < last_quote_ms）、行情过期还是敞口算术溢出，全部一律返回 Reject，绝不放行。',
+      plain: '无论是时钟倒流（now_ms < last_quote_ms）、行情过期还是敞口算术溢出，全部一律返回 Reject，绝不放行。敞口计算升维到 i128 且只按新单推动的那一侧校验，避免对向极端挂单误触发溢出而堵死减仓单。',
       guard: '守住量化风控最高原则：系统只要看不清现状，就自动关闸保护本金。',
       firstAppearance: true,
     },
@@ -156,7 +155,7 @@ pub fn pre_trade_check(
 - **最坏空头敞口**假设所有在途卖单（含 `Uncertain`）和本次新卖单**全部成交**，而所有在途买单**一手都没成交**；
 - **只拦截新订单扩大的那一侧**：如果账户因为限额临时收紧或异常超配已经处于 `-120`（上限 `100`），策略发出一笔 `+30` 买单减仓时，`worst_long = -90 <= 100` 应被放行；若同时无条件校验未受影响的 `worst_short = -120 < -100`，反而会把账户锁死在超限仓位里无法减仓降险！
 
-前提是快照完整、额度预占与发单串行，且没有其他写入者。负的挂单量不是负持仓，必须拒绝。`i64::MIN` 的相反数超出 i64，不能先取负再判断。此例超限整单拒绝；配套引擎还可返回 Resize，调用方必须按缩量结果重新核对。
+前提是快照完整、额度预占与发单串行，且没有其他写入者。负的挂单量不是负持仓，必须拒绝。升维至 `i128` 既避开了 `i64::MIN` 直接取反溢出的陷阱，也避免了未受影响侧的极端数值把合规减仓单误判为溢出。此例超限整单拒绝；配套引擎 `code/src/risk.rs` 还可返回 `Resize`，调用方必须按缩量结果重新核对。另外需要区分 **Kill Switch 的工程口径**：本章教学函数与配套最小引擎 `code/src/risk.rs` 在 Kill Switch 触发时默认**无条件拒收一切订单（含减仓单）**，而第 12 课交互实验演示的是带“独立减仓通道”的进阶模式——实盘是否开放急停减仓通道必须由风控制度显式审批并独立审计。
 
 ---
 

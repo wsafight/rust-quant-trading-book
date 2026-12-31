@@ -29,4 +29,6 @@ fn oms_handles_cancel_before_ack_and_rejects_overfill() {
         filled.clone().apply(OrderEvent::Ack),
         Ok(OrderState::Filled { orig_qty: 100 })
     );
+    assert!(filled.clone().apply(OrderEvent::Fill { qty: 1 }).is_err());
+    assert!(filled.apply(OrderEvent::Fill { qty: 0 }).is_err());
 }

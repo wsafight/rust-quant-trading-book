@@ -149,7 +149,7 @@ const totalChapters = RUST_CURRICULUM.length;
           生产引擎架构：Part 1–4（R01–R14）
         </h2>
         <p class="mt-1.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-          已有 Rust 基础或完成路线 A 后，从 <a href={withBase('/rust/r01-domain-modeling')} class="underline hover:text-amber-600">R01</a> 深入强类型整数刻度、L2 订单簿同步、分数双式账本、OMS 乱序状态机、独立硬风控、单写者全序回放、Tokio 有界背压与 21 项实盘边界回归。
+          已有 Rust 基础或完成路线 A 后，从 <a href={withBase('/rust/r01-domain-modeling')} class="underline hover:text-amber-600">R01</a> 深入强类型整数刻度、L2 订单簿同步、分数双式账本、OMS 乱序状态机、独立硬风控、单写者全序回放、Tokio 有界背压与 25 项实盘边界回归。
         </p>
       </div>
     </section>
@@ -274,7 +274,7 @@ const totalChapters = RUST_CURRICULUM.length;
     };
 
     resetBtn?.addEventListener('click', () => {
-      if (window.confirm('确认清空本机所有学习进度吗？')) {
+      if (window.confirm('确认清空本机两本书的课程、实验、项目、术语、测验、错题和阅读位置记录吗？')) {
         resetProgress();
         render();
       }

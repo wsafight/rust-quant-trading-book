@@ -33,7 +33,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 Rust 的带数据枚举（Algebraic Data Types）加上编译器强制的 `match` 穷尽检查，加上按值转移所有权（Move），天生就是写 OMS 状态机的神器。
 
-下方是独立讲解枚举与所有权的简化示例，不是完整 OMS：它省略成交键、撤单在途状态，也不处理撤单后的迟到成交；完整工程 `code/src/oms.rs` 为了方便统一读取字段与执行键去重，采用扁平 `struct Order` + `OrderStatus` + `reduce()` 写法。完整状态机只忽略相同成交键且数量相同的重传；同键不同数量必须报告冲突，不能当作合法重传。撤单后的新成交仍须补记数量，而任何超额成交或零数量成交都必须返回 `Err` 拒绝，绝不能用饱和加法掩盖。
+下方是独立讲解枚举与所有权的简化示例，不是完整 OMS：它省略成交键、撤单在途状态，也不处理撤单后的迟到成交；完整工程 `code/src/oms.rs` 为了方便统一读取字段、执行键去重与区分“下单超时”和“撤单超时”，采用扁平 `struct Order` + `OrderStatus` + `cancel_pending` + `reduce()` 写法（在撤单超时 `Uncertain` 下，迟到的 `NewAck` 或部分成交都不会提前解除风险锁，且 `cancel_pending` 期间会拒收 `Reject` 防止误释敞口；`Open`/`PendingCancel` 则幂等吸收重复 `NewAck`）。完整状态机只忽略相同成交键且数量相同的重传；同键不同数量必须报告冲突，不能当作合法重传。撤单后的新成交仍须补记数量，而任何超额成交（含已全成 `Filled` 后再到的新成交）或零数量成交都必须返回 `Err` 拒绝，绝不能用饱和加法或通配符静默掩盖。
 
 <AnnotatedCode
   client:visible
@@ -58,7 +58,11 @@ pub enum OrderEvent {
 impl OrderState {
     pub fn apply(self, event: OrderEvent) -> Result<Self, &'static str> {
         match (self, event) {
-            // 终态单调不回退：忽略任何迟到事件（本简化模型不处理撤单后补记新成交）
+            // 已全成终态绝不静默吞掉新的成交回报（零量或超额成交必须报错）
+            (OrderState::Filled { .. }, OrderEvent::Fill { qty }) => {
+                Err(if qty == 0 { "zero fill" } else { "overfill" })
+            }
+            // 终态单调不回退：忽略迟到的 Ack / Timeout / Canceled（本简化模型不处理撤单后补记新成交）
             (s @ OrderState::Filled { .. }, _) | (s @ OrderState::Canceled { .. }, _) => Ok(s),
 
             // PendingNew 的全部 4 种事件显式穷尽
@@ -140,8 +144,8 @@ impl OrderState {
       id: 'r06-terminal-mono',
       match: '(s @ OrderState::Filled { .. }, _) | (s @ OrderState::Canceled { .. }, _) => Ok(s),',
       label: '单调终态不变量',
-      plain: '只要订单进入 Filled 或 Canceled，无论后面再收到什么迟到的 Ack 或 Timeout，都原样返回自身，绝不回退。',
-      guard: '彻底免疫网络乱序导致的“已成交订单被迟到回报复活成 Live 状态”的幽灵单故障。',
+      plain: '在先拦截 Filled 后的非法 Fill 之后，对于迟到的 Ack、Timeout 或 Canceled，终态原样返回自身、绝不回退。',
+      guard: '既彻底免疫网络乱序导致的“已成交订单被迟到回报复活成 Live 状态”的幽灵单故障，又绝不会把已全成后的异常超额成交悄悄吞掉。',
       firstAppearance: true,
     },
     {
@@ -178,7 +182,7 @@ impl OrderState {
 ## 4. 工程检查清单
 
 - **超时绝不等价于撤单或失败**：任何未收到终态回执的超时单必须标为 `Uncertain`，禁止策略自动重试补单。
-- **允许乱序推进，严禁终态回退**：`PendingNew` 可直接吸收 `Fill`；一旦进入 `Filled` 或 `Canceled`，对一切迟到事件免疫。
+- **允许乱序推进，严禁终态回退与静默吞超额**：`PendingNew` 可直接吸收 `Fill`；进入 `Filled` 或 `Canceled` 后对迟到的 `Ack`/`Timeout`/`Canceled` 免疫不回退，但对 `Filled` 后新到的 `Fill` 或任何超额/零量成交必须显式返回 `Err` 拒收。
 - **用所有权消费旧状态**：`apply(self, event) -> Result<Self, _>` 配合无兜底通配符的穷尽 `match`，把状态机分支遗漏留在编译期，并把超额成交在运行时显式拒收。
 
 ## 5. 本地实践：乱序回报

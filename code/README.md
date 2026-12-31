@@ -19,7 +19,7 @@ cargo bench --locked --manifest-path code/Cargo.toml --bench parse_level
 
 | 模块 | 对应章节 | 工程重点 |
 | --- | --- | --- |
-| `domain` | R01 | 强类型新类型（`PriceTicks`/`QtyLots`/`ClientOrderId`）、零浮点刻度与稳定 `ExecutionKey` |
+| `domain` | R01 | 强类型新类型（`PriceTicks`/`Quantity`/`ClientOrderId`）、零浮点刻度与稳定 `ExecutionKey` |
 | `order_book` | R02 | L2 深度不变量、增量序列号连续性检查、交叉盘口与自动作废 |
 | `ledger` | R03 | `ExecutionKey` 幂等去重、有理数均价成本、反手开平与权益恒等式 |
 | `execution` | R04 | 父单拆单、在途撤单容量守恒与 overfill 防护 |

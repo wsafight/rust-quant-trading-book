@@ -1,10 +1,7 @@
 #[test]
 fn replayer_accepts_non_ord_payloads_and_rejects_duplicates() {
     struct Tick(f64);
-    let mut replayer = SingleWriterReplayer {
-        queue: BinaryHeap::new(),
-        last_dispatched: None,
-    };
+    let mut replayer = SingleWriterReplayer::new();
     let k1 = EventKey { ts_ns: 100, source_rank: 1, seq: 1 };
     let k2 = EventKey { ts_ns: 100, source_rank: 2, seq: 2 };
     replayer.push(k2, Tick(1.5)).unwrap();
