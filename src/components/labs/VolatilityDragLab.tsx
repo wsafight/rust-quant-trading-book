@@ -47,18 +47,12 @@ export default function VolatilityDragLab() {
   }, [monthlyRollPct]);
 
   const buildPolyline = (series: number[], minV: number, maxV: number) => {
-    const step = Math.max(1, Math.floor(series.length / 80));
-    const pts: string[] = [];
-    for (let i = 0; i < series.length; i += step) {
+    // Sampling only every second point would hide the entire up/down cycle.
+    return series.map((value, i) => {
       const x = 42 + (i / (series.length - 1)) * 468;
-      const y = 18 + ((maxV - series[i]) / (maxV - minV)) * 164;
-      pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
-    }
-    const lastIdx = series.length - 1;
-    const lx = 42 + 468;
-    const ly = 18 + ((maxV - series[lastIdx]) / (maxV - minV)) * 164;
-    pts.push(`${lx.toFixed(1)},${ly.toFixed(1)}`);
-    return pts.join(' ');
+      const y = 18 + ((maxV - value) / (maxV - minV)) * 164;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
   };
 
   return (
@@ -69,7 +63,7 @@ export default function VolatilityDragLab() {
             交互体验台 · 杠杆 ETF 磨损与期货展期模拟器
           </span>
           <h3 className="text-base font-bold text-slate-900 dark:text-white m-0!">
-            标的涨跌归零，为什么 3 倍杠杆 ETF 与升水期货却一路亏钱？
+            标的回到原点，基金净值会怎样变化？
           </h3>
         </div>
         <div className="flex gap-1.5">
@@ -99,7 +93,7 @@ export default function VolatilityDragLab() {
                 : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
             }`}
           >
-            实验二：期货到期移仓损耗
+            实验二：期货价格收敛
           </button>
         </div>
       </div>
