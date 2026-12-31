@@ -25,11 +25,22 @@ export default function WorstCaseRiskLab() {
       (position > 0 && newSide === 'sell' && worstShort - newQty >= 0) ||
       (position < 0 && newSide === 'buy' && worstLong + newQty <= 0);
 
+    // Check market data freshness BEFORE Kill Switch reduce-only allowance so tripping Kill Switch
+    // can never relax a StaleMarketData rejection.
+    if (!bookFresh) {
+      return {
+        status: 'REJECT',
+        reason: 'RiskRejectReason::StaleMarketData（行情已过期：拒绝所有新单，仅放行撤单）',
+        worstLong,
+        worstShort,
+        projected,
+      };
+    }
     if (!enabled) {
       if (strictlyReducing) {
         return {
           status: 'ALLOW',
-          reason: `RiskDecision::AllowReduceOnly（Kill Switch 熔断中：仅放行不反手减仓单，最坏敞口 ${projected} 仍在零轴内）`,
+          reason: `RiskDecision::AllowReduceOnly（教学演示独立减仓通道：Kill Switch 熔断中且行情新鲜，仅放行不反手减仓单，最坏敞口 ${projected} 仍在零轴内；注：最小 Rust 引擎 code/src/risk.rs 在熔断时默认全量拒单）`,
           worstLong,
           worstShort,
           projected,
@@ -42,9 +53,6 @@ export default function WorstCaseRiskLab() {
         worstShort,
         projected,
       };
-    }
-    if (!bookFresh) {
-      return { status: 'REJECT', reason: 'RiskRejectReason::StaleMarketData（行情已过期：拒绝新开仓，仅放行撤单）', worstLong, worstShort, projected };
     }
     if (newSide === 'buy' && worstLong + newQty > MAX_ABS_POS) {
       const avail = Math.max(0, MAX_ABS_POS - worstLong);

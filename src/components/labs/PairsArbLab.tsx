@@ -80,6 +80,14 @@ export default function PairsArbLab() {
     .map((v, i) => `${i === 0 ? 'M' : 'L'} ${(i / (sim.zSeries.length - 1)) * 460 + 10} ${toY(v).toFixed(1)}`)
     .join(' ');
 
+  const eqSeries = [0, ...sim.equity];
+  const eqMin = Math.min(-100, ...eqSeries);
+  const eqMax = Math.max(100, ...eqSeries);
+  const toEqY = (v: number) => 96 - ((v - eqMin) / Math.max(1, eqMax - eqMin)) * 82;
+  const eqPathD = eqSeries
+    .map((v, i) => `${i === 0 ? 'M' : 'L'} ${(i / (eqSeries.length - 1)) * 460 + 10} ${toEqY(v).toFixed(1)}`)
+    .join(' ');
+
   return (
     <div className="my-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1621] p-5 sm:p-6 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -135,18 +143,33 @@ export default function PairsArbLab() {
         </label>
       </div>
 
-      {/* Spread Z-Score SVG */}
-      <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3 mb-4">
-        <div className="flex justify-between text-[11px] text-slate-500 mb-1 font-mono">
-          <span>Spread Z-Score 时间序列（虚线 = 开仓阈值 ±{entryZ.toFixed(1)}σ）</span>
-          <span>{regimeBreak ? '⚠ 第 18 步后发生基本面脱锚' : '正常平稳协整'}</span>
+      {/* Spread Z-Score & Cumulative Equity SVGs */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-4">
+        <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">
+          <div className="flex justify-between text-[11px] text-slate-500 mb-1 font-mono">
+            <span>Spread Z-Score（虚线 = ±{entryZ.toFixed(1)}σ）</span>
+            <span>{regimeBreak ? '⚠ 第 18 步后脱锚' : '正常平稳协整'}</span>
+          </div>
+          <svg viewBox="0 0 480 120" className="w-full h-32">
+            <line x1="10" y1={toY(0)} x2="470" y2={toY(0)} stroke="#64748b" strokeDasharray="3 3" strokeOpacity="0.45" />
+            <line x1="10" y1={toY(entryZ)} x2="470" y2={toY(entryZ)} stroke="#f43f5e" strokeDasharray="4 4" strokeOpacity="0.65" />
+            <line x1="10" y1={toY(-entryZ)} x2="470" y2={toY(-entryZ)} stroke="#10b981" strokeDasharray="4 4" strokeOpacity="0.65" />
+            <path d={pathD} fill="none" stroke={regimeBreak ? '#f43f5e' : '#38bdf8'} strokeWidth="2.5" strokeLinejoin="round" />
+          </svg>
         </div>
-        <svg viewBox="0 0 480 120" className="w-full h-32">
-          <line x1="10" y1={toY(0)} x2="470" y2={toY(0)} stroke="#64748b" strokeDasharray="3 3" strokeOpacity="0.45" />
-          <line x1="10" y1={toY(entryZ)} x2="470" y2={toY(entryZ)} stroke="#f43f5e" strokeDasharray="4 4" strokeOpacity="0.65" />
-          <line x1="10" y1={toY(-entryZ)} x2="470" y2={toY(-entryZ)} stroke="#10b981" strokeDasharray="4 4" strokeOpacity="0.65" />
-          <path d={pathD} fill="none" stroke={regimeBreak ? '#f43f5e' : '#38bdf8'} strokeWidth="2.5" strokeLinejoin="round" />
-        </svg>
+
+        <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">
+          <div className="flex justify-between text-[11px] text-slate-500 mb-1 font-mono">
+            <span>策略累计盈亏曲线（零轴基准 = $0）</span>
+            <span className={sim.finalPnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}>
+              终值 {sim.finalPnl >= 0 ? `+$${sim.finalPnl.toFixed(0)}` : `-$${Math.abs(sim.finalPnl).toFixed(0)}`}
+            </span>
+          </div>
+          <svg viewBox="0 0 480 110" className="w-full h-32">
+            <line x1="10" y1={toEqY(0)} x2="470" y2={toEqY(0)} stroke="#64748b" strokeDasharray="3 3" strokeOpacity="0.55" />
+            <path d={eqPathD} fill="none" stroke={sim.finalPnl >= 0 ? '#10b981' : '#f43f5e'} strokeWidth="2.5" strokeLinejoin="round" />
+          </svg>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

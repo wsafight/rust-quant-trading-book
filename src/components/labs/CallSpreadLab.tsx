@@ -3,7 +3,7 @@ import { markLabComplete } from '../../lib/progress';
 
 export default function CallSpreadLab() {
   return (
-    <StudyLab title="双腿到期损益" onComplete={() => markLabComplete('20c-vertical-call-spread')}
+    <StudyLab title="双腿到期损益（买 K₁=100 看涨，卖 K₂=110 看涨）" onComplete={() => markLabComplete('20c-vertical-call-spread')}
       controls={[
         ['标的到期价', 80, 130, 106],
         ['净支出', 1, 9, 3, 0.5],

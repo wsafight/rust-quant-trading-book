@@ -5,14 +5,19 @@ import { study } from '../../lib/trend';
 export default function StudyReportLab() {
   const [note, setNote] = useState('');
   const result = study();
+  let pos = 0;
+  const rowsWithPos = result.log.map(r => {
+    pos += r.change;
+    return `|${r.day}|${r.close}|${r.change}|${r.fee}|${r.equity}|${pos}|`;
+  });
   const report = [
     '# 双均线研究记录 · trend.csv v1（24 日合成教学数据）',
     '初始 1000 元，快 2 慢 5，严格大于时持有一手，否则空仓。次日收盘成交，单边 10 bps，期末按市值。',
     `开发末值 ${result.split}，验证段 ${((result.end / result.split - 1) * 100).toFixed(2)}%，现金 0%，本次未支持假设。`,
     `成交 ${result.fills.length} 次，费用 ${result.fees}，期末 ${result.end}，最大回撤 ${(100 * result.maxDrawdown).toFixed(4)}%。`,
     `局限与下次实验：${note.replace(/[<>]/g, '')}`, '',
-    '|日|收盘|交易数量|费用|权益|', '|---:|---:|---:|---:|---:|',
-    ...result.log.map(r => `|${r.day}|${r.close}|${r.change}|${r.fee}|${r.equity}|`),
+    '|日|收盘|交易数量|费用|权益|期末持仓|', '|---:|---:|---:|---:|---:|---:|',
+    ...rowsWithPos,
   ].join('\n');
   return <section className="my-6 grid gap-4 rounded-xl border border-teal-500/40 p-5">
     <label>写下一个局限和下一步验证方式（仅本页，刷新前请下载）

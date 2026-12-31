@@ -12,7 +12,7 @@ const STEPS = {
     { t: 'seq=1 (100ns)', actor: '单写者队列', action: '出队事件 #1：BookDelta(best_bid=100.00)，更新本地 Book', bug: false },
     { t: 'seq=2 (105ns)', actor: '单写者队列', action: '出队事件 #2：Fill(+5)，原子更新本地 Position=5', bug: false },
     { t: 'seq=3 (108ns)', actor: '单写者队列', action: '出队事件 #3：StrategyTick，在同一线程看到一致的 (Book, Pos=5)，跳过加仓', bug: false },
-    { t: 'seq=4 (回放)', actor: 'Replay 引擎', action: '✓ 用同一组 (at_ns, priority, local_sequence) 与相同初态复核派发顺序。', bug: false },
+    { t: 'seq=4 (回放)', actor: 'Replay 引擎', action: '✓ 实盘按消费序 WAL（离线多源仿真按 (at_ns, priority, local_sequence)）与相同初态 100% 复现派发顺序。', bug: false },
   ],
 };
 
@@ -43,7 +43,7 @@ export default function SingleWriterReplayLab() {
             onClick={() => handleMode('rwlock')}
             className={`rounded-lg px-2.5 py-1 font-medium cursor-pointer ${mode === 'rwlock' ? 'bg-rose-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}
           >
-            Arc&lt;RwLock&gt; 多线程共享锁
+            多线程共享锁（分锁读写）
           </button>
           <button
             type="button"

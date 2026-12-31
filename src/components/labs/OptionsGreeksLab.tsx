@@ -46,7 +46,17 @@ export default function OptionsGreeksLab() {
 
     const sign = shortPosition ? -1 : 1;
     // Delta-hedged portfolio at entry: sign * (Call(S) - Call(100)) - sign * entryDelta * (S - 100)
-    const hedgedPnl = sign * (callPrice - entryCall) - sign * entryDelta * (spot - s0);
+    const calcHedgedPnl = (sVal: number) => {
+      const d1s = (Math.log(sVal / strike) + 0.5 * sigma * sigma * t) / (sigma * sqrtT);
+      const d2s = d1s - sigma * sqrtT;
+      const cVal = sVal * normCdf(d1s) - strike * normCdf(d2s);
+      return sign * (cVal - entryCall) - sign * entryDelta * (sVal - s0);
+    };
+    const hedgedPnl = calcHedgedPnl(spot);
+    const curvePoints = Array.from({ length: 51 }, (_, idx) => {
+      const sVal = 75 + idx;
+      return { s: sVal, pnl: calcHedgedPnl(sVal) };
+    });
 
     return {
       callPrice,
@@ -56,8 +66,18 @@ export default function OptionsGreeksLab() {
       theta: sign * theta,
       hedgedPnl,
       neededHedgeDelta: -sign * (delta - entryDelta),
+      curvePoints,
     };
   }, [spot, strike, ivPct, daysToExpiry, shortPosition]);
+
+  const pnlVals = bs.curvePoints.map((p) => p.pnl);
+  const pnlMin = Math.min(-2, ...pnlVals);
+  const pnlMax = Math.max(2, ...pnlVals);
+  const toCurveX = (sVal: number) => 40 + ((sVal - 75) / 50) * 430;
+  const toCurveY = (v: number) => 112 - ((v - pnlMin) / Math.max(1, pnlMax - pnlMin)) * 96;
+  const curvePath = bs.curvePoints
+    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${toCurveX(p.s).toFixed(1)} ${toCurveY(p.pnl).toFixed(1)}`)
+    .join(' ');
 
   return (
     <div className="my-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1621] p-5 sm:p-6 shadow-sm">
@@ -144,6 +164,26 @@ export default function OptionsGreeksLab() {
         </div>
       </div>
 
+      {/* Hedged PnL Convexity Curve */}
+      <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3 mb-4">
+        <div className="flex flex-wrap justify-between gap-2 text-[11px] text-slate-500 mb-1 font-mono">
+          <span>
+            Delta 初始对冲后组合盈亏曲线（S = $75 ~ $125，{shortPosition ? 'Short Gamma 向下弯曲' : 'Long Gamma 向上微笑'}）
+          </span>
+          <span>当前 S=${spot} · PnL {bs.hedgedPnl >= 0 ? `+$${bs.hedgedPnl.toFixed(2)}` : `-$${Math.abs(bs.hedgedPnl).toFixed(2)}`}</span>
+        </div>
+        <svg viewBox="0 0 490 128" className="w-full h-32 select-none">
+          <line x1="40" y1={toCurveY(0)} x2="470" y2={toCurveY(0)} stroke="#64748b" strokeDasharray="3 3" strokeOpacity="0.6" />
+          <line x1={toCurveX(100)} y1="12" x2={toCurveX(100)} y2="114" stroke="#94a3b8" strokeDasharray="2 3" strokeOpacity="0.5" />
+          <text x="34" y={toCurveY(0) + 3} textAnchor="end" className="fill-slate-400 text-[9px] font-mono">$0</text>
+          <text x={toCurveX(75)} y="124" textAnchor="middle" className="fill-slate-400 text-[9px] font-mono">$75</text>
+          <text x={toCurveX(100)} y="124" textAnchor="middle" className="fill-slate-400 text-[9px] font-mono">K=$100</text>
+          <text x={toCurveX(125)} y="124" textAnchor="middle" className="fill-slate-400 text-[9px] font-mono">$125</text>
+          <path d={curvePath} fill="none" stroke={shortPosition ? '#f43f5e' : '#10b981'} strokeWidth="2.5" strokeLinejoin="round" />
+          <circle cx={toCurveX(spot)} cy={toCurveY(bs.hedgedPnl)} r="4.5" fill={bs.hedgedPnl >= 0 ? '#10b981' : '#f43f5e'} stroke="#fff" strokeWidth="1.5" />
+        </svg>
+      </div>
+
       <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div>
           <span className="text-slate-500">Delta 初始对冲后的组合净 PnL：</span>
@@ -154,7 +194,9 @@ export default function OptionsGreeksLab() {
         <div className="font-mono text-slate-600 dark:text-slate-300">
           需补对冲现货：
           <span className="font-bold text-amber-600 dark:text-amber-400 ml-1">
-            {bs.neededHedgeDelta >= 0 ? `买入 +${bs.neededHedgeDelta.toFixed(2)}` : `卖出 ${bs.neededHedgeDelta.toFixed(2)}`} 份标的
+            {bs.neededHedgeDelta >= 0
+              ? `买入 ${bs.neededHedgeDelta.toFixed(2)}`
+              : `卖出 ${Math.abs(bs.neededHedgeDelta).toFixed(2)}`} 份标的
           </span>
         </div>
       </div>

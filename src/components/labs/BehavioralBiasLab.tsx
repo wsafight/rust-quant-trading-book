@@ -87,7 +87,7 @@ export default function BehavioralBiasLab() {
             交互体验台 · 人性偏差 vs 机械规则 60 局对决
           </span>
           <h3 className="text-base font-bold text-slate-900 dark:text-white m-0!">
-            为什么手动交易“胜率高达 75%”，净值却输给胜率 52% 的冷血程序？
+            为什么手动交易“胜率高达 70%+”，净值却输给胜率 55% 的冷血程序？
           </h3>
         </div>
         <button
@@ -121,7 +121,7 @@ export default function BehavioralBiasLab() {
             type="range"
             min={0}
             max={100}
-            step={10}
+            step={5}
             value={earlyTakeProfit}
             onChange={(e) => {
               setEarlyTakeProfit(Number(e.target.value));
@@ -148,7 +148,7 @@ export default function BehavioralBiasLab() {
             type="range"
             min={0}
             max={100}
-            step={10}
+            step={5}
             value={holdLoserBias}
             onChange={(e) => {
               setHoldLoserBias(Number(e.target.value));

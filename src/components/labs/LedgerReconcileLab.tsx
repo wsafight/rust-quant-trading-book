@@ -158,7 +158,7 @@ export default function LedgerReconcileLab() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono">
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">
             <div className="text-[11px] font-sans text-slate-500">现金余额 (Cash)</div>
-            <div className="mt-1 text-base font-bold text-slate-900 dark:text-white">${state.cash.toFixed(1)}</div>
+            <div className="mt-1 text-base font-bold text-slate-900 dark:text-white">¥{state.cash.toFixed(1)}</div>
           </div>
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">
             <div className="text-[11px] font-sans text-slate-500">净持仓 / 持仓均价</div>
@@ -168,14 +168,20 @@ export default function LedgerReconcileLab() {
           </div>
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">
             <div className="text-[11px] font-sans text-slate-500">已实现 / 未实现 PnL</div>
-            <div className="mt-1 text-sm font-bold text-emerald-600 dark:text-emerald-400">
-              {state.realizedPnl.toFixed(1)} / {unrealized.toFixed(1)}
+            <div className="mt-1 text-sm font-bold">
+              <span className={state.realizedPnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
+                {state.realizedPnl.toFixed(1)}
+              </span>
+              <span className="text-slate-400"> / </span>
+              <span className={unrealized >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
+                {unrealized.toFixed(1)}
+              </span>
             </div>
           </div>
           <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/8 p-3">
             <div className="text-[11px] font-sans text-slate-500">总权益 (Mark={state.markPrice})</div>
             <div className="mt-1 text-base font-bold text-emerald-700 dark:text-emerald-300">
-              ${equityByBook.toFixed(1)}
+              ¥{equityByBook.toFixed(1)}
             </div>
           </div>
         </div>

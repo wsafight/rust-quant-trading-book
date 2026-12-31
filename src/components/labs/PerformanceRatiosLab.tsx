@@ -3,9 +3,9 @@ import { markLabComplete } from '../../lib/progress';
 
 export default function PerformanceRatiosLab() {
   return (
-    <StudyLab title="十二个月的绩效对照" onComplete={() => markLabComplete('06d-performance-ratios')}
+    <StudyLab title="十二个月的绩效对照（第 6 月固定为 −跌幅，0% 即平盘）" onComplete={() => markLabComplete('06d-performance-ratios')}
       controls={[
-        ['其余月份收益 (%)', 0, 6, 2, 0.5],
+        ['其余 11 个月收益 (%)', 0, 6, 2, 0.5],
         ['第六月跌幅 (%)', 0, 50, 12],
       ]}>
       {([a, b]) => {

@@ -176,7 +176,7 @@ export default function MarketDataSyncLab() {
             ⚡ 注入盘口倒挂
           </button>
           <button type="button" onClick={injectClockLag} className="rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 px-3 py-1.5 text-amber-800 dark:text-amber-300 cursor-pointer">
-            ⚡ 注入行情卡顿 (2.4s)
+            ⚡ 注入行情卡顿 (2.5s)
           </button>
           <button type="button" onClick={resyncSnapshot} className="rounded-lg bg-sky-600 hover:bg-sky-500 px-3 py-1.5 text-white font-semibold cursor-pointer">
             ↻ 拉取全量 Snapshot 重建

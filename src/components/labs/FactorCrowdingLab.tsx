@@ -157,12 +157,12 @@ export default function FactorCrowdingLab() {
           </span>
         </div>
 
-        <div className="grid grid-cols-5 gap-2 sm:gap-3 items-end h-44 pt-4">
+        <div className="grid grid-cols-5 gap-2 sm:gap-3 pt-2">
           {buckets.map((b, idx) => {
-            const absH = Math.min(100, Math.abs(b.value) * 4.2);
+            const halfPct = Math.min(100, Math.abs(b.value) * 4.2);
             const pos = b.value >= 0;
             return (
-              <div key={b.label} className="flex flex-col items-center justify-end h-full gap-1.5">
+              <div key={b.label} className="flex flex-col items-center gap-1.5">
                 <span
                   className={`font-mono text-[11px] font-bold ${
                     pos
@@ -173,19 +173,30 @@ export default function FactorCrowdingLab() {
                   {b.value >= 0 ? '+' : ''}
                   {b.value.toFixed(1)}%
                 </span>
-                <div className="w-full max-w-14 h-28 flex items-end justify-center bg-slate-200/40 dark:bg-slate-800/40 rounded-lg overflow-hidden p-1">
-                  <div
-                    className={`w-full rounded-md transition-all duration-300 ${
-                      !pos
-                        ? 'bg-rose-500'
-                        : idx === 4
-                          ? 'bg-emerald-500'
-                          : idx === 0
-                            ? 'bg-slate-400'
-                            : 'bg-sky-500/80'
-                    }`}
-                    style={{ height: `${Math.max(8, absH)}%` }}
-                  />
+                {/* Bidirectional zero-centered bar track: positive grows up, negative drops down */}
+                <div className="w-full max-w-14 h-36 flex flex-col bg-slate-200/40 dark:bg-slate-800/40 rounded-lg overflow-hidden p-1">
+                  <div className="flex-1 flex items-end justify-center border-b border-slate-400/70 dark:border-slate-500/70">
+                    {pos && (
+                      <div
+                        className={`w-full rounded-t-md transition-all duration-300 ${
+                          idx === 4
+                            ? 'bg-emerald-500'
+                            : idx === 0
+                              ? 'bg-slate-400'
+                              : 'bg-sky-500/80'
+                        }`}
+                        style={{ height: `${Math.max(8, halfPct)}%` }}
+                      />
+                    )}
+                  </div>
+                  <div className="flex-1 flex items-start justify-center">
+                    {!pos && (
+                      <div
+                        className="w-full rounded-b-md transition-all duration-300 bg-rose-500"
+                        style={{ height: `${Math.max(8, halfPct)}%` }}
+                      />
+                    )}
+                  </div>
                 </div>
                 <span className="text-[10px] sm:text-[11px] text-slate-600 dark:text-slate-300 text-center leading-tight">
                   {b.label}

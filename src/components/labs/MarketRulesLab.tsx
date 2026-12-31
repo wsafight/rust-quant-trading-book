@@ -51,7 +51,9 @@ export default function MarketRulesLab() {
           detail:
             dropPct >= 10
               ? `假设冲击达到 10% 后封住跌停板，即便你设了 -${stopLossPct}% 止损也根本卖不出去；次日集合竞价往往继续低开（模拟总跌 -${aStockNextDayDrop.toFixed(1)}%），再扣卖出印花税和佣金。`
-              : `上午刚买完受 T+1 限制当天不能卖出，只能眼睁睁看着价格跌破 -${stopLossPct}% 止损线，次日开盘才能砍仓。`,
+              : dropPct < stopLossPct
+                ? `假设当日冲击（-${dropPct}%）尚未触及 -${stopLossPct}% 止损线，但受 T+1 限制当天无法主动离场，仍需承担次日开盘低开风险（模拟总跌 -${aStockNextDayDrop.toFixed(1)}%）。`
+                : `上午刚买完受 T+1 限制当天不能卖出，只能眼睁睁看着价格跌破 -${stopLossPct}% 止损线，次日开盘才能砍仓（模拟总跌 -${aStockNextDayDrop.toFixed(1)}%）。`,
           frictionNote: '策略启示：A 股个股绝不能假设盘中可以随时无痛日内止损。',
         },
         {
@@ -95,8 +97,10 @@ export default function MarketRulesLab() {
     const totalRoundTrips = dailyRoundTrips * days;
     const totalNotional = PRINCIPAL * 2 * totalRoundTrips; // buy + sell notional
 
-    // A-share stock: cannot T+0 on same position; at best 0.5 round trip/day (T+1 buy today sell tomorrow)
-    const aShareFeasibleTrips = Math.min(totalRoundTrips, days / 2);
+    // A-share stock: shares are T+1, while sale proceeds are available T+0 for buying again.
+    // Over 20 trading days, one pool of capital can buy Day 1, sell+rebuy Day 2..19, and sell Day 20 => at most days - 1 = 19 round trips.
+    const aShareMaxTrips = days - 1;
+    const aShareFeasibleTrips = Math.min(totalRoundTrips, aShareMaxTrips);
     const aShareFeeRate = 0.00015 * 2 + 0.0005 + 0.0008; // comm*2 + stamp duty(5bps sell) + spread/slippage
     const aShareCost = PRINCIPAL * aShareFeasibleTrips * aShareFeeRate;
 
@@ -116,9 +120,9 @@ export default function MarketRulesLab() {
         tags: ['无法当日 T+0', '卖出印花税 5 bps'],
         accent: 'border-rose-500/35 bg-rose-500/5',
         canExitSameDay: false,
-        headline: `策略受 T+1 阻塞（20 天最多完整倒手 10 次）`,
+        headline: `策略受 T+1 阻塞（20 天最多完整倒手 ${aShareMaxTrips} 次）`,
         lossOrCostYuan: aShareCost,
-        detail: `你计划 20 天做 ${totalRoundTrips} 个来回，但受 T+1 限制同一份资金根本做不到日内多次买卖；即使降频到 10 个来回，光印花税 + 佣金 + 滑点也需约 ¥${Math.round(aShareCost).toLocaleString()}。`,
+        detail: `你计划 20 天做 ${totalRoundTrips} 个来回，但受股份 T+1 限制（卖出资金虽可当日再买，但新买股份须次日才能卖），同一份资金 20 天最多降频到 ${aShareFeasibleTrips} 个来回；即便如此，光印花税 + 佣金 + 滑点也需约 ¥${Math.round(aShareCost).toLocaleString()}。`,
         frictionNote: '结论：高换手日内策略在 A 股个股上几乎天然受限（除非用底仓做日内回转 T0）。',
       },
       {

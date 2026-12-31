@@ -115,7 +115,9 @@ export default function KellyDrawdownLab() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">
             <div className="text-[11px] text-slate-500">当前仓位比例 f</div>
-            <div className="mt-1 font-mono text-base font-bold text-slate-900 dark:text-white">{(sim.f * 100).toFixed(1)}%</div>
+            <div className="mt-1 font-mono text-base font-bold text-slate-900 dark:text-white">
+              {(sim.f * 100).toFixed(1)}%{sim.fullKelly * kellyMult > 0.95 ? '（95% 上限）' : ''}
+            </div>
           </div>
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">
             <div className="text-[11px] text-slate-500">复利对数增长率 g(f)</div>

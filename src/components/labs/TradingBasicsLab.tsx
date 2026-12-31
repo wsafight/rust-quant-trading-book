@@ -16,8 +16,9 @@ export default function TradingBasicsLab() {
     const feeCost = positionValue * ((feeBps * 2) / 10000);
     const netPnl = rawPnl - feeCost;
     const remaining = Math.max(0, principal + netPnl);
-    const liquidated = principal + netPnl <= principal * 0.05;
-    const liqMovePct = (95 / leverage - (feeBps * 2) / 100).toFixed(1);
+    const unleveredLong = leverage === 1 && direction === 'long';
+    const liquidated = !unleveredLong && principal + netPnl <= principal * 0.05;
+    const liqMovePct = unleveredLong ? null : (95 / leverage - (feeBps * 2) / 100).toFixed(1);
     const oneBpsMoney = (positionValue / 10000).toFixed(2);
     return {
       positionValue,
@@ -28,6 +29,7 @@ export default function TradingBasicsLab() {
       liquidated,
       liqMovePct,
       oneBpsMoney,
+      unleveredLong,
     };
   }, [principal, leverage, direction, priceMovePct, feeBps]);
 
@@ -207,7 +209,7 @@ export default function TradingBasicsLab() {
             {stats.liquidated ? '触及模拟强平线' : `¥${stats.remaining.toFixed(0)}` }
           </div>
           <div className="text-[10px] text-slate-400 mt-0.5">
-            反向波动 {stats.liqMovePct}% 触发强平
+            {stats.unleveredLong ? '无杠杆现货不会触发借贷强平' : `反向波动 ${stats.liqMovePct}% 触发强平`}
           </div>
         </div>
       </div>

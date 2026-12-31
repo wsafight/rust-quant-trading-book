@@ -99,7 +99,7 @@ export default function RateGravityLab() {
               央行 / 10 年国债无风险基准利率（基准 3.0%）
             </span>
             <span className="font-mono text-sm font-bold text-sky-600 dark:text-sky-400">
-              {rate.toFixed(1)}%（{rate > BASE_RATE ? `加息 +${(rate - BASE_RATE).toFixed(1)}%` : rate < BASE_RATE ? `降息 ${(rate - BASE_RATE).toFixed(1)}%` : '基准'}）
+              {rate.toFixed(2)}%（{rate > BASE_RATE ? `加息 +${(rate - BASE_RATE).toFixed(2)}%` : rate < BASE_RATE ? `降息 ${(rate - BASE_RATE).toFixed(2)}%` : '基准'}）
             </span>
           </div>
           <input
@@ -118,7 +118,7 @@ export default function RateGravityLab() {
 
         <div className="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 px-3 py-2 text-xs text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-2">
           <span>
-            <strong>折现率直观体检：</strong>在 {rate.toFixed(1)}% 利率下，承诺 <strong>10 年后才给你的 100 块钱</strong>，放到今天只值：
+            <strong>折现率直观体检：</strong>在 {rate.toFixed(2)}% 利率下，承诺 <strong>10 年后才给你的 100 块钱</strong>，放到今天只值：
           </span>
           <span className="font-mono text-sm font-bold text-violet-600 dark:text-violet-400">
             ¥{pv10Yr.toFixed(1)}

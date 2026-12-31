@@ -85,11 +85,12 @@ export default function AlphaDecayMonitorLab() {
     const finalLive = liveNav[steps];
     const finalLower = lower95[steps];
     const breached = finalLive < finalLower;
+    const firstBreachIdx = liveNav.findIndex((v, i) => i > 0 && v < lower95[i]);
 
     const minV = Math.floor(Math.min(72, ...lower95, ...liveNav) / 5) * 5;
     const maxV = Math.ceil(Math.max(125, ...upper95, ...liveNav) / 5) * 5;
 
-    return { expMid, upper95, lower95, liveNav, finalLive, finalLower, breached, minV, maxV };
+    return { expMid, upper95, lower95, liveNav, finalLive, finalLower, breached, firstBreachIdx, minV, maxV };
   }, [active, extraSlippageBps]);
 
   const xy = (idx: number, val: number) => {
@@ -231,6 +232,10 @@ export default function AlphaDecayMonitorLab() {
             strokeLinejoin="round"
             points={sim.liveNav.map((v, i) => xy(i, v)).join(' ')}
           />
+          {sim.firstBreachIdx > 0 && (() => {
+            const [cx, cy] = xy(sim.firstBreachIdx, sim.liveNav[sim.firstBreachIdx]).split(',');
+            return <circle cx={cx} cy={cy} r={4.5} fill="#f43f5e" stroke="#fff" strokeWidth={1.5} />;
+          })()}
         </svg>
       </div>
 
@@ -239,6 +244,7 @@ export default function AlphaDecayMonitorLab() {
         <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
           <span>
             {sim.breached ? '警报：期末模拟净值跌穿 95% 预测带下沿' : active.verdict}
+            {sim.firstBreachIdx > 0 && `（首次触线：第 ${sim.firstBreachIdx} 天）`}
           </span>
           <span className="font-mono">
             60 天模拟 {sim.finalLive.toFixed(1)} vs 警报下沿 {sim.finalLower.toFixed(1)}

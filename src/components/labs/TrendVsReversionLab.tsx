@@ -7,17 +7,17 @@ const SCRIPTS: Array<{ id: MarketScript; label: string; desc: string }> = [
   {
     id: 'chop',
     label: '长期宽幅震荡市',
-    desc: '价格在 95~105 区间反复拉锯 60 期：网格/反转天天吃差价，趋势策略反复假突破挨耳光。',
+    desc: '价格在 97~103 区间高频拉锯 60 期：网格/反转高胜率反复吃差价，趋势策略频繁假突破挨耳光。',
   },
   {
     id: 'breakout-crash',
     label: '先震荡 → 突发单边大崩盘',
-    desc: '前 35 期温柔震荡让人放松警惕，第 36 期突然一路暴跌 -42%：反转策略接飞刀腰斩，趋势策略反手做空暴赚！',
+    desc: '前 35 期温柔震荡让人放松警惕，第 36 期突然一路暴跌约 -46%：反转策略前面连赢十余笔，却在最后单边接飞刀腰斩；趋势策略前面屡屡小亏，一笔顺势做空反杀暴赚！',
   },
   {
     id: 'multi-wave',
     label: '大牛大熊多轮趋势',
-    desc: '先单边暴涨 +50%，再深度回调 -35%：趋势策略吃满大波段，静态反转早早卖飞或深套。',
+    desc: '先单边暴涨约 +48%，再深度回调约 -34%：趋势策略吃满两轮大波段，静态反转早早逆势扛单深套。',
   },
 ];
 
@@ -58,10 +58,12 @@ export default function TrendVsReversionLab() {
     const trendNav: number[] = [100];
     const revNav: number[] = [100];
 
-    let trendWins = 0;
-    let trendTotal = 0;
-    let revWins = 0;
-    let revTotal = 0;
+    let trendTradeWins = 0;
+    let trendTrades = 0;
+    let trendTradeNavStart = 100;
+    let revTradeWins = 0;
+    let revTrades = 0;
+    let revTradeNavStart = 100;
     let prevTrendPos = 0;
     let prevRevPos = 0;
 
@@ -75,12 +77,16 @@ export default function TrendVsReversionLab() {
         if (prices[i - 1] > ma * 1.008) trendPos = 1;
         else if (prices[i - 1] < ma * 0.992) trendPos = -1;
       }
+      // Close completed trend round-trip whenever direction flips or goes flat
+      if (prevTrendPos !== 0 && Math.sign(trendPos) !== Math.sign(prevTrendPos)) {
+        trendTrades += 1;
+        if (trendNav[i - 1] > trendTradeNavStart) trendTradeWins += 1;
+      }
+      if (trendPos !== 0 && Math.sign(trendPos) !== Math.sign(prevTrendPos)) {
+        trendTradeNavStart = trendNav[i - 1];
+      }
       const tFee = Math.abs(trendPos - prevTrendPos) * 0.0005;
       const tPnl = trendPos * ret - tFee;
-      if (trendPos !== 0) {
-        trendTotal += 1;
-        if (tPnl > 0) trendWins += 1;
-      }
       trendNav.push(Math.max(15, trendNav[i - 1] * (1 + tPnl)));
       prevTrendPos = trendPos;
 
@@ -93,14 +99,27 @@ export default function TrendVsReversionLab() {
       let revPos = 0;
       if (dev < -0.01) revPos = Math.min(2.0, Math.abs(dev) * 20); // scale in on dips
       else if (dev > 0.01) revPos = -Math.min(1.5, dev * 18);
+      if (prevRevPos !== 0 && Math.sign(revPos) !== Math.sign(prevRevPos)) {
+        revTrades += 1;
+        if (revNav[i - 1] > revTradeNavStart) revTradeWins += 1;
+      }
+      if (revPos !== 0 && Math.sign(revPos) !== Math.sign(prevRevPos)) {
+        revTradeNavStart = revNav[i - 1];
+      }
       const rFee = Math.abs(revPos - prevRevPos) * 0.0005;
       const rPnl = revPos * ret - rFee;
-      if (revPos !== 0) {
-        revTotal += 1;
-        if (rPnl > 0) revWins += 1;
-      }
       revNav.push(Math.max(15, revNav[i - 1] * (1 + rPnl)));
       prevRevPos = revPos;
+    }
+
+    // Mark-to-market any open trade at the end of the 60-bar window
+    if (prevTrendPos !== 0) {
+      trendTrades += 1;
+      if (trendNav[trendNav.length - 1] > trendTradeNavStart) trendTradeWins += 1;
+    }
+    if (prevRevPos !== 0) {
+      revTrades += 1;
+      if (revNav[revNav.length - 1] > revTradeNavStart) revTradeWins += 1;
     }
 
     const calcMaxDd = (arr: number[]) => {
@@ -125,8 +144,10 @@ export default function TrendVsReversionLab() {
       revNav,
       trendFinal: trendNav[trendNav.length - 1],
       revFinal: revNav[revNav.length - 1],
-      trendWinRate: trendTotal > 0 ? (trendWins / trendTotal) * 100 : 0,
-      revWinRate: revTotal > 0 ? (revWins / revTotal) * 100 : 0,
+      trendWinRate: trendTrades > 0 ? (trendTradeWins / trendTrades) * 100 : 0,
+      revWinRate: revTrades > 0 ? (revTradeWins / revTrades) * 100 : 0,
+      trendTrades,
+      revTrades,
       trendDd: calcMaxDd(trendNav),
       revDd: calcMaxDd(revNav),
       minNav,
@@ -273,7 +294,7 @@ export default function TrendVsReversionLab() {
             {(sim.trendFinal - 100).toFixed(1)}%）
           </div>
           <div className="text-slate-600 dark:text-slate-300 font-mono">
-            胜率 {sim.trendWinRate.toFixed(0)}% · 最大回撤 -{sim.trendDd.toFixed(1)}%
+            笔数胜率 {sim.trendWinRate.toFixed(0)}%（共 {sim.trendTrades} 笔）· 最大回撤 -{sim.trendDd.toFixed(1)}%
           </div>
         </div>
 
@@ -291,7 +312,7 @@ export default function TrendVsReversionLab() {
             {(sim.revFinal - 100).toFixed(1)}%）
           </div>
           <div className="text-slate-600 dark:text-slate-300 font-mono">
-            胜率 {sim.revWinRate.toFixed(0)}% · 最大回撤 -{sim.revDd.toFixed(1)}%
+            笔数胜率 {sim.revWinRate.toFixed(0)}%（共 {sim.revTrades} 笔）· 最大回撤 -{sim.revDd.toFixed(1)}%
           </div>
         </div>
       </div>

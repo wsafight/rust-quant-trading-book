@@ -96,6 +96,13 @@ function reduceOrder(
               ? `撤单前已在交易所全额成交（CumQty=${next.totalQty}）：补记迟到成交并修正终态为 Filled（实盘需以 CancelAck 携带的最终 CumQty 核对后方可释放敞口）`
               : `累计成交达到总量 ${next.totalQty}，进入终态 Filled`,
         };
+      } else if (previousStatus === 'Uncertain') {
+        next.status = 'Uncertain';
+        return {
+          ok: true,
+          next,
+          note: `超时未知期间记录部分成交 +${event.qty}（当前 filled_qty=${attempted}），其余 ${next.totalQty - attempted} 份终态仍未知，继续保持 Uncertain 锁！`,
+        };
       } else if (previousStatus === 'Cancelled') {
         next.status = 'Cancelled';
         return { ok: true, next, note: '撤单回报早于成交到达：补记缺失成交量（按交易所最终 CumQty 对账），保持终态 Cancelled' };
@@ -129,6 +136,8 @@ function reduceOrder(
         };
       }
       if (
+        next.status === 'Open' ||
+        next.status === 'PendingCancel' ||
         next.status === 'PartiallyFilled' ||
         next.status === 'Filled' ||
         next.status === 'Cancelled'
@@ -136,18 +145,26 @@ function reduceOrder(
         return {
           ok: true,
           next,
-          note: `Fill/Cancel 先于 NewAck 到达：吸收迟到确认，绝不回退 ${next.status}`,
+          note: `幂等吸收迟到/重传的 NewAck，绝不回退 ${next.status}`,
         };
       }
       return { ok: false, error: `ReduceError::IllegalTransition（${next.status} 不接受 NewAck）` };
     }
 
     case 'Reject': {
-      if ((next.status === 'PendingNew' || next.status === 'Uncertain') && next.filledQty === 0) {
+      if (
+        (next.status === 'PendingNew' || (next.status === 'Uncertain' && !next.cancelPending)) &&
+        next.filledQty === 0
+      ) {
         next.status = 'Rejected';
         return { ok: true, next, note: '交易所明确拒单且 0 成交，安全解除在途敞口' };
       }
-      return { ok: false, error: 'ReduceError::IllegalTransition（仅 0 成交的 PendingNew/Uncertain 可被拒单）' };
+      return {
+        ok: false,
+        error: next.cancelPending
+          ? 'ReduceError::IllegalTransition（撤单超时 Uncertain 不可接受下单 Reject 释放敞口，需等待 CancelAck 或对账）'
+          : 'ReduceError::IllegalTransition（仅 0 成交的 PendingNew / 下单超时 Uncertain 可被拒单）',
+      };
     }
 
     case 'CancelRequested': {

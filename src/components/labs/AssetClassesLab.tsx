@@ -31,11 +31,11 @@ const SCENARIOS: Scenario[] = [
   {
     id: 'sideways',
     label: '震荡磨底',
-    desc: '指数一年原地踏步，但国债票息和红利股息照常落袋。',
+    desc: '大盘全年微跌拉锯（-4%），债息与红利现金流帮助缓冲净值回撤。',
     bondPrice: 1.2,
     bondYield: 2.4,
     dividendPrice: -1.0,
-    dividendYield: 5.0,
+    dividendYield: 4.8,
     indexPrice: -4.0,
     indexYield: 1.5,
     leveragedSpotMove: -6.0,
@@ -47,19 +47,19 @@ const SCENARIOS: Scenario[] = [
     bondPrice: 5.5,
     bondYield: 2.4,
     dividendPrice: -11.0,
-    dividendYield: 5.2,
+    dividendYield: 4.5,
     indexPrice: -25.0,
-    indexYield: 1.5,
+    indexYield: 1.3,
     leveragedSpotMove: -22.0,
   },
   {
     id: 'rate-cut',
     label: '降息放水',
-    desc: '央行降息刺激经济，国债与股票双牛，杠杆收益被剧烈放大。',
+    desc: '央行降息刺激经济，存量老国债票息不变且债价大涨，股票与杠杆弹性放大。',
     bondPrice: 6.2,
-    bondYield: 2.2,
+    bondYield: 2.4,
     dividendPrice: 9.0,
-    dividendYield: 4.6,
+    dividendYield: 4.8,
     indexPrice: 18.0,
     indexYield: 1.5,
     leveragedSpotMove: 18.0,
@@ -368,7 +368,7 @@ export default function AssetClassesLab() {
           <div className="mt-1 font-mono text-base font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
             +¥{Math.round(result.totalCashYield).toLocaleString()}
           </div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400">不管涨跌照常到手</div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400">按期初成本计（除息口径另看右侧价格）</div>
         </div>
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">

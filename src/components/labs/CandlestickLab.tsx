@@ -164,7 +164,7 @@ function aggregateCandles(candles: Candle[]): Candle {
 export default function CandlestickLab() {
   const [mode, setMode] = useState<'path-hiding' | 'timeframe' | 'archetypes'>('path-hiding');
   const [pathId, setPathId] = useState<'dip-first' | 'rally-first'>('dip-first');
-  const [colorScheme, setColorScheme] = useState<'cn' | 'intl'>('cn');
+  const [colorScheme, setColorScheme] = useState<'cn' | 'intl'>('intl');
   const [progressStep, setProgressStep] = useState<number>(12);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [stopLoss, setStopLoss] = useState<number>(96.0);

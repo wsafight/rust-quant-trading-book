@@ -22,8 +22,9 @@ export default function BackpressureLatencyLab() {
     const hockeyStickMs = util < 1 ? serviceMs * (subCritUtil / Math.max(0.04, 1 - subCritUtil)) : serviceMs * 24;
 
     if (policy === 'unbounded') {
-      const backlog = overload * 3;
-      const drainMs = (backlog / consumerRate) * 1000;
+      const subCritBacklog = util >= 0.5 ? Math.round(hockeyStickMs / serviceMs) : 0;
+      const backlog = overload > 0 ? overload * 3 : subCritBacklog;
+      const drainMs = overload > 0 ? (backlog / consumerRate) * 1000 : 0;
       const p50Ms = serviceMs + hockeyStickMs * 0.45 + drainMs * 0.35;
       const p99Ms = serviceMs * 2 + hockeyStickMs * 3.2 + drainMs * 0.95;
       return {
@@ -34,10 +35,10 @@ export default function BackpressureLatencyLab() {
         dropped: 0,
         staleAlert: p99Ms > 100 || backlog > 1000,
         note:
-          backlog > 0
+          overload > 0
             ? `无界队列积压 ${backlog} 条（持续洪峰将引发内存飙升/OOM），P99 飙升至 ${p99Ms.toFixed(0)} ms，策略正用过期盘口报价！`
             : util >= 0.85
-              ? `当前负载率 ${(util * 100).toFixed(0)}% 已逼近 100% 拐点：哪怕平均速率尚未超限，排队论「冰球杆效应」已把 P99 顶到 ${p99Ms.toFixed(1)} ms！`
+              ? `当前负载率 ${(util * 100).toFixed(0)}% 已逼近 100% 拐点：队列瞬时积压约 ${backlog} 条，排队论「冰球杆效应」已把 P99 顶到 ${p99Ms.toFixed(1)} ms！`
               : '负载尚在安全裕度内，P50 与 P99 均保持在个位数毫秒。',
       };
     }

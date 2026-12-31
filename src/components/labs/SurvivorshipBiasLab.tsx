@@ -6,7 +6,7 @@ const YEARS = ['2016', '2017', '2018', '2019', '2020', '2021', '2022', '2023', '
 const CLEAN_ANNUAL_PCT = [4.2, -3.5, -11.0, 9.5, 6.0, -2.5, -9.2, 3.8, 5.1, 2.4];
 
 export default function SurvivorshipBiasLab() {
-  const [hideDelisted, setHideDelisted] = useState<boolean>(true);
+  const [hideDelisted, setHideDelisted] = useState<boolean>(false);
   const [lookaheadConstituents, setLookaheadConstituents] = useState<boolean>(false);
   const [noForwardAdj, setNoForwardAdj] = useState<boolean>(false);
 
@@ -211,7 +211,7 @@ export default function SurvivorshipBiasLab() {
                 : 'text-emerald-600 dark:text-emerald-400'
             }`}
           >
-            10 年终值 {sim.fakeFinal.toFixed(1)} · 年化 +{sim.fakeCagr.toFixed(1)}%
+            10 年终值 {sim.fakeFinal.toFixed(1)} · 年化 {sim.fakeCagr >= 0 ? '+' : ''}{sim.fakeCagr.toFixed(1)}%
           </div>
           <div className="text-slate-600 dark:text-slate-300 mt-0.5">
             {bugCount > 0

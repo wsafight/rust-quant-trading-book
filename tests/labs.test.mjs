@@ -107,8 +107,9 @@ test('example values and breach guidance match lesson instructions', () => {
   assert.match(text(), /暂停新增风险/); assert.doesNotMatch(text(), /继续按原计划/);
   // Regression guards for lab math & state-machine fixes
   mount('labs/TrendVsReversionLab');
+  assert.match(text(), /笔数胜率 7%/); assert.match(text(), /笔数胜率 93%/);
   click('长期宽幅震荡市');
-  assert.match(text(), /净值 129\.3/); assert.match(text(), /胜率 84%/);
+  assert.match(text(), /净值 129\.3/); assert.match(text(), /笔数胜率 96%/);
   mount('labs/PairsArbLab');
   click('注入协整结构破裂');
   assert.match(text(), /-\$259/);
@@ -124,6 +125,81 @@ test('example values and breach guidance match lesson instructions', () => {
   mount('labs/BackpressureLatencyLab');
   click('有界阻塞'); assert.match(text(), /反压阻塞上游读线程/);
   click('丢旧保新'); assert.match(text(), /物理下界/);
+});
+
+test('regression guards for audit fixes across labs', () => {
+  // 1) WorstCaseRiskLab: stale market data must always block, even when Kill Switch is armed and order is reduce-only
+  mount('labs/WorstCaseRiskLab');
+  click('行情: 新鲜');
+  click('Kill Switch: 正常');
+  click('切换买卖');
+  setInput(4, 2);
+  assert.match(text(), /StaleMarketData/);
+  assert.doesNotMatch(text(), /AllowReduceOnly/);
+
+  // 2) OmsStateMachineLab: cancel-timeout Uncertain keeps lock on PartialFill, rejects Reject, and Open absorbs duplicate NewAck
+  mount('labs/OmsStateMachineLab');
+  click('+ NewAck');
+  click('+ NewAck');
+  assert.match(text(), /幂等吸收迟到\/重传的 NewAck，绝不回退 Open/);
+  click('重置订单');
+  click('+ NewAck');
+  click('+ CancelReq');
+  click('+ Timeout');
+  click('+ PartialFill');
+  assert.match(text(), /继续保持 Uncertain 锁/);
+  click('+ Reject');
+  assert.match(text(), /撤单超时 Uncertain 不可接受下单 Reject 释放敞口/);
+
+  // 3) MarketRulesLab: A-share T+1 caps 20 days at 19 round trips and does not claim stop-loss breach when drop < stop
+  mount('labs/MarketRulesLab');
+  setInput(0, 4);
+  setInput(1, 9);
+  assert.match(text(), /尚未触及 -9% 止损线/);
+  assert.doesNotMatch(text(), /跌破 -9% 止损线/);
+  click('情景 B');
+  assert.match(text(), /20 天最多完整倒手 19 次/);
+
+  // 4) ExecutionSplitLab: exact integer conservation & highlighted winner badge
+  mount('labs/ExecutionSplitLab');
+  setInput(0, 200);
+  setInput(1, 7);
+  assert.match(text(), /最低 IS/);
+  const sliceQtyNodes = [...document.querySelectorAll('span.font-mono')].filter((el) =>
+    /^\d+$/.test(el.textContent?.trim() ?? ''),
+  );
+  const vwapSum = sliceQtyNodes.slice(-7).reduce((acc, el) => acc + Number(el.textContent), 0);
+  assert.equal(vwapSum, 200);
+
+  // 5) OverfittingLab: plateau mode synchronizes left KPI with 5x5 center cell & zero trueEdge never paints fake green
+  mount('labs/OverfittingLab');
+  click('参数高原');
+  setInput(1, 0);
+  const cells = [...document.querySelectorAll('.grid.grid-cols-5 > div')];
+  assert.equal(cells.length, 25);
+  assert.ok(cells.every((c) => !c.className.includes('bg-emerald-500')));
+
+  // 6) BackpressureLatencyLab: sub-critical 96% load shows positive queue backlog under unbounded FIFO
+  mount('labs/BackpressureLatencyLab');
+  setInput(1, 2500);
+  setInput(0, 2250);
+  assert.doesNotMatch(text(), /队列积压量0 条/);
+
+  // 7) OptionsGreeksLab: renders convexity SVG and has no double minus sign
+  mount('labs/OptionsGreeksLab');
+  assert.ok(document.querySelectorAll('svg').length >= 1);
+  assert.doesNotMatch(text(), /卖出 -/);
+
+  // 8) PairsArbLab: renders both spread/z-score SVG and cumulative PnL SVG
+  mount('labs/PairsArbLab');
+  assert.ok(document.querySelectorAll('svg').length >= 2);
+
+  // 9) Missing sliders restored in 18F / 19B / 19C labs
+  for (const lab of ['labs/ClassifierThresholdLab', 'labs/RebalanceLab', 'labs/TailStressLab']) {
+    mount(lab);
+    const ranges = [...document.querySelectorAll('input[type="range"]')];
+    assert.ok(ranges.length >= 3, `${lab} should have at least 3 range sliders`);
+  }
 });
 
 test('graduation report and dated CSV agree with independent reference numbers', () => {

@@ -16,38 +16,60 @@ export default function ExecutionSplitLab() {
     const singleTimingBps = 0;
     const singleTotalBps = singleImpactBps + singleTimingBps;
 
-    // 2) TWAP: equal slices over time (average execution time under linear drift is (slices-1)/(2*slices))
-    const twapSliceQty = parentQty / slices;
-    const twapPerSliceImpact = (1 - makerRatio / 100) * (2.5 + 0.22 * twapSliceQty);
-    const twapTimingBps = driftBps * ((slices - 1) / (2 * slices));
-    const twapTotalBps = twapPerSliceImpact + twapTimingBps;
+    // Helper: integer allocation conserving exact sum = total via Largest Remainder Method
+    const allocateExact = (total: number, rawWeights: number[]): number[] => {
+      const wSum = rawWeights.reduce((a, b) => a + b, 0);
+      const exact = rawWeights.map((w) => (total * w) / wSum);
+      const floors = exact.map((v) => Math.floor(v));
+      let remainder = total - floors.reduce((a, b) => a + b, 0);
+      const order = exact
+        .map((v, idx) => ({ idx, frac: v - floors[idx] }))
+        .sort((a, b) => b.frac - a.frac || a.idx - b.idx);
+      for (let i = 0; i < remainder; i += 1) {
+        floors[order[i].idx] += 1;
+      }
+      return floors;
+    };
 
-    // 3) VWAP (symmetric U-shaped volume profile): bigger slices when liquidity is thick
-    const weights = Array.from({ length: slices }, (_, i) => {
+    // 2) TWAP & 3) VWAP (symmetric U-shaped volume profile)
+    const equalWeights = Array.from({ length: slices }, () => 1);
+    const vwapWeights = Array.from({ length: slices }, (_, i) => {
       const x = slices === 1 ? 0.5 : i / (slices - 1);
       return 1 + 1.4 * Math.pow(2 * x - 1, 2);
     });
-    const weightSum = weights.reduce((a, b) => a + b, 0);
-    const slicePlan = weights.map((w, idx) => {
-      const vwapQty = Math.round((parentQty * w) / weightSum);
-      const twapQty = Math.round(parentQty / slices);
-      const t = slices === 1 ? 0 : idx / (slices - 1);
+    const twapQtys = allocateExact(parentQty, equalWeights);
+    const vwapQtys = allocateExact(parentQty, vwapWeights);
+
+    // Slice execution grid on [0, (slices - 1) / slices], consistent with average midpoint (slices - 1) / (2 * slices)
+    const slicePlan = vwapWeights.map((_, idx) => {
+      const t = slices === 1 ? 0 : idx / slices;
       const px = arrivalPrice * (1 + (driftBps * t) / 10000);
-      return { idx: idx + 1, twapQty, vwapQty, px };
+      return { idx: idx + 1, twapQty: twapQtys[idx], vwapQty: vwapQtys[idx], px };
     });
 
-    // Symmetric U-shaped weights share the same expected execution midpoint as TWAP under linear drift;
-    // VWAP's advantage here comes from executing larger slices in thicker liquidity windows (~22% less impact).
-    const vwapImpactBps = twapPerSliceImpact * 0.78;
-    const vwapTimingBps = twapTimingBps;
+    // Higher passive Maker ratio saves spread/impact, but raises non-fill & chase risk when price drifts away
+    const makerFrac = makerRatio / 100;
+    const twapSliceQty = parentQty / slices;
+    const permanentImpactBps = 0.04 * parentQty;
+    const twapPerSliceImpact = permanentImpactBps + (1 - makerFrac) * (2.5 + 0.18 * twapSliceQty);
+    const baseTimingBps = driftBps * ((slices - 1) / (2 * slices));
+    // Passive non-fill / adverse-chase penalty grows super-linearly with maker ratio and directional drift
+    const makerChasePenaltyBps =
+      Math.pow(makerFrac, 2) * (0.45 * Math.abs(driftBps) + 3.2);
+    const twapTimingBps = baseTimingBps + makerChasePenaltyBps;
+    const twapTotalBps = twapPerSliceImpact + twapTimingBps;
+
+    // Symmetric U-shaped weights execute larger slices in thicker liquidity windows (~22% lower temporary impact)
+    const vwapImpactBps = permanentImpactBps + (1 - makerFrac) * (2.5 + 0.18 * twapSliceQty) * 0.78;
+    const vwapTimingBps = baseTimingBps + makerChasePenaltyBps * 0.92;
     const vwapTotalBps = vwapImpactBps + vwapTimingBps;
 
     const best =
       singleTotalBps <= twapTotalBps && singleTotalBps <= vwapTotalBps
-        ? 'Single'
+        ? '一次性扫单'
         : vwapTotalBps <= twapTotalBps
-          ? 'VWAP'
-          : 'TWAP';
+          ? 'VWAP 跟量拆单'
+          : 'TWAP 均匀拆单';
 
     return {
       singleImpactBps,
@@ -159,21 +181,21 @@ export default function ExecutionSplitLab() {
               impact: result.singleImpactBps,
               timing: result.singleTimingBps,
               total: result.singleTotalBps,
-              tag: result.best === 'Single',
+              tag: result.best === '一次性扫单',
             },
             {
               name: `TWAP（等量 ${slices} 批）`,
               impact: result.twapPerSliceImpact,
               timing: result.twapTimingBps,
               total: result.twapTotalBps,
-              tag: result.best === 'TWAP',
+              tag: result.best === 'TWAP 均匀拆单',
             },
             {
               name: `VWAP（按流动性加权）`,
               impact: result.vwapImpactBps,
               timing: result.vwapTimingBps,
               total: result.vwapTotalBps,
-              tag: result.best === 'VWAP',
+              tag: result.best === 'VWAP 跟量拆单',
             },
           ].map((item) => (
             <div

@@ -151,7 +151,7 @@ export default function MarketBasicsLab() {
           />
           <div className="flex justify-between text-[10px] text-slate-400">
             <span>5 斤（轻松买下）</span>
-            <span>60 斤（一路吃穿）</span>
+            <span>70 斤（一路吃穿）</span>
           </div>
         </label>
 

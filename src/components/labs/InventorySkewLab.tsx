@@ -60,7 +60,7 @@ export default function InventorySkewLab() {
           </label>
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
-              <span className="text-slate-500">市场波动率 (σ)</span>
+              <span className="text-slate-500">价格波动率 σ (元/√时间)</span>
               <span className="font-mono font-bold text-amber-500">{sigma.toFixed(2)}</span>
             </div>
             <input type="range" min={0.2} max={1.5} step={0.05} value={sigma} onChange={(e) => { setSigma(Number(e.target.value)); setTouched(true); }} className="w-full accent-amber-500" />
@@ -81,27 +81,31 @@ export default function InventorySkewLab() {
           </label>
         </div>
 
-        {/* Visual Price Axis */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0b1017] p-5">
-          <div className="relative h-14">
-            <div className="absolute left-0 right-0 top-7 h-1 rounded-full bg-slate-300 dark:bg-slate-800" />
-            {/* Mid */}
-            <div className="absolute top-1 -translate-x-1/2 flex flex-col items-center" style={{ left: `${pct(mid)}%` }}>
-              <span className="text-[10px] font-mono text-slate-400">Mid 100.00</span>
-              <span className="h-5 w-0.5 bg-slate-400" />
+        {/* Visual Price Axis (staggered Bid/Ask rows prevent label collision under extreme inventory) */}
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0b1017] p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+            <span className="rounded bg-emerald-600 px-2 py-0.5 font-bold text-white">Bid {quote.bid.toFixed(2)}</span>
+            <span className="font-bold text-violet-600 dark:text-violet-400">保留价 r = {quote.reservationPrice.toFixed(2)}</span>
+            <span className="text-slate-500">Mid 100.00</span>
+            <span className="rounded bg-rose-600 px-2 py-0.5 font-bold text-white">Ask {quote.ask.toFixed(2)}</span>
+          </div>
+          <div className="relative h-10">
+            <div className="absolute left-0 right-0 top-5 h-1 rounded-full bg-slate-300 dark:bg-slate-800" />
+            {/* Mid marker */}
+            <div className="absolute top-2 -translate-x-1/2 flex flex-col items-center" style={{ left: `${pct(mid)}%` }}>
+              <span className="h-6 w-0.5 bg-slate-400" />
             </div>
-            {/* Reservation */}
-            <div className="absolute top-6 -translate-x-1/2 flex flex-col items-center" style={{ left: `${pct(quote.reservationPrice)}%` }}>
-              <span className="h-3 w-3 rounded-full bg-violet-500 ring-2 ring-violet-300" />
-              <span className="mt-1 text-[10px] font-mono text-violet-500 font-bold">r={quote.reservationPrice.toFixed(2)}</span>
+            {/* Bid marker */}
+            <div className="absolute top-3.5 -translate-x-1/2" style={{ left: `${pct(quote.bid)}%` }}>
+              <span className="block h-3.5 w-1.5 rounded bg-emerald-600" />
             </div>
-            {/* Bid */}
-            <div className="absolute top-4 -translate-x-1/2 flex flex-col items-center" style={{ left: `${pct(quote.bid)}%` }}>
-              <span className="rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-mono font-bold text-white">Bid {quote.bid.toFixed(2)}</span>
+            {/* Reservation marker */}
+            <div className="absolute top-3.5 -translate-x-1/2" style={{ left: `${pct(quote.reservationPrice)}%` }}>
+              <span className="block h-3.5 w-3.5 rounded-full bg-violet-500 ring-2 ring-violet-300" />
             </div>
-            {/* Ask */}
-            <div className="absolute top-4 -translate-x-1/2 flex flex-col items-center" style={{ left: `${pct(quote.ask)}%` }}>
-              <span className="rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-mono font-bold text-white">Ask {quote.ask.toFixed(2)}</span>
+            {/* Ask marker */}
+            <div className="absolute top-3.5 -translate-x-1/2" style={{ left: `${pct(quote.ask)}%` }}>
+              <span className="block h-3.5 w-1.5 rounded bg-rose-600" />
             </div>
           </div>
         </div>

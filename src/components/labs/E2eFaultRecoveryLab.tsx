@@ -42,7 +42,7 @@ const DRILLS: DrillStep[] = [
     id: 'reconcile',
     title: '⑤ 重启对账恢复（Reconcile）',
     stage: 'Full Pipeline',
-    outcome: '拉取交易所权威订单与成交快照，解除 Uncertain 锁并校验 Cash + Pos×Mark == Init + Realized + Unrealized - Fees。',
+    outcome: '拉取交易所权威订单与成交快照，校验 Cash + Pos×Mark == Init + Realized(未扣费) + Unrealized − Fees，确认行情新鲜连续并解除 Uncertain 锁后，再由人工复核开闸。',
     healthy: true,
   },
 ];

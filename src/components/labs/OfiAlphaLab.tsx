@@ -1,15 +1,6 @@
 import { useMemo, useState } from 'react';
 import { markLabComplete } from '../../lib/progress';
 
-interface TickEvent {
-  id: number;
-  label: string;
-  deltaBid: number;
-  deltaAsk: number;
-  ofi: number;
-  futureMoveBps: number;
-}
-
 const PRESET_SCENARIOS: Record<string, { name: string; desc: string; bidAdd: number; bidCancel: number; askAdd: number; askCancel: number; horizonMs: number; feeBps: number }> = {
   buyingPressure: {
     name: '买盘持续加单 + 卖一撤单',
@@ -88,20 +79,18 @@ export default function OfiAlphaLab() {
     });
 
     const signalDir =
-      Math.abs(expectedMoveBps) < feeBps
+      Math.abs(expectedMoveBps) <= feeBps
         ? 'HOLD（扣费后无正期望）'
         : expectedMoveBps > 0
           ? 'BUY 信号（买方主动不平衡）'
           : 'SELL 信号（卖方主动不平衡）';
 
-    const ticks: TickEvent[] = [
-      { id: 1, label: '买一加单 (+ΔV_bid)', deltaBid: bidAdd, deltaAsk: 0, ofi: bidAdd, futureMoveBps: (bidAdd / totalActivity) * 9.5 * decay },
-      { id: 2, label: '买一撤单 (-ΔV_bid)', deltaBid: -bidCancel, deltaAsk: 0, ofi: -bidCancel, futureMoveBps: (-bidCancel / totalActivity) * 9.5 * decay },
-      { id: 3, label: '卖一撤单 (-ΔV_ask)', deltaBid: 0, deltaAsk: -askCancel, ofi: askCancel, futureMoveBps: (askCancel / totalActivity) * 9.5 * decay },
-      { id: 4, label: '卖一加单 (+ΔV_ask)', deltaBid: 0, deltaAsk: askAdd, ofi: -askAdd, futureMoveBps: (-askAdd / totalActivity) * 9.5 * decay },
-    ];
+    const nearestMs = horizons.reduce((best, ms) =>
+      Math.abs(ms - horizonMs) < Math.abs(best - horizonMs) ? ms : best,
+    );
+    const maxAbsEdge = Math.max(2, ...decayCurve.map((pt) => Math.abs(pt.edge)));
 
-    return { deltaBid, deltaAsk, ofi, normalizedOfi, decay, windowIc, expectedMoveBps, netEdgeBps, decayCurve, signalDir, ticks };
+    return { deltaBid, deltaAsk, ofi, normalizedOfi, decay, windowIc, expectedMoveBps, netEdgeBps, decayCurve, nearestMs, maxAbsEdge, signalDir };
   }, [bidAdd, bidCancel, askAdd, askCancel, horizonMs, feeBps]);
 
   return (
@@ -211,28 +200,40 @@ export default function OfiAlphaLab() {
         </div>
       </div>
 
-      {/* Decay Bar Chart */}
+      {/* Bidirectional Signed Net Edge Decay Bar Chart */}
       <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 p-4">
         <div className="flex items-center justify-between text-xs mb-3">
-          <span className="font-semibold text-slate-700 dark:text-slate-200">OFI 信号半衰期衰减曲线（不同预测窗口的扣费净 Edge）</span>
+          <span className="font-semibold text-slate-700 dark:text-slate-200">OFI 信号半衰期衰减曲线（不同预测窗口的扣费净 Edge，零轴上下分明）</span>
           <span className="font-mono text-[11px] text-slate-500">半衰期 ≈ 450ms</span>
         </div>
-        <div className="grid grid-cols-7 gap-2 items-end h-28">
+        <div className="grid grid-cols-7 gap-2">
           {stats.decayCurve.map((pt) => {
-            const pct = Math.min(100, Math.max(8, (pt.ic / 0.25) * 100));
+            const halfPct = Math.min(100, Math.max(8, (Math.abs(pt.edge) / stats.maxAbsEdge) * 100));
             const profitable = pt.edge > 0;
-            const isNear = Math.abs(pt.ms - horizonMs) <= 200;
+            const isNear = pt.ms === stats.nearestMs;
             return (
-              <div key={pt.ms} className="flex flex-col items-center gap-1 h-full justify-end">
+              <div key={pt.ms} className="flex flex-col items-center gap-1">
                 <span className={`font-mono text-[10px] ${profitable ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
                   {pt.edge >= 0 ? `+${pt.edge}` : pt.edge}
                 </span>
-                <div
-                  className={`w-full rounded-t-md transition-all ${
-                    profitable ? 'bg-emerald-500/80' : 'bg-rose-500/50'
-                  } ${isNear ? 'ring-2 ring-sky-400' : ''}`}
-                  style={{ height: `${pct}%` }}
-                />
+                <div className={`w-full h-24 flex flex-col rounded-md bg-slate-200/40 dark:bg-slate-800/40 p-0.5 ${isNear ? 'ring-2 ring-sky-400' : ''}`}>
+                  <div className="flex-1 flex items-end border-b border-slate-400/70 dark:border-slate-500/70">
+                    {profitable && (
+                      <div
+                        className="w-full rounded-t-sm bg-emerald-500/85 transition-all"
+                        style={{ height: `${halfPct}%` }}
+                      />
+                    )}
+                  </div>
+                  <div className="flex-1 flex items-start">
+                    {!profitable && (
+                      <div
+                        className="w-full rounded-b-sm bg-rose-500/75 transition-all"
+                        style={{ height: `${halfPct}%` }}
+                      />
+                    )}
+                  </div>
+                </div>
                 <span className="font-mono text-[10px] text-slate-500">{pt.ms}ms</span>
               </div>
             );

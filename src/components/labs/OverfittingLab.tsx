@@ -10,18 +10,23 @@ export default function OverfittingLab() {
   const metrics = useMemo(() => {
     // Extreme value approximation for max of N standard normals: ~ sqrt(2 * ln(N))
     const noiseBoost = trials <= 1 ? 0 : Math.sqrt(2 * Math.log(trials)) * 0.72;
-    const isBestSharpe = trueEdge + noiseBoost;
+    // In a genuine plateau, neighboring parameter sets are strongly correlated so effective independent trials
+    // are much smaller; keep the KPI card and the 5x5 grid peak strictly synchronized.
+    const plateauPeak =
+      trueEdge <= 0
+        ? Math.min(0.32, noiseBoost * 0.14)
+        : trueEdge * 1.12 + noiseBoost * 0.18;
+    const isBestSharpe = regime === 'plateau' ? plateauPeak : trueEdge + noiseBoost;
     // Out-of-sample suffers shrinkage & transaction/regime decay
     const oosSharpe = regime === 'plateau' ? trueEdge * 0.85 : trueEdge * 0.25 - 0.15;
     const falseDiscoveryRisk = (1 - Math.pow(0.95, trials)) * 100;
 
-    // 5x5 parameter grid (plateau scales with trueEdge so zero trueEdge never paints a fake green 1.45 plateau)
+    // 5x5 parameter grid (peak cell always matches isBestSharpe; zero trueEdge never paints a fake green >=0.4)
     const grid = Array.from({ length: 5 }, (_, r) =>
       Array.from({ length: 5 }, (_, c) => {
         const dist = Math.hypot(r - 2, c - 2);
         if (regime === 'plateau') {
-          const center = Math.max(0, trueEdge * 1.15 + noiseBoost * 0.2);
-          return Number((center - dist * (0.14 + trueEdge * 0.08)).toFixed(2));
+          return Number((isBestSharpe - dist * (0.12 + trueEdge * 0.06)).toFixed(2));
         }
         return dist === 0 ? Number(isBestSharpe.toFixed(2)) : Number((-0.3 + ((r * 7 + c * 13) % 5) * 0.12).toFixed(2));
       })

@@ -12,8 +12,12 @@ export default function PriceAuditLab() {
   let status: string;
   try {
     const data = parseCloses(['day,close', ...rows].join('\n'));
-    status = data.length === 24 ? '通过：24 个连续交易日' : '拒绝：样本不完整';
-  } catch { status = '拒绝：第 4 条记录不满足契约'; }
+    status = data.length === 24 ? '通过：24 个连续交易日' : `拒绝：样本仅 ${data.length} 行（预期 24 行）`;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    const m = msg.match(/row (\d+)/);
+    status = m ? `拒绝：第 ${m[1]} 条记录不满足契约（${msg}）` : `拒绝：输入不满足数据契约（${msg}）`;
+  }
   return <section className="my-6 rounded-xl border border-teal-500/40 p-4">
     {['原始', '缺行', '重号', '零价'].map(label => <button type="button" key={label}
       className="m-1 cursor-pointer rounded border px-3 py-1 aria-pressed:bg-teal-500/20"
