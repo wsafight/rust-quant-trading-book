@@ -27,5 +27,12 @@ export const PROJECTS = [
     output: '分组回测与归因表',
     codes: ['08B', '17B', '18C', '18E', '09C', 'R11'],
   },
+  {
+    id: 'etf',
+    title: 'ETF 多资产组合管理',
+    brief: '股债金三只 ETF，比较目标权重和最小方差解。价格变动后决定是否调仓，再测一次股债同跌。',
+    output: '组合调仓与压力报告',
+    codes: ['05C', '19', '19B', '19C', '19D', 'R13'],
+  },
 ] as const;
 export type ProjectId = (typeof PROJECTS)[number]['id'];

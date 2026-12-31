@@ -228,3 +228,25 @@ test('index enhancement reconciles attribution, drift and compounding across til
   mount('projects/Factors'); answer(26); answer(-8); answer(28.8);
   assert.match(report(), /复利/);
 });
+
+test('ETF grid obeys caps and funds both trade legs and fees without borrowing', () => {
+  const {optimize,volatility,rebalance,shocks}=load('src/lib/etf');
+  assert.deepEqual(optimize(.15,60),[15,60,25]);
+  for(const cap of [40,50,60,75,100]) for(const rho of [-.2,0,.15,.6,.95]) {
+    const w=optimize(rho,cap);
+    assert.equal(w.reduce((a,b)=>a+b),100);
+    assert.ok(w.every(n=>n>=0 && n<=cap));
+    assert.ok(volatility(w,rho)<=volatility([40,40,20],rho));
+    for(const shock of Object.keys(shocks)) {
+      const run=rebalance(w,0,50,shock);
+      assert.ok(Math.abs(run.trades.reduce((a,b)=>a+b)+run.fee)<1e-8);
+      assert.ok(Math.abs(run.trades.map(Math.abs).reduce((a,b)=>a+b)*.005-run.fee)<1e-8);
+      assert.ok(run.end>0);
+    }
+  }
+  assert.equal(rebalance([40,40,20],5,10,'股债同跌').fee,0);
+  mount('projects/Etf'); click('采用固定'); answer(60); answer(108200); answer(97155);
+  assert.match(report(),/97155.12/);
+  setInput(4,'流动性冲击','select');
+  assert.equal(document.querySelector('a[download]'),null);
+});
