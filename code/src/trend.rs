@@ -105,12 +105,25 @@ pub fn replay(
     signal: &impl Signal,
     cost_bps: u16,
 ) -> Result<Vec<Mark>, &'static str> {
+    let mut log = Vec::with_capacity(series.len());
+    replay_into(series, signal, cost_bps, &mut log)?;
+    Ok(log)
+}
+
+/// Replays into a caller-owned buffer so hot-path benchmarks can isolate compute from heap allocation.
+pub fn replay_into(
+    series: &[PriceTicks],
+    signal: &impl Signal,
+    cost_bps: u16,
+    out: &mut Vec<Mark>,
+) -> Result<(), &'static str> {
     if series.is_empty() || cost_bps > 10_000 {
         return Err("invalid study input");
     }
+    out.clear();
+    out.reserve(series.len());
     let mut cash = INITIAL;
     let mut long = false;
-    let mut log = Vec::with_capacity(series.len());
     for (i, &price) in series.iter().enumerate() {
         let target = i > 0 && signal.long(&series[..i]);
         let amount = i128::from(price.get());
@@ -127,7 +140,7 @@ pub fn replay(
         let equity = cash
             .checked_add(if long { amount * SCALE } else { 0 })
             .ok_or("equity overflow")?;
-        log.push(Mark {
+        out.push(Mark {
             day: i + 1,
             close: price.get(),
             long,
@@ -135,7 +148,7 @@ pub fn replay(
             equity,
         });
     }
-    Ok(log)
+    Ok(())
 }
 
 #[cfg(test)]

@@ -5,6 +5,10 @@ pub enum PairLegState {
         unhedged_lots: i64,
         filled_at_ns: u64,
     },
+    LegBFilledWaitingHedge {
+        unhedged_lots: i64,
+        filled_at_ns: u64,
+    },
     HedgedSpread {
         spread_lots: i64,
     },
@@ -51,8 +55,57 @@ pub fn evaluate_spread(z: f64, entry_z: f64, stop_z: f64) -> Option<SpreadSignal
     }
 }
 
-/// Transitions an unhedged single-leg position into emergency flatten if hedge timeout elapsed,
-/// or fail-closed if the clock moved backwards (`now_ns < filled_at_ns`).
+/// Evaluates pair trading signal with hysteresis (`exit_z < entry_z`) to avoid
+/// whipsaw flipping around `entry_z`, plus a hard regime-break stop-loss ceiling.
+pub fn evaluate_spread_with_exit(
+    z: f64,
+    entry_z: f64,
+    exit_z: f64,
+    stop_z: f64,
+    current_position: SpreadSignal,
+) -> Option<SpreadSignal> {
+    if !z.is_finite()
+        || !entry_z.is_finite()
+        || !exit_z.is_finite()
+        || !stop_z.is_finite()
+        || exit_z < 0.0
+        || entry_z <= exit_z
+        || stop_z <= entry_z
+    {
+        return None;
+    }
+    if z.abs() >= stop_z {
+        return Some(SpreadSignal::StopLossRegimeBreak);
+    }
+    match current_position {
+        SpreadSignal::ShortSpread => {
+            if z <= exit_z {
+                Some(SpreadSignal::Flat)
+            } else {
+                Some(SpreadSignal::ShortSpread)
+            }
+        }
+        SpreadSignal::LongSpread => {
+            if z >= -exit_z {
+                Some(SpreadSignal::Flat)
+            } else {
+                Some(SpreadSignal::LongSpread)
+            }
+        }
+        SpreadSignal::Flat | SpreadSignal::StopLossRegimeBreak => {
+            if z >= entry_z {
+                Some(SpreadSignal::ShortSpread)
+            } else if z <= -entry_z {
+                Some(SpreadSignal::LongSpread)
+            } else {
+                Some(SpreadSignal::Flat)
+            }
+        }
+    }
+}
+
+/// Transitions an unhedged single-leg position (either leg A or leg B) into emergency flatten
+/// if hedge timeout elapsed, or fail-closed if the clock moved backwards (`now_ns < filled_at_ns`).
 pub fn check_legging_timeout(
     state: PairLegState,
     now_ns: u64,
@@ -60,6 +113,10 @@ pub fn check_legging_timeout(
 ) -> PairLegState {
     match state {
         PairLegState::LegAFilledWaitingHedge {
+            unhedged_lots,
+            filled_at_ns,
+        }
+        | PairLegState::LegBFilledWaitingHedge {
             unhedged_lots,
             filled_at_ns,
         } if now_ns < filled_at_ns || now_ns - filled_at_ns > max_hedge_delay_ns => {
@@ -112,6 +169,31 @@ mod tests {
         assert_eq!(
             check_legging_timeout(waiting, 900, 500),
             PairLegState::EmergencyFlattening { remaining_lots: 10 }
+        );
+        // Symmetric Leg B single-leg timeout triggers emergency flatten as well.
+        let waiting_b = PairLegState::LegBFilledWaitingHedge {
+            unhedged_lots: 10,
+            filled_at_ns: 1_000,
+        };
+        assert_eq!(
+            check_legging_timeout(waiting_b, 1_600, 500),
+            PairLegState::EmergencyFlattening { remaining_lots: 10 }
+        );
+    }
+
+    #[test]
+    fn hysteresis_holds_position_until_exit_band() {
+        assert_eq!(
+            evaluate_spread_with_exit(1.5, 2.0, 0.5, 4.5, SpreadSignal::ShortSpread),
+            Some(SpreadSignal::ShortSpread)
+        );
+        assert_eq!(
+            evaluate_spread_with_exit(0.4, 2.0, 0.5, 4.5, SpreadSignal::ShortSpread),
+            Some(SpreadSignal::Flat)
+        );
+        assert_eq!(
+            evaluate_spread_with_exit(1.5, 2.0, 2.0, 4.5, SpreadSignal::Flat),
+            None
         );
     }
 }

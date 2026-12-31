@@ -175,6 +175,7 @@ pub fn reduce(mut order: Order, event: OrderEvent) -> Result<Order, ReduceError>
         {
             order.status = OrderStatus::Rejected;
         }
+        OrderEvent::Reject if order.status == OrderStatus::Rejected => {}
         OrderEvent::CancelRequested
             if matches!(
                 order.status,
@@ -206,4 +207,35 @@ pub fn reduce(mut order: Order, event: OrderEvent) -> Result<Order, ReduceError>
         _ => return Err(ReduceError::IllegalTransition),
     }
     Ok(order)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn duplicate_reject_on_rejected_order_is_idempotent() {
+        let order = Order::pending(
+            ClientOrderId::new("rej-1").unwrap(),
+            QtyLots::new(5).unwrap(),
+        );
+        let rejected = reduce(order, OrderEvent::Reject).unwrap();
+        assert_eq!(rejected.status(), OrderStatus::Rejected);
+
+        let replayed = reduce(rejected.clone(), OrderEvent::Reject).unwrap();
+        assert_eq!(replayed, rejected);
+
+        let open = reduce(
+            Order::pending(
+                ClientOrderId::new("open-1").unwrap(),
+                QtyLots::new(5).unwrap(),
+            ),
+            OrderEvent::NewAck,
+        )
+        .unwrap();
+        assert_eq!(
+            reduce(open, OrderEvent::Reject),
+            Err(ReduceError::IllegalTransition)
+        );
+    }
 }

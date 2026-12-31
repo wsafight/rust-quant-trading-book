@@ -5,6 +5,7 @@ pub enum DomainError {
     NonPositivePrice,
     NonPositiveQuantity,
     EmptyClientOrderId,
+    EmptyExecutionKeyField,
 }
 
 impl fmt::Display for DomainError {
@@ -14,6 +15,9 @@ impl fmt::Display for DomainError {
             Self::NonPositiveQuantity => f.write_str("quantity lots must be positive"),
             Self::EmptyClientOrderId => {
                 f.write_str("client order id cannot be empty or whitespace-only")
+            }
+            Self::EmptyExecutionKeyField => {
+                f.write_str("execution key fields cannot be empty or whitespace-only")
             }
         }
     }
@@ -98,6 +102,22 @@ impl ExecutionKey {
             execution_id: execution_id.into(),
         }
     }
+
+    /// Validated constructor for external adapters: rejects empty or whitespace-only key components.
+    pub fn try_new(
+        venue: &str,
+        account: &str,
+        instrument: &str,
+        execution_id: &str,
+    ) -> Result<Self, DomainError> {
+        if [venue, account, instrument, execution_id]
+            .iter()
+            .any(|part| part.trim().is_empty())
+        {
+            return Err(DomainError::EmptyExecutionKeyField);
+        }
+        Ok(Self::new(venue, account, instrument, execution_id))
+    }
 }
 
 #[cfg(test)]
@@ -116,5 +136,10 @@ mod tests {
             ClientOrderId::new("  \t"),
             Err(DomainError::EmptyClientOrderId)
         );
+        assert_eq!(
+            ExecutionKey::try_new("SIM", "paper", "BTC-USD", "  "),
+            Err(DomainError::EmptyExecutionKeyField)
+        );
+        assert!(ExecutionKey::try_new("SIM", "paper", "BTC-USD", "exec-1").is_ok());
     }
 }

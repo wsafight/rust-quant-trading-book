@@ -171,6 +171,12 @@ impl SimulatedVenue {
     }
 
     pub fn submit(&mut self, request: SimOrderRequest, now_ns: u64) -> Result<(), SimulatorError> {
+        if now_ns < self.last_market_ns {
+            return Err(SimulatorError::InvalidMarketTime {
+                previous_ns: self.last_market_ns,
+                received_ns: now_ns,
+            });
+        }
         if request.queue_ahead_lots < 0 {
             return Err(SimulatorError::InvalidQueueAhead(request.queue_ahead_lots));
         }
@@ -206,6 +212,12 @@ impl SimulatedVenue {
         client_order_id: &ClientOrderId,
         now_ns: u64,
     ) -> Result<(), SimulatorError> {
+        if now_ns < self.last_market_ns {
+            return Err(SimulatorError::InvalidMarketTime {
+                previous_ns: self.last_market_ns,
+                received_ns: now_ns,
+            });
+        }
         let accepted_at_ns = {
             let order = self
                 .orders
@@ -959,6 +971,38 @@ mod tests {
         assert_eq!(
             venue.reconcile(&id, 100).unwrap().status,
             VenueOrderStatus::Filled
+        );
+    }
+
+    #[test]
+    fn submit_and_cancel_reject_timestamps_before_last_market_time() {
+        let mut venue = SimulatedVenue::new(config(FillModel::L2Queue), "SIM", "paper", "BTC");
+        let existing = ClientOrderId::new("order-1").unwrap();
+        venue
+            .submit(request(existing.as_str(), Side::Buy, 100, 2), 10)
+            .unwrap();
+        venue
+            .on_market(MarketObservation {
+                at_ns: 100,
+                best_bid: price(100),
+                best_ask: price(101),
+                trade: None,
+            })
+            .unwrap();
+
+        assert_eq!(
+            venue.submit(request("order-past", Side::Buy, 100, 1), 99),
+            Err(SimulatorError::InvalidMarketTime {
+                previous_ns: 100,
+                received_ns: 99,
+            })
+        );
+        assert_eq!(
+            venue.cancel(&existing, 99),
+            Err(SimulatorError::InvalidMarketTime {
+                previous_ns: 100,
+                received_ns: 99,
+            })
         );
     }
 }

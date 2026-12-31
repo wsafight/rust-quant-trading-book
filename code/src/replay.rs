@@ -23,7 +23,7 @@ impl Default for ReplayClock {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScheduledEvent<T> {
     pub at_ns: u64,
     pub priority: u8,
@@ -32,22 +32,31 @@ pub struct ScheduledEvent<T> {
     pub payload: T,
 }
 
-impl<T> PartialEq for ScheduledEvent<T> {
+#[derive(Debug)]
+struct QueuedEvent<T>(ScheduledEvent<T>);
+
+impl<T> PartialEq for QueuedEvent<T> {
     fn eq(&self, other: &Self) -> bool {
-        (self.at_ns, self.priority, self.local_sequence)
-            == (other.at_ns, other.priority, other.local_sequence)
+        (self.0.at_ns, self.0.priority, self.0.local_sequence)
+            == (other.0.at_ns, other.0.priority, other.0.local_sequence)
     }
 }
 
-impl<T> Eq for ScheduledEvent<T> {}
+impl<T> Eq for QueuedEvent<T> {}
 
-impl<T> Ord for ScheduledEvent<T> {
+impl<T> Ord for QueuedEvent<T> {
     fn cmp(&self, other: &Self) -> Ordering {
-        (self.at_ns, self.priority, self.local_sequence).cmp(&(
-            other.at_ns,
-            other.priority,
-            other.local_sequence,
+        (self.0.at_ns, self.0.priority, self.0.local_sequence).cmp(&(
+            other.0.at_ns,
+            other.0.priority,
+            other.0.local_sequence,
         ))
+    }
+}
+
+impl<T> PartialOrd for QueuedEvent<T> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
     }
 }
 
@@ -94,17 +103,11 @@ impl fmt::Display for ReplayError {
 
 impl std::error::Error for ReplayError {}
 
-impl<T> PartialOrd for ScheduledEvent<T> {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
 #[derive(Debug)]
 pub struct Replay<T> {
     clock: ReplayClock,
     last_dispatched_key: Option<(u64, u8, u64)>,
-    events: BinaryHeap<Reverse<ScheduledEvent<T>>>,
+    events: BinaryHeap<Reverse<QueuedEvent<T>>>,
     seen_keys: HashSet<(u64, u8, u64)>,
 }
 
@@ -147,12 +150,12 @@ impl<T> Replay<T> {
             local_sequence,
             payload,
         };
-        self.events.push(Reverse(event));
+        self.events.push(Reverse(QueuedEvent(event)));
         Ok(())
     }
 
     pub fn next_event(&mut self) -> Option<ScheduledEvent<T>> {
-        let Reverse(event) = self.events.pop()?;
+        let Reverse(QueuedEvent(event)) = self.events.pop()?;
         assert!(
             event.at_ns >= self.clock.now_ns,
             "event time moved backwards"
@@ -251,5 +254,22 @@ mod tests {
                 now_ns: 10,
             })
         );
+    }
+
+    #[test]
+    fn scheduled_event_equality_includes_payload() {
+        let a = ScheduledEvent {
+            at_ns: 10,
+            priority: 1,
+            local_sequence: 0,
+            payload: "fill-a",
+        };
+        let b = ScheduledEvent {
+            at_ns: 10,
+            priority: 1,
+            local_sequence: 0,
+            payload: "fill-b",
+        };
+        assert_ne!(a, b);
     }
 }

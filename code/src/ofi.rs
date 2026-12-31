@@ -9,9 +9,9 @@ pub struct TopOfBook {
 }
 
 /// Computes single-level Order Flow Imbalance (Cont-Kukanov-Stoikov) with strict
-/// non-negative quantity, non-crossed book, and checked arithmetic guards.
+/// positive top-of-book quantity, non-crossed book, and checked arithmetic guards.
 pub fn try_compute_ofi(prev: TopOfBook, curr: TopOfBook) -> Option<i64> {
-    let valid_book = |b: TopOfBook| b.bid_qty >= 0 && b.ask_qty >= 0 && b.bid_px < b.ask_px;
+    let valid_book = |b: TopOfBook| b.bid_qty > 0 && b.ask_qty > 0 && b.bid_px < b.ask_px;
     if !valid_book(prev) || !valid_book(curr) {
         return None;
     }
@@ -102,9 +102,17 @@ mod tests {
         };
         assert_eq!(try_compute_ofi(crossed, valid), None);
 
-        let huge_prev = TopOfBook {
+        let empty_top = TopOfBook {
             bid_px: 10000,
             bid_qty: 0,
+            ask_px: 10001,
+            ask_qty: 10,
+        };
+        assert_eq!(try_compute_ofi(empty_top, valid), None);
+
+        let huge_prev = TopOfBook {
+            bid_px: 10000,
+            bid_qty: 1,
             ask_px: 10001,
             ask_qty: i64::MAX,
         };
@@ -112,7 +120,7 @@ mod tests {
             bid_px: 10000,
             bid_qty: i64::MAX,
             ask_px: 10001,
-            ask_qty: 0,
+            ask_qty: 1,
         };
         assert_eq!(try_compute_ofi(huge_prev, huge_curr), None);
         assert_eq!(compute_ofi(huge_prev, huge_curr), i64::MAX);
