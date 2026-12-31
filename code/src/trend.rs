@@ -169,6 +169,9 @@ pub fn performance(log: &[Mark]) -> Option<Performance> {
     let mut fees = 0_i128;
     let mut long = false;
     for row in log {
+        if row.equity < 0 || row.fee < 0 {
+            return None;
+        }
         peak = peak.max(row.equity);
         max_drawdown = max_drawdown.max(1.0 - row.equity as f64 / peak as f64);
         fills += usize::from(long != row.long);
@@ -195,4 +198,7 @@ fn measured_performance() {
     assert_eq!(free.net_pnl - stats.net_pnl, stats.fees);
     assert_eq!(free.fills, stats.fills);
     assert_eq!(performance(&[]), None);
+    let mut bad = replay(&p, &signal, 10).unwrap();
+    bad[0].equity = -1;
+    assert_eq!(performance(&bad), None);
 }

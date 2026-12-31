@@ -49,7 +49,8 @@ fn norm_cdf(x: f64) -> f64 {
     0.5 * (1.0 + sign * y)
 }
 
-/// Computes Black-Scholes call price and Greeks (zero risk-free rate for crypto/futures intuition).
+/// Computes Black-Scholes call price and Greeks under zero risk-free rate and zero dividends
+/// (note: Black-76 futures options still multiply by exp(-rT) when r != 0; theta is per calendar day / 365).
 pub fn black_scholes_call(input: OptionInput) -> Option<CallGreeks> {
     let inp = input.validate()?;
     let sqrt_t = inp.time_years.sqrt();
@@ -86,7 +87,7 @@ pub fn black_scholes_call(input: OptionInput) -> Option<CallGreeks> {
     })
 }
 
-/// Computes Black-Scholes put price and Greeks (zero risk-free rate for crypto/futures intuition).
+/// Computes Black-Scholes put price and Greeks under zero risk-free rate and zero dividends.
 pub fn black_scholes_put(input: OptionInput) -> Option<OptionGreeks> {
     let call = black_scholes_call(input)?;
     // Under r = 0, put-call parity gives P = C - S + K and Delta_put = Delta_call - 1.

@@ -156,9 +156,7 @@ pub fn reduce(mut order: Order, event: OrderEvent) -> Result<Order, ReduceError>
                 OrderStatus::PartiallyFilled
             };
         }
-        OrderEvent::NewAck
-            if order.status == OrderStatus::Uncertain && order.cancel_pending =>
-        {
+        OrderEvent::NewAck if order.status == OrderStatus::Uncertain && order.cancel_pending => {
             // A late or retransmitted NewAck must never unlock a cancel-timeout Uncertain order.
         }
         OrderEvent::NewAck

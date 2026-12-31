@@ -63,14 +63,13 @@ pub fn benjamini_hochberg(
             (p_value <= threshold).then_some(p_value)
         })
         .next_back();
-    let mut rejected_indices = cutoff.map_or_else(Vec::new, |cutoff| {
+    let rejected_indices = cutoff.map_or_else(Vec::new, |cutoff| {
         p_values
             .iter()
             .enumerate()
             .filter_map(|(index, &p_value)| (p_value <= cutoff).then_some(index))
             .collect()
     });
-    rejected_indices.sort_unstable();
     Ok(BhResult {
         rejected_indices,
         cutoff,

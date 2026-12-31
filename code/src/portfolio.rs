@@ -37,17 +37,22 @@ pub fn portfolio_vol_uniform_corr<const N: usize>(
             return None;
         }
     }
-    let mut variance = 0.0;
+    let mut sum_sq = 0.0;
+    let mut sum_lin = 0.0;
     for i in 0..N {
         if !weights[i].is_finite() || !vols[i].is_finite() || vols[i] < 0.0 {
             return None;
         }
-        for j in 0..N {
-            let rho = if i == j { 1.0 } else { corr };
-            variance += weights[i] * weights[j] * vols[i] * vols[j] * rho;
+        let scaled = weights[i] * vols[i];
+        if !scaled.is_finite() {
+            return None;
         }
+        sum_sq += scaled * scaled;
+        sum_lin += scaled;
     }
-    if !variance.is_finite() || variance < -1e-12 {
+    let variance = (1.0 - corr) * sum_sq + corr * sum_lin * sum_lin;
+    let tol = 1e-12 * sum_sq.max(1.0);
+    if !variance.is_finite() || variance < -tol {
         return None;
     }
     Some(variance.max(0.0).sqrt())
@@ -89,5 +94,10 @@ mod tests {
         let zero_vol =
             portfolio_vol_uniform_corr([1.0 / 3.0; 3], [0.2; 3], -0.5).expect("psd boundary");
         assert!(zero_vol.abs() < 1e-7);
+
+        // Scaled PSD boundary for N=12 (corr = -1/11) must not fail due to unscaled tolerance.
+        let scaled_zero = portfolio_vol_uniform_corr([100.0; 12], [0.2; 12], -1.0 / 11.0)
+            .expect("scaled psd boundary");
+        assert!(scaled_zero.abs() < 1e-4);
     }
 }

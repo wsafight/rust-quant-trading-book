@@ -220,7 +220,10 @@ mod tests {
         );
         for malformed in ["", ".", ".5", "10.", "10.1.2"] {
             assert!(
-                matches!(parse_decimal(malformed, 2), Err(FixtureError::InvalidDecimal(_))),
+                matches!(
+                    parse_decimal(malformed, 2),
+                    Err(FixtureError::InvalidDecimal(_))
+                ),
                 "expected InvalidDecimal for {malformed:?}"
             );
         }

@@ -68,10 +68,17 @@ impl fmt::Display for ReplayError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EventInPast { at_ns, now_ns } => {
-                write!(
-                    f,
-                    "cannot schedule event at {at_ns} behind replay clock {now_ns}"
-                )
+                if at_ns < now_ns {
+                    write!(
+                        f,
+                        "cannot schedule event at {at_ns} behind replay clock {now_ns}"
+                    )
+                } else {
+                    write!(
+                        f,
+                        "cannot schedule event at {at_ns} behind an already-dispatched key at the same timestamp {now_ns}"
+                    )
+                }
             }
             Self::DuplicateKey {
                 at_ns,
@@ -121,9 +128,7 @@ impl<T> Replay<T> {
         payload: T,
     ) -> Result<(), ReplayError> {
         let key = (at_ns, priority, local_sequence);
-        if at_ns < self.clock.now_ns
-            || self.last_dispatched_key.is_some_and(|last| key < last)
-        {
+        if at_ns < self.clock.now_ns || self.last_dispatched_key.is_some_and(|last| key < last) {
             return Err(ReplayError::EventInPast {
                 at_ns,
                 now_ns: self.clock.now_ns,

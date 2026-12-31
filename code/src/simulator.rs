@@ -376,6 +376,12 @@ impl SimulatedVenue {
                 .expect("order was planned from this map");
             order.request.queue_ahead_lots = queue_ahead_lots;
             order.remaining_lots = remaining_lots;
+            if remaining_lots == 0 && order.cancel_effective_at_ns.take().is_some() {
+                self.reports.retain(|r| {
+                    !(r.client_order_id == client_order_id
+                        && matches!(r.report, VenueReport::CancelAck))
+                });
+            }
         }
         self.next_execution = next_execution;
         self.next_sequence = next_sequence;
@@ -920,5 +926,39 @@ mod tests {
         assert_eq!(order.remaining_lots, 2);
         assert_eq!(venue.last_market_ns, 0);
         assert!(venue.reports.is_empty());
+    }
+
+    #[test]
+    fn full_fill_before_cancel_effective_suppresses_cancel_ack() {
+        let mut venue = SimulatedVenue::new(config(FillModel::L2Queue), "SIM", "paper", "BTC");
+        let id = ClientOrderId::new("order-1").unwrap();
+        venue
+            .submit(request(id.as_str(), Side::Sell, 101, 2), 0)
+            .unwrap();
+        venue.cancel(&id, 10).unwrap();
+        venue
+            .on_market(MarketObservation {
+                at_ns: 15,
+                best_bid: price(100),
+                best_ask: price(101),
+                trade: Some(MarketTrade {
+                    aggressor: Side::Buy,
+                    price: price(101),
+                    qty: qty(2),
+                }),
+            })
+            .unwrap();
+
+        let reports = venue.drain_reports(100);
+        assert!(
+            reports
+                .iter()
+                .all(|r| !matches!(r.report, VenueReport::CancelAck)),
+            "fully filled order must not emit a bogus CancelAck"
+        );
+        assert_eq!(
+            venue.reconcile(&id, 100).unwrap().status,
+            VenueOrderStatus::Filled
+        );
     }
 }
