@@ -1,4 +1,6 @@
 ---
+import { GLOSSARY } from '../data/glossary';
+import Term from '../components/ui/Term';
 import ReadingNotes from '../components/ui/ReadingNotes.astro';
 import BaseLayout from './BaseLayout.astro';
 import BrandIcon from '../components/ui/BrandIcon.astro';
@@ -22,6 +24,7 @@ interface Props {
 }
 
 const props = Astro.props;
+const chapterTerms = GLOSSARY.filter(term => term.lessonSlug === props.slug);
 const tocHeadings = (props.headings ?? []).filter((h) => h.depth === 2 || h.depth === 3);
 const liveLessons = CURRICULUM.filter((l) => l.status === 'live');
 const currentLiveIndex = liveLessons.findIndex((l) => l.slug === props.slug);
@@ -299,6 +302,12 @@ const nextLesson =
     <a href={withBase('/review')} class="inline-flex rounded-lg border border-teal-500/40 px-4 py-2 text-sm font-semibold hover:underline">
       阶段测验与错题回顾 →
     </a>
+      {chapterTerms.length > 0 && (
+        <section aria-label="本课术语" class="my-5 flex flex-wrap items-center gap-3 text-sm">
+          <strong>复习术语</strong>
+          {chapterTerms.map(term => <Term client:visible id={term.id}>{term.term}</Term>)}
+        </section>
+      )}
       <ReadingNotes code={props.lessonCode} />
 
       <!-- Bottom Completion & Navigation Footer -->
