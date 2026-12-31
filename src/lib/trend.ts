@@ -6,18 +6,42 @@ export function parseCloses(csv: string): number[] {
   return lines.map((line, i) => {
     const fields = line.split(',');
     const price = Number(fields[1]);
-    if (fields.length !== 2 || fields[0] !== String(i + 1) || !/^\d+$/.test(fields[1]) ||
-        !Number.isSafeInteger(price) || price <= 0) throw Error(`Invalid price row ${i + 1}`);
+    if (
+      fields.length !== 2 ||
+      fields[0] !== String(i + 1) ||
+      !/^\d+$/.test(fields[1]) ||
+      !Number.isSafeInteger(price) ||
+      price <= 0
+    )
+      throw Error(`Invalid price row ${i + 1}`);
     return price;
   });
 }
 
 export const closes = parseCloses(sample);
 
-// Use integer 1/10000 cash units, just like code/src/trend.rs. This study is
-// intentionally bounded to the 24-row fixture and the ranges of the lab controls.
-export function study(fast = 2, slow = 5, bps = 10) {
-  if (![fast, slow, bps].every(Number.isInteger) || fast < 1 || fast >= slow || slow > 12 || bps < 0 || bps > 100) {
+export const paths = {
+  'trend.csv v1（24 日）': closes,
+  '上行后反转（60 日）': Array.from(
+    { length: 60 },
+    (_, i) => 90 + Math.min(i, 72 - i) + [0, 1, -2, 2][i % 4],
+  ),
+  '区间震荡（60 日）': Array.from({ length: 60 }, (_, i) => 100 + [0, 2, 4, 6, 3, 0, -3, -5, -2, 1][i % 10]),
+};
+export type PathName = keyof typeof paths;
+
+// Money in 1/10000 units. Lag 1 executes the previous close's signal.
+export function study(fast = 2, slow = 5, bps = 10, lag = 1, path: PathName = 'trend.csv v1（24 日）') {
+  const prices = paths[path];
+  if (!Array.isArray(prices) || ![1, 2, 3].includes(lag)) throw Error('Invalid study scenario');
+  if (
+    ![fast, slow, bps].every(Number.isInteger) ||
+    fast < 1 ||
+    fast >= slow ||
+    slow > 12 ||
+    bps < 0 ||
+    bps > 100
+  ) {
     throw Error('Invalid study settings');
   }
   let held = 0;
@@ -25,9 +49,10 @@ export function study(fast = 2, slow = 5, bps = 10) {
   let peak = cash;
   let maxDrawdown = 0;
   let fees = 0;
-  const log = closes.map((close, i) => {
-    const sum = (n: number) => closes.slice(i - n, i).reduce((s, p) => s + p, 0);
-    const target = Number(i >= slow && sum(fast) * slow > sum(slow) * fast);
+  const log = prices.map((close, i) => {
+    const cutoff = i + 1 - lag;
+    const sum = (n: number) => prices.slice(cutoff - n, cutoff).reduce((s, p) => s + p, 0);
+    const target = Number(cutoff >= slow && sum(fast) * slow > sum(slow) * fast);
     const change = target - held;
     const fee = Math.abs(change) * close * bps;
     cash -= change * close * 10000 + fee;
@@ -36,9 +61,16 @@ export function study(fast = 2, slow = 5, bps = 10) {
     const equity = cash + held * close * 10000;
     peak = Math.max(peak, equity);
     maxDrawdown = Math.max(maxDrawdown, 1 - equity / peak);
-    return { day: i + 1, close, change, fee: fee / 10000, equity: equity / 10000, drawdown: 1 - equity / peak };
+    return {
+      day: i + 1,
+      close,
+      change,
+      fee: fee / 10000,
+      equity: equity / 10000,
+      drawdown: 1 - equity / peak,
+    };
   });
   const end = log[log.length - 1].equity;
-  const split = log[11].equity;
-  return { log, fees: fees / 10000, fills: log.filter(row => row.change), maxDrawdown, end, split };
+  const split = log[prices.length / 2 - 1].equity;
+  return { log, fees: fees / 10000, fills: log.filter((row) => row.change), maxDrawdown, end, split };
 }

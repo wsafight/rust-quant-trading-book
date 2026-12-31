@@ -194,3 +194,19 @@ test('recovery cannot skip checks, reuse stale permission or re-book a fill', ()
   assert.match(text(), /F2 已入账/);
   assert.equal(document.querySelector('a[download]'), null);
 });
+
+test('study freezes before reveal, respects extra delay and separates longer scenarios', () => {
+  const {study,paths}=load('src/lib/trend');
+  assert.throws(()=>study(2,5,10,0));
+  assert.equal(study(2,5,10,2).fills[0].day,7);
+  for(const scenario of Object.keys(paths).slice(1)) {
+    const run=study(1,8,50,3,scenario);
+    assert.equal(run.log.length,60);
+    assert.equal(run.split,run.log[29].equity);
+  }
+  mount('projects/Trend');
+  assert.doesNotMatch(text(),/976\.383/);
+  click('冻结并揭晓'); answer(6); answer(977); answer('-18.408');
+  assert.match(report(),/24\|99\|0\|0\|976.383/);
+  click('返回探索'); assert.equal(document.querySelector('a[download]'),null);
+});

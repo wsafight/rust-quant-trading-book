@@ -6,6 +6,7 @@ import { CURRICULUM } from '../../data/curriculum';
 import { RUST_CURRICULUM } from '../../data/rustCurriculum';
 import { withBase } from '../../lib/url';
 import Recovery from '../../components/projects/Recovery';
+import Trend from '../../components/projects/Trend';
 import Ledger from '../../components/projects/Ledger';
 import '../../styles/workbook.css';
 
@@ -32,6 +33,7 @@ const readings = [
     </details>
     {project.id === 'ledger' && <Ledger client:load />}
     {project.id === 'recovery' && <Recovery client:load />}
+    {project.id === 'trend' && <Trend client:load />}
     <p class="mt-8 text-sm">合成数据，仅供离线练习。离开页面不会保存草稿或参数；通过后请下载本次报告。</p>
   </main>
 </BaseLayout>

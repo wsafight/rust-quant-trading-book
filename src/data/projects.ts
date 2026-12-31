@@ -13,5 +13,12 @@ export const PROJECTS = [
     output: '故障与拒单时间线',
     codes: ['04', '11', '12', '16', 'R06', 'R14', 'R20'],
   },
+  {
+    id: 'trend',
+    title: '双均线策略研究',
+    brief: '冻结均线窗口和执行延迟，用 24 日基准或 60 日情景检查后半段能否跑赢现金。',
+    output: '样本外研究报告',
+    codes: ['08C', '22', '23', '24', '25', '26', '27', 'R15', 'R18', 'R22'],
+  },
 ] as const;
 export type ProjectId = (typeof PROJECTS)[number]['id'];
