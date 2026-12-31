@@ -231,6 +231,12 @@ for (const item of [...CURRICULUM, ...RUST_CURRICULUM]) {
   }
 }
 for (const code of Object.keys(REVIEW)) if (!codes.has(code)) errors.push(`Orphan review: ${code}`);
+const readingNotes = fs.readFileSync('src/components/ui/ReadingNotes.astro', 'utf8');
+for (const code of codes) {
+  if (!new RegExp(`['"]?${code}['"]?\\s*:\\s*\\[`).test(readingNotes)) {
+    errors.push(`Missing explicit ReadingNotes mapping for ${code}`);
+  }
+}
 if (Math.max(...positions) > questions.size / 2) errors.push('One displayed answer position exceeds 50%');
 console.log(`Quiz positions A–D: ${positions.join(' / ')} (${questions.size} questions).`);
 
