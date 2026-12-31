@@ -1,0 +1,16 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ReviewDesk from '../components/ui/ReviewDesk';
+import { withBase } from '../lib/url';
+---
+<BaseLayout title="双书阶段测验与错题回顾">
+  <main class="mx-auto max-w-3xl px-5 py-10 text-slate-900 dark:text-slate-100">
+    <nav class="flex gap-5 text-sm underline">
+      <a href={withBase('/')}>交易主书</a>
+      <a href={withBase('/rust')}>Rust 实战书</a>
+    </nav>
+    <h1 class="mt-8 text-3xl font-bold">阶段测验与错题回顾</h1>
+    <p class="mt-3">每章一道新题。首答错误或最近答错的题可在错题回顾中找到。记录保存在本机，首页重置进度时一并清除。</p>
+    <ReviewDesk client:load base={withBase('/')} />
+  </main>
+</BaseLayout>

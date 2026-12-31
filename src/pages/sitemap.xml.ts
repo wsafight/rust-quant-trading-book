@@ -8,6 +8,7 @@ export const GET: APIRoute = ({ site }) => {
   const paths = [
     '/',
     '/rust',
+    '/review',
     ...CURRICULUM.map((lesson) => `/lessons/${lesson.slug}`),
     ...RUST_CURRICULUM.map((chapter) => `/rust/${chapter.slug}`),
   ];
