@@ -1,8 +1,8 @@
 # QuantLab · 量化交易交互指南与 Rust 代码实战
 
-[在线阅读](https://wsafight.github.io/rust-quant-trading-book/) · [Rust 实战书](https://wsafight.github.io/rust-quant-trading-book/rust/) · [阶段测验和错题回顾](https://wsafight.github.io/rust-quant-trading-book/review/) · [配套工程](code/README.md)
+[在线阅读](https://wsafight.github.io/rust-quant-trading-book/) · [Rust 实战书](https://wsafight.github.io/rust-quant-trading-book/rust/) · [阶段测验和错题回顾](https://wsafight.github.io/rust-quant-trading-book/review/) · [实践项目中心](https://wsafight.github.io/rust-quant-trading-book/projects/) · [学习仪表盘](https://wsafight.github.io/rust-quant-trading-book/progress/) · [配套工程](code/README.md)
 
-用浏览器观察订单如何成交、算清交易成本，最后把一份策略研究完整复算出来。交易主书不要求写代码；Rust 实战书可以独立阅读和本地运行。全站 **55 篇交易课、55 个交互实验、23 章 Rust、120 个术语、156 道测验**（章内与阶段题各 78 道）。
+用浏览器观察订单如何成交、算清交易成本，最后把一份策略研究完整复算出来。交易主书不要求写代码；Rust 实战书可以独立阅读和本地运行。全站 **55 篇交易课、55 个交互实验、23 章 Rust、150 个术语、200 道测验、5 个综合实践项目**。测验包括 78 道章内题、78 道阶段题、32 道计算填空和 12 道 Rust 纠错题。项目验收不重复计入测验或实验。
 
 实验采用合成数据和简化假设，不代表历史业绩或投资建议。配套程序默认离线运行，不需要交易账户或密钥。市场规则和税费请按产品、账户和生效日期重新核对，章节末尾附参考资料。
 
@@ -16,13 +16,23 @@
 | 学 Rust 工程 | [R00 环境](src/content/rust-chapters/r00-getting-started.mdx) → R01–R10 → R11–R14 | 对账、拒单、处理乱序、重放故障 |
 | 完成毕业项目 | [22 研究方案](src/content/lessons/22-research-hypothesis.mdx) → 23–27，配合 R15–R22 | 导出 Markdown 报告，逐行核对 Rust JSONL 日志 |
 
-`⌘K` 或 `Ctrl+K` 检索双书与术语。阅读进度、实验进度和首答/最近结果保存在本机同源浏览器；重置进度会清除两本书的记录。第 27 课的自由笔记不自动保存，刷新前请下载。
+## 五个综合实践项目
 
-## 三个离线项目
+从[项目中心](https://wsafight.github.io/rust-quant-trading-book/projects/)任选项目。每个工作页附配套章节，完成操作后依次回答三个验收问题，下载带输入、明细、结论和模型限制的 Markdown 报告。改动输入需要重新验收本次结果，不会抹去曾经通过的记录。
 
-1. **交易账本审计（07 / R03）**：用两笔不同价格的买入、一次部分平仓和重传核对权益，另测反手与冲突回报。交付一张逐笔对账表。
-2. **订单事故复盘（04 / 11–16 / R05–R10、R14）**：先在实验中注入跳号和超时，再运行 `demo`，记录哪些状态会阻止新单、何时可恢复。交付一条包含拒单原因的时间线。
-3. **双均线研究（22–27 / R15–R22）**：两端共用 [24 日合成收盘序列](code/fixtures/trend.csv)。冻结 2/5 日窗口、滞后一日、单边 10 bps，比较开发和验证区间。负结果也完整保留。
+| 项目 | 操作 | 可核对的结果 |
+| --- | --- | --- |
+| [交易账本审计](https://wsafight.github.io/rust-quant-trading-book/projects/ledger/) | 回放六条回报，区分重传和同键异价，再做多空反手 | 标记 100 时持仓 −3、权益 100047；改到 106 后权益 100029 |
+| [交易系统故障恢复](https://wsafight.github.io/rust-quant-trading-book/projects/recovery/) | 注入断档与撤单超时，留存拒单证据，查单、补记、核账、续接、解锁 | 交易所累计成交 6 份，现金 400；恢复前后各探测一次 |
+| [双均线策略研究](https://wsafight.github.io/rust-quant-trading-book/projects/trend/) | 冻结窗口、延迟和费率，比较前后段 | [24 日基准](code/fixtures/trend.csv)后半段净变动 −18.408 元；两条 60 日合成路径仅供探索 |
+| [多因子选股与指数增强](https://wsafight.github.io/rust-quant-trading-book/projects/factors/) | 十只合成股票、两种特征、五组排序，逐期核对漂移、换手和超额 | 默认首期高组贡献 21 bps、低组 9 bps、费用 1.2 bps |
+| [ETF 多资产组合管理](https://wsafight.github.io/rust-quant-trading-book/projects/etf/) | 比较固定配置和带上限的网格最小方差，扣费再平衡后施加冲击 | 默认网格解股债金 15/60/25；选固定配比、其余默认，冲击后 97155.12 元 |
+
+## 测验、错题与备份
+
+- `⌘K` 或 `Ctrl+K` 检索双书、项目和术语。阶段测验按 7 个交易阶段和 5 个 Rust 篇章切换。计算题按标注单位输入十进制数，百分数 `2%` 填 `2`。纠错题只比对指定代码片段，不在浏览器编译或执行输入。
+- [学习仪表盘](https://wsafight.github.io/rust-quant-trading-book/progress/)按已答题分别统计首答和最近正确率，未作答不记错。首答错误或最近答错的题保留在错题回顾。项目只记录是否通过，不保留参数、操作日志和报告；第 27 课的自由笔记也需自行下载。
+- 学习记录只写入当前浏览器的同源 `localStorage`。换设备或重置前先导出 JSON；导入时检查格式、版本和各类编号，预览后确认才**覆盖**两本书的记录和阅读位置，不合并。文件最大 256 KiB，不上传。主题偏好不随备份迁移。
 
 ## 本地阅读与验证
 
@@ -46,6 +56,7 @@ pnpm build && pnpm run check:site
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml --all-features
+cargo test --locked --manifest-path code/Cargo.toml --test project_workbook
 cargo run --locked --manifest-path code/Cargo.toml --bin demo
 cargo run --locked --manifest-path code/Cargo.toml --example trend_report
 cargo bench --locked --manifest-path code/Cargo.toml --no-run
@@ -58,6 +69,7 @@ cargo bench --locked --manifest-path code/Cargo.toml --no-run
 - [交易课程](src/content/lessons) / [Rust 章节](src/content/rust-chapters)：MDX 正文、交互组件和自测。
 - [交易目录](src/data/curriculum.ts) / [Rust 目录](src/data/rustCurriculum.ts)：页面排序、分组与跨书链接。
 - [实验](src/components/labs) / [阶段题库](src/data/review.ts) / [术语](src/data/glossary.ts) / [参考资料](src/components/ui/ReadingNotes.astro)。
+- [实践项目目录](src/data/projects.ts) / [交付组件](src/components/projects) / [计算与纠错](src/data/exercises.ts) / [进度备份格式](src/lib/backup.ts)。
 - [内容校验](scripts/verify-content.mjs)、[代码卡测试](scripts/check-snippets.mjs)、[静态站校验](scripts/check-site.mjs)、[Web 回归](tests)、[CI](.github/workflows/book.yml)。
 
 提交新课程前请阅读[贡献指南](CONTRIBUTING.md)。本仓库暂未声明通用开源许可，公开可读不等于默认授予再分发或商用授权；代码、正文与外部资料的许可须分别确认。

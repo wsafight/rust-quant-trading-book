@@ -34,6 +34,16 @@ cargo bench --locked --manifest-path code/Cargo.toml --bench parse_level
 | `portfolio`, `options` | R13 | Const Generics 逆波动率风险平价、相关性崩塌与 Black-Scholes 希腊字母 |
 | `bin/demo.rs`, `tests/` | R14 | 端到端离线闭环与极端故障边界回归 |
 
+## 对照实践项目中心
+
+在仓库根目录运行 `cargo test --locked --manifest-path code/Cargo.toml --test project_workbook`。[三个集成测试](tests/project_workbook.rs)只调用公开 API：
+
+- `audit_matches_the_six_receipts`：按浏览器项目顺序逐行核对权益、重传与冲突；和 `ledger_round_trip` 的三笔独立例子不是同一份输入。
+- `compare_with_cash_and_delayed_entry`：零风险敞口对照和额外一天延迟，首笔从第 6 日变为第 7 日。默认路径的所有字段另由 `pnpm run check:study` 逐日对照。
+- `etf_grid_minimizes_volatility_under_cap`：以比例值而非百分数传入波动率，网格步长 5 个百分点，单项上限 60%，复算默认股债金权重。再平衡和冲击金额由网页回归测试核对。
+
+加 `测试名 -- --exact` 可单独运行其中一项。故障恢复网页是教学流程，Rust 的 `demo` 演练相关边界，不是同一条时间线。多因子三期模拟在浏览器中实现。
+
 ## 边界说明
 
 - 章节保留自包含教学示例，不导入引擎源码；简化的范围在章节正文说明。引擎的 `TradeThrough` / `L2Queue` 按价格、到达时间和接收序号共享逐笔成交量，`Touch` 刻意保留不受逐笔成交量约束的乐观假设。
