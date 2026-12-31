@@ -12,34 +12,47 @@ rustChapterSlug: "r15-market-data"
 rustChapterTitle: "R15：把历史行情变成有约束的输入"
 ---
 
+import Term from '../../components/ui/Term';
+import LessonLink from '../../components/ui/LessonLink.astro';
 import PriceAuditLab from '../../components/labs/PriceAuditLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
-## 一份可以在纸上检查的数据
+## 1. 先查数据契约，再跑第一行回测
 
-[下载项目原始 CSV](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/fixtures/trend.csv)。第一列是交易日编号，第二列为正整数收盘价。这里的日序从 1 连续递增到 24，与实际节假日无关。首五日为 100、99、98、101、104。你可以先用它们核对第 5 日的快慢线。保留期数据在实验中不提前展示。
+在 <LessonLink slug="08b-survivorship-bias-data-traps">08B 课</LessonLink> 里我们见识过脏数据有多致命。正式跑 <LessonLink slug="24-costed-replay">第 24 课</LessonLink> 回测前，必须先给原始输入定下硬性数据契约：
 
-## 先让实验失败
+- 本研究使用的是 24 行教学收盘序列（完整原始文件存档于仓库 `code/fixtures/trend.csv`，为遵守保留集纪律，本页交互台仅审计结构并展示前段开发样本，保留段价格留到 <LessonLink slug="25-held-out-test">第 25 课</LessonLink> 冻结后揭晓，最终可在 <LessonLink slug="27-research-report">第 27 课</LessonLink> 随报告一键导出复核）；
+- 第一列为严格从 `1` 连续递增到 `24` 的交易日编号（教学序列简化了节假日），第二列为严格正整数收盘价；
+- 首五日收盘价为 `100、99、98、101、104`——恰好可手算核对第 5 日的 2/5 均线（`102.5 > 100.4`）。
 
-依次尝试缺行、重复行和零价格。对比三种情况下最早发现异常的位置，再恢复原始样本。实验只改内存副本，不会覆盖原文件。
+## 2. 动手体验：故意注入坏行情，验证入口拦截是否有效
+
+依次点击下方「缺行」「重复行」「零价格」三类缺陷按钮，观察审计器在**哪一行**第一时间拦截异常，最后恢复干净样本（实验仅改内存副本，不会破坏原数据）：
 
 <PriceAuditLab client:visible />
 
-## 如果换成真实数据
+## 3. 换成真实市场数据后，入口审计还要加哪几道锁？
 
-用交易日历替代连续整数。记录品种代码变更、时区、停牌、复权因子和公告实际发布时间。保存原始文件，不要用清洗后的版本覆盖。缺失收盘可用于估值的规则不一定适用于撮合；把前收盘当作当日可成交价会虚构流动性。
+1. **用官方交易日历替代连续整数**：区分正常休市与数据断档，不能因为周一到周五少了一天就盲目当成正常跳空；
+2. **保留不可变原始层（Raw Layer）**：把清洗逻辑写成可复现脚本，绝不用覆盖写回的方式直接改脏原始文件，并记录品种代码变更、时区、停牌、等比后复权因子与公告实际发布时间（Point-in-Time）；
+3. **区分“估值价”与“可成交价”**：前收盘填补缺失值或许可用于估算净值，但绝不能拿前收盘价当成当日可以自由买卖的成交价——停牌与 <Term client:visible id="price-limit">涨跌停</Term> 会虚构不存在的流动性。
 
-## 检查你的判断
+## 4. 检查你的判断
 
 <PredictQuiz
   quizId="23"
   client:visible
-  question="重复一行但总行数碰巧没变，哪条检查仍能发现问题？"
+  question="一份 24 天的日线文件里，第 10 天被意外重复写入了一次、第 11 天恰好缺失，导致文件总行数依然是 24 行且所有价格均为正数。下面哪道入口校验仍能第一时间抓出异常？"
   options={[
-    { label: "A", text: "只看行数" },
-    { label: "B", text: "检查日序严格连续" },
-    { label: "C", text: "查看文件名" }
+    { label: "A", text: "校验总行数等于 24 且价格大于 0" },
+    { label: "B", text: "校验日序（或交易日历）严格单调递增、既无重复也无缺口" },
+    { label: "C", text: "校验首行是第 1 日、末行是第 24 日" }
   ]}
   correctIndex={1}
-  explanation="相邻编号重复或跳过都会违背约定。"
+  explanation="首尾编号、总行数与正价格检查都会被「重复一天 + 缺一天」完美绕过；只有逐行核对日序严格递增且连续（实盘对照交易日历），才能在入口处零遗漏拦截断档与重复。"
 />
+
+## 5. 新手避坑清单
+
+- **入口校验必须“逢错即停（Fail-Closed）”**：不要偷偷跳过非法行或顺手插值补全，哪怕少了一天行情也会让 5 日均线窗口整体错位。
+- **把“缺失测试”写进日常自动化回归**：只有亲眼见过审计器确实拒绝了坏数据，才能相信它在实盘真能挡住故障。
