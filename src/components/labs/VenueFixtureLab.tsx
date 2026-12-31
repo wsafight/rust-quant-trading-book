@@ -51,7 +51,7 @@ const FIXTURES: FixtureCase[] = [
   value: "60000.505",
   decimals: 2
 })`,
-    note: '交易所悄悄把合约最小跳动位从 0.01 改成了 0.005！绝不静默四舍五入，直接拒绝并触发告警。',
+    note: '超精度可能来自规则变化或坏数据，应先核对场所元数据。绝不静默四舍五入，直接拒绝并触发告警。',
   },
   {
     id: 'zero-price',
@@ -88,6 +88,7 @@ const FIXTURES: FixtureCase[] = [
 ];
 
 export default function VenueFixtureLab() {
+  const [checked, setChecked] = useState<string[]>([]);
   const [active, setActive] = useState(FIXTURES[0]);
 
   return (
@@ -110,7 +111,11 @@ export default function VenueFixtureLab() {
               type="button"
               onClick={() => {
                 setActive(f);
-                markLabComplete('lab-venue-fixture');
+                if (!f.ok && !checked.includes(f.id)) {
+                  const next = [...checked, f.id];
+                  setChecked(next);
+                  if (next.length === FIXTURES.filter(item => !item.ok).length) markLabComplete('lab-venue-fixture');
+                }
               }}
               className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer border ${
                 active.id === f.id
@@ -120,7 +125,7 @@ export default function VenueFixtureLab() {
                   : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-amber-500/50'
               }`}
             >
-              {f.label}
+              {checked.includes(f.id) && '✓ '}{f.label}
             </button>
           ))}
         </div>
