@@ -6,8 +6,12 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 // Percent inputs. For a common correlation rho, variance is
 // (1-rho) * sum((w*sigma)^2) + rho * sum(w*sigma)^2.
 export function volatility(weights: number[], rho: number) {
+  // 3-asset equicorrelation matrix is positive semidefinite iff rho in [-1/(N-1), 1] = [-0.5, 1].
+  if (!Number.isFinite(rho) || rho < -0.5 || rho > 1) {
+    throw Error('Correlation out of 3-asset PSD range [-0.5, 1]');
+  }
   const risk = weights.map((w, i) => (w / 100) * vol[i]);
-  return Math.sqrt((1 - rho) * sum(risk.map((r) => r * r)) + rho * sum(risk) ** 2);
+  return Math.sqrt(Math.max(0, (1 - rho) * sum(risk.map((r) => r * r)) + rho * sum(risk) ** 2));
 }
 export function optimize(rho: number, cap: number) {
   let best: number[] = [];

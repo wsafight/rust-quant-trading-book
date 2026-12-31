@@ -272,6 +272,14 @@ export default function AssetClassesLab() {
 
       {/* Allocation Sliders */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 p-4">
+        <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+          <span>说明：下方四项滑块数值会按总和自动归一化为 100% 组合权重。</span>
+          {bondW + dividendW + indexW + levW === 0 && (
+            <span className="font-semibold text-amber-600 dark:text-amber-400">
+              当前四项全为 0，已暂按各 25% 均分演示
+            </span>
+          )}
+        </div>
         <label className="block space-y-1.5">
           <div className="flex justify-between text-xs">
             <span className="text-sky-700 dark:text-sky-300 font-medium">国债比例（低波避险）</span>

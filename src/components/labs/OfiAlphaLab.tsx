@@ -63,9 +63,9 @@ export default function OfiAlphaLab() {
     const normalizedOfi = ofi / totalActivity; // [-1, 1]
 
     // Latency decay of remaining captureable edge: arriving late by `horizonMs` misses the initial price impact.
-    // When net OFI is zero, effective directional signal IC is 0 (no directional edge to capture).
+    // IC is a cross-sample statistical property of the signal mechanism at a given latency (does not jump to 0 when a single tick has OFI=0).
     const decay = Math.exp(-horizonMs / 650);
-    const windowIc = ofi === 0 ? 0 : 0.24 * decay;
+    const windowIc = 0.24 * decay;
     const remainingEdgeBps = normalizedOfi * 9.5 * decay;
     const netEdgeBps = Math.abs(remainingEdgeBps) - feeBps;
 
@@ -84,7 +84,7 @@ export default function OfiAlphaLab() {
         ? 'HOLD（扣费后无正期望）'
         : remainingEdgeBps > 0
           ? 'BUY 信号（买方主动不平衡）'
-          : 'SELL 信号（卖方主动不平衡）';
+          : 'SELL / 撤买避险信号（卖方主动不平衡；做空需另计借券或合约成本）';
 
     const nearestMs = horizons.reduce((best, ms) =>
       Math.abs(ms - horizonMs) < Math.abs(best - horizonMs) ? ms : best,

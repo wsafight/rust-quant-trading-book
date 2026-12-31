@@ -1,4 +1,10 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PairLeg {
+    LegA,
+    LegB,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PairLegState {
     Flat,
     LegAFilledWaitingHedge {
@@ -13,6 +19,7 @@ pub enum PairLegState {
         spread_lots: i64,
     },
     EmergencyFlattening {
+        leg: PairLeg,
         remaining_lots: i64,
     },
 }
@@ -124,12 +131,18 @@ pub fn check_legging_timeout(
         PairLegState::LegAFilledWaitingHedge {
             unhedged_lots,
             filled_at_ns,
+        } if now_ns < filled_at_ns || now_ns - filled_at_ns > max_hedge_delay_ns => {
+            PairLegState::EmergencyFlattening {
+                leg: PairLeg::LegA,
+                remaining_lots: unhedged_lots,
+            }
         }
-        | PairLegState::LegBFilledWaitingHedge {
+        PairLegState::LegBFilledWaitingHedge {
             unhedged_lots,
             filled_at_ns,
         } if now_ns < filled_at_ns || now_ns - filled_at_ns > max_hedge_delay_ns => {
             PairLegState::EmergencyFlattening {
+                leg: PairLeg::LegB,
                 remaining_lots: unhedged_lots,
             }
         }
@@ -172,21 +185,30 @@ mod tests {
         assert_eq!(check_legging_timeout(waiting, 1_400, 500), waiting);
         assert_eq!(
             check_legging_timeout(waiting, 1_600, 500),
-            PairLegState::EmergencyFlattening { remaining_lots: 10 }
+            PairLegState::EmergencyFlattening {
+                leg: PairLeg::LegA,
+                remaining_lots: 10
+            }
         );
         // Clock rollback must fail-closed instead of saturating to zero elapsed time.
         assert_eq!(
             check_legging_timeout(waiting, 900, 500),
-            PairLegState::EmergencyFlattening { remaining_lots: 10 }
+            PairLegState::EmergencyFlattening {
+                leg: PairLeg::LegA,
+                remaining_lots: 10
+            }
         );
-        // Symmetric Leg B single-leg timeout triggers emergency flatten as well.
+        // Symmetric Leg B single-leg timeout preserves LegB identity for market unwind.
         let waiting_b = PairLegState::LegBFilledWaitingHedge {
             unhedged_lots: 10,
             filled_at_ns: 1_000,
         };
         assert_eq!(
             check_legging_timeout(waiting_b, 1_600, 500),
-            PairLegState::EmergencyFlattening { remaining_lots: 10 }
+            PairLegState::EmergencyFlattening {
+                leg: PairLeg::LegB,
+                remaining_lots: 10
+            }
         );
     }
 

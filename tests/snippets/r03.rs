@@ -77,5 +77,6 @@ fn losing_trade_keeps_positive_denominator_and_rejects_negative_fee() {
         })
         .unwrap();
     assert_eq!(ledger.realized(), Some((-3, 2)));
-    assert_eq!(reduce(i128::MIN, 2), (i128::MIN / 2, 1));
+    assert_eq!(reduce(i128::MIN, 2), Some((i128::MIN / 2, 1)));
+    assert_eq!(reduce(10, 0), None);
 }

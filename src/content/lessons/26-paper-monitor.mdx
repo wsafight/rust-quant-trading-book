@@ -19,7 +19,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 1. 上真钱之前：用两条影子账本监控漂移与红线
 
-结合 <LessonLink slug="20b-alpha-decay-live-monitoring">20B 课</LessonLink> 的实盘归因框架（`20B` 聚焦 60 日预测带与信号衰减归因，本课聚焦把毕业项目 24 日账本接入双账本费率差与回撤告警演练），正式投真金白银前必须先跑一轮**纸面模拟运行（Paper Trading）**，并且同时维护两条账本：
+我们在 <LessonLink slug="20b-alpha-decay-live-monitoring">20B 课</LessonLink> 用 60 日预测带建立了实盘信号衰减与执行漂移的归因框架；本课则把同一套思路落到毕业项目的 24 日账本上：正式投真金白银前先跑一轮**纸面模拟运行（Paper Trading）**，并且同时维护两条账本：
 - **基准理论账本**：按事前登记的每边 `10` <Term client:visible id="bps">bps</Term> 费用记账；
 - **执行恶化账本**：模拟真实盘口变薄或滑点扩大，例如默认把每边费率提高到 `35 bps`。
 

@@ -88,6 +88,14 @@ Rust 的 **`const N: usize` 常量泛型** 能把“输入 N 个资产、输出�
       guard: "防止 1.0 / 0.0 产出 Infinity 把全部资金孤注一掷塞给一只停牌股票。",
       firstAppearance: true,
     },
+    {
+      id: "r13-bool-then-lazy",
+      match: "(sum.is_finite() && sum > 0.0).then(|| {",
+      label: "bool::then 惰性求值 vs then_some 急切求值",
+      plain: "bool::then(|| ...) 接收闭包，仅在条件为 true 时才执行闭包体；而 bool::then_some(expr) 属于普通函数传参，会先急切求值实参 expr 再根据布尔值决定丢弃还是包装为 Some。",
+      guard: "当归一化除法或后续计算依赖前置条件（sum 有限且大于 0）时，必须用惰性 .then(|| ...)，避免条件为 false 时仍提前执行除法触发无意义计算、NaN/Inf 甚至 panic。",
+      firstAppearance: true,
+    },
   ]}
 />
 

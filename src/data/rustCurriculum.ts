@@ -103,7 +103,7 @@ export const RUST_CURRICULUM: RustChapterMeta[] = [
     part: 1,
     partName: '零误差数据底座',
     title: '双式记账、均价反手与幂等对账',
-    subtitle: '用分数保存均价，用 HashMap 区分重复成交和冲突回报',
+    subtitle: '用有理数保存开仓总成本，区分重复成交和冲突回报',
     engineeringGoal: '实现零误差已实现盈亏、持仓均价更新、部分平仓反手与幂等去重',
     rustConcepts: ['i128 防溢出', 'HashMap 幂等记录', 'checked_add / checked_sub', '不可变账本流'],
     readMinutes: 14,

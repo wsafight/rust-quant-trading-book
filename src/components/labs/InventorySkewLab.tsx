@@ -2,10 +2,10 @@ import { useMemo, useState, useEffect } from 'react';
 import { markLabComplete } from '../../lib/progress';
 
 export default function InventorySkewLab() {
-  const [inventory, setInventory] = useState(2); // -20 .. +20 (starts non-crossing; crosses market bid 99.95 at q >= +7)
+  const [inventory, setInventory] = useState(2); // -20 .. +20 (starts non-crossing at q=+2; enters inside ask at q=+4; crosses market bid 99.95 at q >= +5)
   const [sigma, setSigma] = useState(0.6); // volatility
   const [gamma, setGamma] = useState(0.15); // risk aversion
-  const [baseHalfSpread, setBaseHalfSpread] = useState(0.25);
+  const [baseHalfSpread, setBaseHalfSpread] = useState(0.15);
   const [touched, setTouched] = useState(false);
 
   const mid = 100.0;

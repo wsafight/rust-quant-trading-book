@@ -399,6 +399,7 @@ impl Ledger {
     pub fn state_checksum(&self) -> u64 {
         let mut hash = 0xcbf29ce484222325_u64;
         for value in [
+            self.starting_cash_quote,
             i128::from(self.position_lots),
             self.cash_quote,
             self.open_cost_quote.numerator,

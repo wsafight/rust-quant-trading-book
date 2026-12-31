@@ -66,7 +66,7 @@ export default function Factors() {
       vx += (rx[i] - mx) ** 2;
       vy += (ry[i] - my) ** 2;
     }
-    return vx > 0 && vy > 0 ? num / Math.sqrt(vx * vy) : 0;
+    return vx > 0 && vy > 0 ? num / Math.sqrt(vx * vy) : null;
   };
   const performance: Sheet = {
     title: '超额归因、Rank IC 与净值',
@@ -84,7 +84,10 @@ export default function Factors() {
     ],
     rows: periods.map((p, i) => [
       i + 1,
-      rankIc(p.rows).toFixed(3),
+      (() => {
+        const ic = rankIc(p.rows);
+        return ic === null ? '—（未定义）' : ic.toFixed(3);
+      })(),
       p.benchmark,
       p.gross.toFixed(4),
       p.top,

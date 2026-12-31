@@ -495,10 +495,11 @@ test('regression guards for fifth-pass structural overhaul and lab fixes', () =>
   assert.match(text(), /黄灯：假设执行成本增加/);
   assert.match(text(), /理论账本/);
 
-  // 6) OfiAlphaLab: zero net OFI zeros out effective directional IC
+  // 6) OfiAlphaLab: statistical mechanism IC depends on latency (does not collapse to 0 on a single zero-OFI tick), while net edge holds
   mount('labs/OfiAlphaLab');
   setInput(0, 10); setInput(1, 10); setInput(2, 10); setInput(3, 10);
-  assert.match(text(), /剩余信号 IC（随延迟衰减）0\.000/);
+  assert.doesNotMatch(text(), /剩余信号 IC（随延迟衰减）0\.000/);
+  assert.match(text(), /HOLD（扣费后无正期望）/);
 
   // 7) E2eFaultRecoveryLab: step 3 blocks out-of-order resync before steps 1 & 2
   mount('labs/E2eFaultRecoveryLab');
@@ -523,6 +524,68 @@ test('regression guards for fifth-pass structural overhaul and lab fixes', () =>
   mount('labs/MarketDataSyncLab');
   click('注入盘口倒挂');
   assert.match(text(), /100\.25 ≥ 100\.10/);
+});
+
+test('regression guards for sixth-pass comprehensive audit optimization', () => {
+  // 1) TrendVsReversionLab separates bidirectional mean reversion from spot grid
+  mount('labs/TrendVsReversionLab');
+  assert.match(text(), /双向均值回归/);
+  assert.doesNotMatch(text(), /均值回归 \/ 网格/);
+
+  // 2) WorstCaseRiskLab reset button restores defaults so step 3 AllowReduceOnly always reproduces
+  mount('labs/WorstCaseRiskLab');
+  setInput(2, 5); // raise activeSell to 5
+  click('重置默认');
+  click('Kill Switch: 正常');
+  click('切换买卖');
+  setInput(4, 2);
+  assert.match(text(), /AllowReduceOnly/);
+
+  // 3) OmsStateMachineLab supports CancelReject from PendingCancel and Uncertain
+  mount('labs/OmsStateMachineLab');
+  click('+ NewAck');
+  click('+ CancelReq');
+  click('+ CancelReject');
+  assert.match(text(), /合法回退至 Open/);
+
+  // 4) AlphaDecayMonitorLab shows yellow execution-drift verdict when Scenario 1 breaches via extra slippage
+  mount('labs/AlphaDecayMonitorLab');
+  setInput(0, 16);
+  assert.match(text(), /理论账本/);
+  assert.match(text(), /暂停新增风险/);
+
+  // 5) Etf project applies water-filling proportional inverse-vol weights under cap=40% -> [26, 40, 34]
+  mount('projects/Etf');
+  setInput(1, 40, 'select');
+  assert.match(text(), /逆波动率风险平价264034/);
+
+  // 6) trend.ts rejects leading-zero prices (matching Rust trend.rs) and etf.ts guards non-PSD correlation
+  const { parseCloses } = load('src/lib/trend.ts');
+  assert.throws(() => parseCloses('day,close\n1,0100'));
+  const { volatility } = load('src/lib/etf.ts');
+  assert.throws(() => volatility([40, 40, 20], -0.6));
+
+  // 7) ExerciseQuiz warns without penalty on fullwidth ASCII operators and accepts consistent Rust method forms
+  const { grade } = load('src/components/ui/ExerciseQuiz');
+  const { EXERCISES: items } = load('src/data/exercises');
+  for (const fw of ['＞', '－', '｜', '．']) {
+    assert.equal(grade(items.R01, fw), null);
+  }
+  assert.equal(grade(items.R11, '.is_finite'), true);
+  assert.equal(grade(items.R10, 'async move'), true);
+  assert.equal(grade(items.R16, '(xs.len().saturating_sub(n))'), true);
+
+  // 8) Upgraded Stage 7 labs keep non-auto-complete and expose loophole / 6-mode / dynamic audit features
+  window.localStorage.clear();
+  mount('labs/FreezeRuleLab');
+  click('查看不冻结的 3 类漏洞');
+  assert.match(text(), /漏洞警示/);
+  assert.deepEqual(progress.loadProgress().completedLabs, []);
+  mount('labs/PriceAuditLab');
+  click('前导零');
+  assert.match(text(), /拒绝/);
+  click('尾部截断');
+  assert.match(text(), /23 行/);
 });
 
 test('graduation report and dated CSV agree with independent reference numbers', () => {

@@ -55,6 +55,8 @@ struct RawSnapshot {
 
 #[derive(Debug, Deserialize)]
 struct RawDepthDelta {
+    #[serde(rename = "e", default)]
+    event_type: Option<String>,
     #[serde(rename = "E")]
     event_time_ms: u64,
     #[serde(rename = "s")]
@@ -82,6 +84,18 @@ pub fn decode_snapshot(json: &str, scale: DecimalScale) -> Result<Snapshot, Fixt
 pub fn decode_delta(json: &str, scale: DecimalScale) -> Result<NormalizedDepthDelta, FixtureError> {
     let raw: RawDepthDelta =
         serde_json::from_str(json).map_err(|error| FixtureError::InvalidJson(error.to_string()))?;
+    if let Some(ref event_type) = raw.event_type {
+        if event_type != "depthUpdate" {
+            return Err(FixtureError::InvalidJson(format!(
+                "unexpected event type: {event_type}"
+            )));
+        }
+    }
+    if raw.symbol.trim().is_empty() {
+        return Err(FixtureError::InvalidJson(
+            "symbol cannot be empty".to_string(),
+        ));
+    }
     Ok(NormalizedDepthDelta {
         symbol: raw.symbol,
         event_time_ms: raw.event_time_ms,

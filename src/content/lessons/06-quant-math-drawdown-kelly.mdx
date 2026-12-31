@@ -11,8 +11,8 @@ quantFocus:
   - "凯利公式：最大化长期期望对数增长率 f*"
   - "半凯利稳健仓位与风控止损下的名义仓位换算"
 labName: "策略净值与仓位管理模拟器"
-rustChapterSlug: "r11-research-fdr"
-rustChapterTitle: "R11：多重检验 FDR 与数值稳定性边界"
+rustChapterSlug: "r19-performance"
+rustChapterTitle: "R19：绩效归因：成本、回撤和样本长度"
 ---
 
 import Term from '../../components/ui/Term';
@@ -47,7 +47,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 3. 用白话看懂 3 个仓位核心词
 
-- **凯利公式（Kelly Criterion）与实盘仓位换算**：最大化长期期望对数增长率的下注比例（关于对数收益与期望值的基础推导，见 <LessonLink slug="06b-compound-returns">06B 课</LessonLink> 与 <LessonLink slug="06c-expectancy">06C 课</LessonLink>）。注意：标准二元凯利算出的 `f*` 是**单笔全损风险比例（Risk Fraction）**；实盘股票/期货若设有明确止损幅度 `L_stop`（例如跌 2% 止损、赢 4% 止盈，即 `b = 2`），理论名义仓位会按 `f* / L_stop` 折算——但请务必警惕紧止损放大杠杆的陷阱：若 `p = 55%` 得 `f* = 32.5%`，直接除以 `L_stop = 2%` 会算出荒谬的 **`16.25 倍`** 名义仓位，一次 6% 隔夜跳空就会穿仓归零！因此实盘必须叠加严格的最大杠杆上限、流动性与跳空穿损约束，绝不能把风险比例套紧止损直接放大成满仓杠杆。
+- **凯利公式（Kelly Criterion）与实盘仓位换算**：最大化长期期望对数增长率的下注比例（基础推导见 <LessonLink slug="06b-compound-returns">06B 课</LessonLink> 与 <LessonLink slug="06c-expectancy">06C 课</LessonLink>）。注意标准二元凯利算出的 `f*` 是**单笔全损风险比例（Risk Fraction）**；实盘股票/期货若设有明确止损幅度 `L_stop`（例如跌 2% 止损、赢 4% 止盈，即 `b = 2`），理论名义仓位会按 `f* / L_stop` 折算——但务必警惕紧止损放大杠杆的陷阱：若 `p = 55%` 得 `f* = 32.5%`，直接除以 `L_stop = 2%` 会算出 **`16.25 倍`** 名义仓位，一次 `6%` 隔夜跳空就会亏掉 `97.5%` 本金并触发强平，超过 `6.15%`（如 `6.5%`）更会直接穿仓归零！因此实盘必须叠加严格的最大杠杆上限、流动性与跳空穿损约束。
 - **何时要打折？** 胜率和赔率都是历史估计值。若胜率从 60% 降到 52%，等赔率下理论仓位就从 20% 降到 4%。半凯利只是对估计误差的一种折中，回撤还取决于亏损发生的顺序。
 - **延伸风险调整视角**：想进一步衡量收益相对总波动、下行风险与最大回撤的性价比（<Term client:visible id="sharpe">夏普</Term>、Sortino、Calmar），请紧接着看 <LessonLink slug="06d-performance-ratios">06D 课</LessonLink>。
 

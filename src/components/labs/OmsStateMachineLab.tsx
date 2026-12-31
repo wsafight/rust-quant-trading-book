@@ -25,6 +25,7 @@ type SimEvent =
   | { type: 'Reject' }
   | { type: 'CancelRequested' }
   | { type: 'CancelAck' }
+  | { type: 'CancelReject' }
   | { type: 'Timeout' }
   | { type: 'Fill'; key: string; qty: number };
 
@@ -215,6 +216,30 @@ function reduceOrder(
         return { ok: true, next, note: `迟到的 CancelAck 绝不回退终态 ${next.status}` };
       }
       return { ok: false, error: `ReduceError::IllegalTransition（${next.status} 不接受 CancelAck）` };
+    }
+
+    case 'CancelReject': {
+      if (next.status === 'PendingCancel') {
+        next.cancelPending = false;
+        next.status = next.filledQty === 0 ? 'Open' : 'PartiallyFilled';
+        return {
+          ok: true,
+          next,
+          note: `交易所拒绝撤单（如订单仍在撮合或撤单竞态），合法回退至 ${next.status} 继续监管在途敞口`,
+        };
+      }
+      if (next.status === 'Uncertain' && (next.cancelPending || next.uncertainOrigin === 'PendingCancel')) {
+        next.cancelPending = false;
+        return {
+          ok: true,
+          next,
+          note: '撤单请求被拒无法证明订单已撤或安全存活：清除待撤标记，继续保持 Uncertain 锁定直至权威对账',
+        };
+      }
+      if (isTerminal(next.status)) {
+        return { ok: true, next, note: `已处于终态 ${next.status}，幂等吸收迟到的 CancelReject（绝不复活终态）` };
+      }
+      return { ok: false, error: `ReduceError::IllegalTransition（${next.status} 不接受 CancelReject）` };
     }
 
     case 'Timeout': {
@@ -605,6 +630,13 @@ export default function OmsStateMachineLab() {
               className="rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-amber-500/20 px-3 py-1.5 text-slate-800 dark:text-slate-200 cursor-pointer"
             >
               + CancelAck
+            </button>
+            <button
+              type="button"
+              onClick={() => dispatch({ type: 'CancelReject' }, 'CancelReject')}
+              className="rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-amber-500/20 px-3 py-1.5 text-slate-800 dark:text-slate-200 cursor-pointer"
+            >
+              + CancelReject
             </button>
             <button
               type="button"

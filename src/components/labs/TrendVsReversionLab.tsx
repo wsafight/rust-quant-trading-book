@@ -7,12 +7,12 @@ const SCRIPTS: Array<{ id: MarketScript; label: string; desc: string }> = [
   {
     id: 'chop',
     label: '长期宽幅震荡市',
-    desc: '价格在 97~103 区间高频拉锯 60 期：网格/反转高胜率反复吃差价，趋势策略频繁假突破挨耳光。',
+    desc: '价格在 97~103 区间高频拉锯 60 期：双向均值回归高胜率反复吃差价，趋势策略频繁假突破挨耳光。',
   },
   {
     id: 'breakout-crash',
     label: '先震荡 → 突发单边大崩盘',
-    desc: '前 35 期温柔震荡让人放松警惕，第 36 期突然一路暴跌约 -46%：反转策略前面连赢十余笔，却在最后单边接飞刀腰斩；趋势策略前面屡屡小亏，一笔顺势做空反杀暴赚！',
+    desc: '前 35 期温柔震荡让人放松警惕，第 36 期突然一路暴跌约 -46%：反转策略前面连赢十余笔，却在最后单边接飞刀大幅回撤逾四成；趋势策略前面屡屡小亏，一笔顺势做空反杀暴赚！',
   },
   {
     id: 'multi-wave',
@@ -217,7 +217,7 @@ export default function TrendVsReversionLab() {
           <div className="flex flex-wrap gap-3 text-[11px] font-mono">
             <span className="text-slate-500">● 标的价格</span>
             <span className="text-emerald-600 dark:text-emerald-400">● 趋势跟踪（CTA）</span>
-            <span className="text-rose-600 dark:text-rose-400">● 均值回归 / 网格</span>
+            <span className="text-rose-600 dark:text-rose-400">● 双向均值回归（逆势多空）</span>
           </div>
         </div>
         <svg viewBox="0 0 530 250" className="w-full h-auto select-none">
@@ -306,7 +306,7 @@ export default function TrendVsReversionLab() {
         <div className="rounded-xl border border-rose-500/30 bg-rose-500/8 p-3.5 space-y-1">
           <div className="flex justify-between items-center">
             <span className="font-bold text-rose-700 dark:text-rose-300">
-              均值回归 / 网格（负偏态）
+              双向均值回归（负偏态）
             </span>
             <span className="rounded bg-rose-500/15 px-1.5 py-0.5 font-mono text-[10px]">
               平时捡钢镚，怕大单边

@@ -41,6 +41,12 @@ const nextChapter =
     : currentIndex >= 0 && currentIndex < RUST_CURRICULUM.length - 1
       ? RUST_CURRICULUM[currentIndex + 1]
       : null;
+const trackLabel =
+  props.part === 5 ? '入门路线 A（日频研究闭环）' : props.part === 0 ? '双轨公共起点' : '进阶路线 B（交易引擎内核）';
+const orderedRustParts =
+  props.part === 5
+    ? [...RUST_PARTS.filter((p) => p.part === 0 || p.part === 5), ...RUST_PARTS.filter((p) => p.part >= 1 && p.part <= 4)]
+    : RUST_PARTS;
 const prevLabel =
   props.chapterCode === 'R15' ? '← 入门路线 A 起点' : '← 上一章';
 const nextLabel = '下一章 →';
@@ -154,7 +160,7 @@ const nextLabel = '下一章 →';
         </a>
       </div>
       <nav class="space-y-4">
-        {RUST_PARTS.map((pt) => {
+        {orderedRustParts.map((pt) => {
           const items = RUST_CURRICULUM.filter((c) => c.part === pt.part);
           return (
             <div>
@@ -209,10 +215,13 @@ const nextLabel = '下一章 →';
           <div class="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
             <div id="rust-sidebar-progress-fill" class="h-full w-0 bg-amber-500 transition-all duration-300"></div>
           </div>
+          <div class="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+            当前定位：<span class="font-medium text-amber-700 dark:text-amber-300">{trackLabel}</span>
+          </div>
         </div>
 
         <nav class="space-y-4">
-          {RUST_PARTS.map((pt) => {
+          {orderedRustParts.map((pt) => {
             const items = RUST_CURRICULUM.filter((c) => c.part === pt.part);
             return (
               <div>

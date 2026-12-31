@@ -289,19 +289,19 @@ export default function AlphaDecayMonitorLab() {
       {/* Verdict Box */}
       {(() => {
         const slippageOnlyBreach =
-          liveCase === 'slippage-drift' && sim.breached && sim.finalTheory >= sim.finalLower;
+          extraSlippageBps > 0 && sim.breached && sim.finalTheory >= sim.finalLower;
         const boxClass = slippageOnlyBreach
-          ? active.verdictClass
+          ? 'border-amber-500/40 bg-amber-500/12 text-amber-900 dark:text-amber-200'
           : sim.breached
             ? 'border-rose-500/45 bg-rose-500/12 text-rose-900 dark:text-rose-200'
             : active.verdictClass;
         const title = slippageOnlyBreach
-          ? `${active.verdict}（实盘已跌穿下沿，但理论账本 ${sim.finalTheory.toFixed(1)} 仍在预期带内）`
+          ? `${liveCase === 'slippage-drift' ? active.verdict : '黄灯：假设执行成本增加导致越界'}（实盘已跌穿下沿，但理论账本 ${sim.finalTheory.toFixed(1)} 仍在预期带内）`
           : sim.breached
             ? '警报：期末模拟净值跌穿 95% 预测带下沿'
             : active.verdict;
         const body = slippageOnlyBreach
-          ? `先暂停新增风险并核对账本；${active.action}`
+          ? `先暂停新增风险并核对账本；${liveCase === 'slippage-drift' ? active.action : '零额外滑点理论账本仍在正常预期带内，说明问题优先出在执行成本/滑点漂移而非底层信号消失，请先排查滑点、冲击与换手！'}`
           : sim.breached
             ? '暂停新增风险，先核对账本，再比较信号收益与扣费收益，检查滑点和换手。仅凭一次越界不能判定信号失效。'
             : active.action;

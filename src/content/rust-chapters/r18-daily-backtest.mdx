@@ -83,7 +83,7 @@ pub fn run_daily_backtest(
       label: "整数放大尺度与受检成本",
       plain: "资金按 10,000 倍（万分之一元）记账，价格直接乘 bps 恰好就是同单位精确费用，全程零浮点。",
       guard: "所有乘法和加减均使用 checked_*，极端大额下绝不静默整数回绕。",
-      firstAppearance: false,
+      firstAppearance: true,
     },
     {
       id: "r18-cash-guard",

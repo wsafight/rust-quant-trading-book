@@ -51,9 +51,16 @@ fn ofi_guards_crossed_books_and_pairs_fails_closed_on_clock_rollback_or_nan_limi
         (PairState::ForcedUnwind, PairAction::StopLossCointegrationBreak)
     );
 
-    // Zero top-of-book quantity is not a valid active quote
+    // Zero top-of-book quantity and nonpositive prices are rejected
     assert_eq!(
         compute_normalized_ofi(normal, TopOfBook { bid_qty: 0, ..normal }),
+        None
+    );
+    assert_eq!(
+        compute_normalized_ofi(
+            TopOfBook { bid_px: -10, ask_px: -5, ..normal },
+            normal
+        ),
         None
     );
 }

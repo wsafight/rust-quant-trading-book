@@ -15,6 +15,18 @@ export default function WorstCaseRiskLab() {
   const [bookFresh, setBookFresh] = useState(true);
   const [touched, setTouched] = useState(false);
 
+  const resetDefaults = () => {
+    setPosition(4);
+    setActiveBuy(3);
+    setActiveSell(1);
+    setUncertainBuy(2);
+    setNewSide('buy');
+    setNewQty(3);
+    setEnabled(true);
+    setBookFresh(true);
+    setTouched(true);
+  };
+
   const verdict = useMemo(() => {
     const worstLong = position + activeBuy + uncertainBuy;
     const worstShort = position - activeSell - UNCERTAIN_SELL;
@@ -25,7 +37,7 @@ export default function WorstCaseRiskLab() {
       (position > 0 && newSide === 'sell' && worstShort - newQty >= 0) ||
       (position < 0 && newSide === 'buy' && worstLong + newQty <= 0);
 
-    // Follow the 5-gate order from Lesson 12 & code/src/risk.rs:
+    // Follow the 4 runtime gates (+ architectural separation) from Lesson 12 & code/src/risk.rs:
     // Gate 1: Kill Switch blocks all risk-increasing/flipping orders immediately (TradingDisabled);
     // only a strictly reducing order may request the teaching reduce-only lane, which still requires fresh market data.
     if (!enabled) {
@@ -133,6 +145,13 @@ export default function WorstCaseRiskLab() {
             className={`rounded-lg px-2.5 py-1 font-medium cursor-pointer ${bookFresh ? 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'bg-amber-500 text-slate-950 font-bold'}`}
           >
             {bookFresh ? '行情: 新鲜' : '行情: 陈旧'}
+          </button>
+          <button
+            type="button"
+            onClick={resetDefaults}
+            className="rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300 hover:border-amber-500/60 cursor-pointer"
+          >
+            重置默认
           </button>
         </div>
       </div>

@@ -1,7 +1,7 @@
 use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use quant_engine::domain::PriceTicks;
 use quant_engine::trend::{
-    Crossover, Mark, SAMPLE, prices, replay, replay_into, replay_with_initial_into,
+    Crossover, Mark, SAMPLE, SCALE, prices, replay, replay_into, replay_with_initial_into,
 };
 use std::hint::black_box;
 
@@ -41,7 +41,7 @@ fn trend(c: &mut Criterion) {
                 black_box(data),
                 black_box(&signal),
                 black_box(10),
-                100_000 * 10_000,
+                100_000 * SCALE,
                 &mut out,
             )
             .unwrap();
@@ -54,7 +54,7 @@ fn trend(c: &mut Criterion) {
                 black_box(data),
                 black_box(&signal),
                 black_box(10),
-                100_000 * 10_000,
+                100_000 * SCALE,
                 &mut long_reused,
             )
             .unwrap();

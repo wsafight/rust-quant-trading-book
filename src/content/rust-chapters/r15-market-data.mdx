@@ -71,10 +71,10 @@ pub fn parse_series(csv: &str) -> Result<Vec<PriceTick>, &'static str> {
     {
       id: "r15-newtype",
       match: 'pub struct PriceTick(i64);',
-      label: "PriceTicks 强类型入口（Newtype）",
-      plain: "若你走入门路线 A 跳过 R01 直达本章：这种单字段元组结构体叫 Newtype，顶部 #[derive(...)] 自动生成调试打印、拷贝与相等比较能力；内部 i64 字段私有，只能通过 PriceTick::new(raw) 构造（(raw > 0).then_some(...) 仅在条件为真时返回 Some，const fn get 表示该方法可在编译期与运行期零开销取值，对应完整工程 code/src/domain.rs 的 PriceTicks）。",
+      label: "PriceTick 正价格新类型（Newtype）",
+      plain: "这种单字段元组结构体叫 Newtype，顶部 #[derive(...)] 自动生成调试打印、拷贝与相等比较能力；内部 i64 字段私有，只能通过 PriceTick::new(raw) 构造（(raw > 0).then_some(...) 仅在条件为真时返回 Some，const fn get 可零开销取值；完整工程 code/src/domain.rs 中对应的复数命名类型为 PriceTicks）。",
       guard: "row() 只负责格式与日序解析，正价格校验独立交给 PriceTick::new，让零价与负价精准返回 Err(\"nonpositive price\")；一旦过关，下游拿到的每个价格天然严格大于 0。",
-      firstAppearance: false,
+      firstAppearance: true,
     },
     {
       id: "r15-iter-enum",

@@ -1,8 +1,8 @@
 ---
 lessonNumber: 11
 lessonCode: "11"
-stage: 4
-stageName: "实盘交易系统避坑常识"
+stage: 6
+stageName: "实盘自动化与系统避坑常识"
 title: "点了下单转圈圈，千万别连点两次！"
 subtitle: "手机转账提示超时，没查银行账单前绝不能再转一遍"
 readMinutes: 10
@@ -22,7 +22,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 1. 生活中的真实事故：手机转账提示“网络超时”，你又点了一次
 
-走完 Stage 3 的回测防骗与统计检验后，并不意味着把策略搬上实盘就能稳稳赚钱——在真实交易里，哪怕预测信号 100% 正确，一次网络抖动、消息乱序或超时重发，就足以把仓位和账本彻底搅乱。从本课起我们进入 Stage 4 实盘交易系统避坑常识，先看最常见的“下单转圈圈”事故。
+走完前五个阶段的成本、回测、策略流派与组合风控后，如果你打算把规则真正搬上实盘或半自动执行，还差最后一道关键护栏：在真实交易里，哪怕预测信号 100% 正确，一次网络抖动、消息乱序或超时重发，就足以把仓位和账本彻底搅乱。从本课起我们进入 **Stage 6（实盘自动化与系统避坑常识）**（其中 13–15 课偏向自动化进阶，可按兴趣选读），先看最常见的“下单转圈圈”事故。
 
 想象一下你给朋友转 5000 块钱。点击「确认转账」后，手机信号突然变差，屏幕一直在转圈，过了 5 秒弹出一个提示：**「网络超时，请稍后再试」**。
 
@@ -47,8 +47,8 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 不用看任何代码，直接在下面的沙盒里当一次“搞破坏的网络”，体验订单大管家是怎么稳稳接住混乱消息的：
 
 1. 先点上面的 **4 个实战故障预设**（尤其是 **「超时 → Uncertain 锁」** 和 **「重复回报幂等」**），盯着画面里的**当前状态**和**在途风险敞口**是怎么变化的。
-2. 试试手动制造一个更隐蔽的竞态：先点 `+ NewAck` → `+ CancelReq` → `+ Timeout` 进入撤单超时 `Uncertain`，此时再点 `+ NewAck`——观察重传/迟到的 `NewAck` 绝不能把撤单超时锁错解回 `Open`！
-3. 重置后先点 `+ CancelAck`，再点 `+ NewAck`。撤单确认可能早于下单确认，迟到的确认不能把已撤销的订单重新打开。
+2. 试试手动制造一个更隐蔽的竞态：先点 `+ NewAck` → `+ CancelReq` → `+ Timeout` 进入撤单超时 `Uncertain`，此时再点 `+ NewAck`——观察重传/迟到的 `NewAck` 绝不能把撤单超时锁错解回 `Open`；再试试点 `+ CancelReject`，观察被拒的撤单请求如何合法恢复 `PendingCancel` 或维持 `Uncertain` 锁定。
+3. 重置后直接点 `+ CancelAck`（模拟交易所因 IOC/自成交保护自动撤单，或跨通道撤单回报比新单确认先到），再点 `+ NewAck`——观察迟到的确认绝不能把已撤销的订单重新打开。
 
 <OmsStateMachineLab client:visible />
 
@@ -63,9 +63,18 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 2. **每笔成交都有「身份证号」，来两遍只记一次**
    先查场所对成交编号唯一性的约定。配套工程用场所、账户、品种和成交编号组成 <Term client:visible id="execution-key">成交键（ExecutionKey）</Term>。同键且业务字段相同才是重复回报；同键异量或异价要隔离核查（上方沙盒与最小 `oms.rs` 简化为仅按数量查重，价格核对由账本层补足）。
 3. **终态单调不回退，并区分「撤单被拒」与「CumQty 对账」**
-   一张订单一旦进入「全部成交（`Filled`）」或「确认撤销（`Cancelled`）」终态，就不允许被迟到的 `NewAck` 改回“排队中”（注意：如果订单已经全部成交，此时你才发出撤单请求，真实交易所返回的通常是**撤单被拒 `CancelReject`** 而不是 `CancelAck`；同样，若处于 <Term client:visible id="pending-cancel">在途撤单（PendingCancel）</Term> 收到 `CancelReject` 且订单仍在盘口存活，则必须合法退回 `Open / PartiallyFilled` 继续监管）。另外实盘还有一条关键细节：交易所的 `CancelAck` 会携带最终 <Term client:visible id="cumulative-fill">累计成交量（CumQty）</Term>——如果本地收到的逐笔成交合计小于回报里的 `CumQty`，说明仍有在途成交回报在路上，必须把缺失成交补记完整后才算彻底核对完毕并释放剩余额度（上方教学沙盒为简化演示省略了 `CancelReject` 与 `CumQty` 字段）。
+   一张订单一旦进入「全部成交（`Filled`）」或「确认撤销（`Cancelled`）」终态，就不允许被迟到的 `NewAck` 或 `CancelReject` 改回“排队中”。处于 <Term client:visible id="pending-cancel">在途撤单（PendingCancel）</Term> 时若收到 `CancelReject`（说明订单仍在撮合存活），则合法退回 `Open / PartiallyFilled` 继续监管。
 4. **绝不允许「买超了」还装作没事**
    如果你只下了 10 份的订单，回报累加起来却变成了 12 份，这说明账本或交易所对接出了严重异常。系统必须当场拉响警报并停手对账，绝不能偷偷把 12 截断成 10 蒙混过关。
+
+<details>
+<summary>实盘进阶边界：CancelReject、CumQty 补记与账本层核价分工</summary>
+
+- 若订单已经全部成交后你才发出撤单请求，真实交易所返回的通常是 `CancelReject` 而非 `CancelAck`；
+- 交易所的 `CancelAck` 会携带最终 <Term client:visible id="cumulative-fill">累计成交量（CumQty）</Term>：若本地收到的逐笔成交合计小于回报里的 `CumQty`，说明仍有成交回报在路上，必须补记完整并核账后才释放剩余额度；
+- 上方教学沙盒与最小 `oms.rs` 简化为按成交键与数量查重，成交价格与费用一致性核对由双式账本层（`code/src/ledger.rs`）补足。
+
+</details>
 
 ### 累计成交和本次成交是两个字段
 

@@ -75,7 +75,7 @@ pub fn sample_std(last: &[i64], n: usize) -> Option<f64> {
       label: "平滑系数边界守卫",
       plain: "在迭代前用 is_finite() 拦截 IEEE-754 的 NaN 与无穷大（普通大小比较对 NaN 全返回 false，极易漏网），并限制平滑因子 alpha 严格落在 (0, 1] 区间；文末 .then(|| var.sqrt()) 仅在条件成立时惰性开方。",
       guard: "防止脏配置让 EMA 或标准差静默扩散为 NaN，污染整段后续信号。",
-      firstAppearance: false,
+      firstAppearance: true,
     },
     {
       id: "r16-two-pass-std",

@@ -256,6 +256,37 @@ impl OrderBook {
         })
     }
 
+    /// Simulates walking the bid side of the L2 book (highest bid to lowest) for a market sell order.
+    pub fn sweep_bid(&self, target: QtyLots) -> Option<SweepEstimate> {
+        if !self.valid {
+            return None;
+        }
+        let mut remaining = target.get();
+        let mut filled = 0_i64;
+        let mut notional = 0_i128;
+        let mut levels_swept = 0_usize;
+        for (&price, &qty) in self.bids.iter().rev() {
+            if remaining == 0 {
+                break;
+            }
+            if qty <= 0 {
+                continue;
+            }
+            let take = remaining.min(qty);
+            notional =
+                notional.checked_add(i128::from(price.get()).checked_mul(i128::from(take))?)?;
+            filled = filled.checked_add(take)?;
+            remaining -= take;
+            levels_swept += 1;
+        }
+        Some(SweepEstimate {
+            filled_lots: filled,
+            unfilled_lots: remaining,
+            total_notional_ticks: notional,
+            levels_swept,
+        })
+    }
+
     /// Reports that the latest snapshot/delta chain passed structural checks.
     pub const fn is_structurally_valid(&self) -> bool {
         self.valid

@@ -164,7 +164,14 @@ pub async fn submit_with_boundary(
   ]}
 />
 
-## 3. 找 Bug / 架构设计小测验
+## 3. 生产架构补全：异步网关如何桥接 R09 单写者核心？
+
+在真实 Rust 交易系统里，Tokio 负责的是**边缘网络 I/O 扇入/扇出**（WebSocket 读行情、REST/WS 发单与查单、定时器心跳），而核心盘口、风控、OMS 与账本仍运行在独立 OS 线程的**同步单写者循环（R09）**中，两者通过有界通道解耦：
+- **用 `tokio::select! { biased; ... }` 保证控制优先**：在一个网关协程里同时监听「撤单高优通道」「行情流」「定时器」与「优雅停机信号」时，加上 `biased;` 并把撤单/急停分支排在最前，防止行情洪峰饿死撤单；
+- **严禁在 `async` 线程做同步阻塞**：任何重型 CPU 计算或同步磁盘刷盘（`fsync`）必须丢进 `tokio::task::spawn_blocking` 或专用日志线程，绝不能用 `std::sync::Mutex` 跨越 `.await` 阻塞 Tokio 调度器；
+- **用 `#[tokio::test(start_paused = true)]` 做确定性超时测试**：如 `code/tests/tokio_examples.rs` 末条测试所示，开启 Tokio 虚拟暂停时钟后，2 秒与 3 秒的超时边界测试可以在几毫秒内确定性跑完，告别慢且易抖动的真实 `sleep`。
+
+## 4. 找 Bug / 架构设计小测验
 
 <PredictQuiz
   quizId="R10"
@@ -174,24 +181,24 @@ pub async fn submit_with_boundary(
     { label: "A", text: "立即用同一个 cl_ord_id 重试发单，因为本地超时说明网络包肯定没发出去" },
     { label: "B", text: "标记为 Uncertain 未知态并保留最坏敞口，等待回报或主动查单对账" },
     { label: "C", text: "把该订单直接标记为 Cancelled，释放保证金给下一个策略信号" },
-    { label: "D", text: "把 mpsc 通道改成 unbounded_channel，这样就不会再超时了" }
+    { label: "D", text: "因 timeout 已取消本地 Future，说明远端网关也自动中止了发单" }
   ]}
   correctIndex={1}
-  explanation="tokio::time::timeout 只是本地等待超时，完全不能证明交易所没有收到或没有成交该订单。只有将其转入 Uncertain 状态并按最坏情况计入风控敞口，直到收到明确回报或查单确认，才能彻底防止重复开仓。"
+  explanation="tokio::time::timeout 只是本地等待超时，完全不能证明交易所没有收到或没有成交该订单（下单报文已移交独立网关协程发出）。只有将其转入 Uncertain 状态并按最坏情况计入风控敞口，直到收到明确回报或查单确认，才能彻底防止重复开仓。"
 />
 
-## 4. 工程检查清单
+## 5. 工程检查清单
 
 - **一切队列皆有界，且按通道职责隔离策略**：发单通道用有界 `mpsc::channel(N)` + `try_send` 限流；L1 顶档行情可丢旧保新，L2 增量行情一旦丢包必须主动触发快照重同步；**撤单与成交回报通道必须高优隔离且绝不静默丢包**。
 - **超时不等于失败**：把 `tokio::time::timeout` 的 `Err` 严格映射为 `LocalWaitTimedOut` / `Uncertain`，严禁自动盲目重发。
 - **跨任务只传 Owned 消息**：通过 `async move` 和 `oneshot` 传递所有权，满足 `Send + 'static`，让编译器替你挡住数据竞争与悬垂引用。
 
-## 5. 本地实践：超时语义
+## 6. 本地实践：超时语义
 
-配套源码：[code/tests/tokio_examples.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/tests/tokio_examples.rs)（验证有界通道背压与超时取消语义的最小测试模块，而非完整实盘网关）。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+配套源码：[code/tests/tokio_examples.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/tests/tokio_examples.rs)（验证有界通道背压、取消安全与虚拟时钟超时的最小测试模块；注意 `tokio` 仅位于 `[dev-dependencies]`，核心库 `code/src/` 保持纯同步确定性无 async 依赖）。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml --test tokio_examples
 ```
 
-练习：`code/tests/tokio_examples.rs` 已覆盖三类核心异步边界：`bounded_channel_delivers_before_close` 用容量 `1` 的通道配合 `yield_now` 验证异步挂起背压（`tx.send(...).await` 在消费者消费前保持挂起），`try_send_sheds_load_and_reserve_is_cancel_safe` 分别验证 `try_send` 满载快拒返回 `TrySendError::Full` 与 `tx.reserve().await` 在 `timeout` 取消后仍完整保留待发消息。注意在本地测试里，`tokio::time::timeout` 会直接取消并丢弃内层的 `sleep` Future；而实盘里之所以仍可能收到迟到成交回报，是因为下单报文已由独立网关协程发出到达外部交易所，并非被丢弃的本地 Future 继续执行。
+练习：`code/tests/tokio_examples.rs` 已覆盖四类核心异步边界：`bounded_channel_delivers_before_close` 用容量 `1` 的通道配合 `Arc<Notify>`、`oneshot` 与 `timeout` 验证异步挂起背压（`tx.send(...).await` 在消费者消费前保持挂起）；`try_send_sheds_load_and_reserve_is_cancel_safe` 验证 `try_send` 满载快拒返回 `TrySendError::Full` 与 `tx.reserve().await` 在超时取消后仍完整保留待发消息；`timeout_is_a_local_waiting_boundary` 用 `#[tokio::test(start_paused = true)]` 确定性验证本地等待超时。注意在本地单测里，`tokio::time::timeout` 会取消并丢弃内层 `sleep` Future；而实盘里之所以仍可能收到迟到成交回报，是因为下单报文已由独立网关协程发出到达外部交易所，并非被丢弃的本地 Future 继续执行。

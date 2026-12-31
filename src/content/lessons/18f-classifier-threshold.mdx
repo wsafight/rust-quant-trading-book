@@ -1,7 +1,7 @@
 ---
 lessonNumber: 18
 lessonCode: "18F"
-stage: 5
+stage: 4
 stageName: "主流策略流派与截面选股"
 title: "机器学习选修：预测概率多高才值得交易？"
 subtitle: "用校准表把分类分数、盈亏与成本连起来"
@@ -57,4 +57,4 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 ## 5. 新手避坑清单
 
 - **别用“准确率 / AUC 高”替代扣费回测**：赔率不对称或高换手下，高准确率模型完全可能期望为负。
-- **特征工程防泄露优先级高于换更复杂的模型**：一个轻微的前视特征（如全量标准化）就能把随机噪音训出 0.85 的虚假 AUC。
+- **特征工程防泄露优先级高于换更复杂的模型**：一个轻微的前视特征（如全量标准化）就能把随机噪音训出 0.85 的虚假 AUC。至此 Stage 4（主流策略流派与截面选股）全部完成；下一阶段 **Stage 5（组合风险、期权与实盘监控）** 将从 <LessonLink slug="19-multi-strategy-correlation-risk-parity">19 课风险平价</LessonLink> 开始，学习如何把多种策略安全地放进同一个组合里。

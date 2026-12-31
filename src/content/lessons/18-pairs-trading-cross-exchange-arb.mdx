@@ -1,7 +1,7 @@
 ---
 lessonNumber: 18
 lessonCode: "18"
-stage: 5
+stage: 4
 stageName: "主流策略流派与截面选股"
 title: "“稳赚差价”的配对套利，为什么会在某天把半年利润吐光？"
 subtitle: "牵着同一根绳子遛狗，狗总会回到主人身边——除非绳子断了"
@@ -16,6 +16,7 @@ rustChapterTitle: "R12：微观结构 OFI 特征与配对单腿状态机"
 ---
 
 import Term from '../../components/ui/Term';
+import LessonLink from '../../components/ui/LessonLink.astro';
 import PairsArbLab from '../../components/labs/PairsArbLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
@@ -60,13 +61,20 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 2. **偏离太离谱时，绝不加仓，反而必须认赔止损**
    平时价差偏离 2 倍波动时回归概率很高；但如果已经冲破了 4~5 倍波动，或者拿了很久迟迟不回归，这大概率不是“千载难逢的捡钱机会”，而是**基本面变了、绳子已经断了**！此时必须硬性止损认错。
 3. **双腿执行要「先难后易」，绝不裸奔过夜**
-   为了把 <Term client:visible id="legging-risk">单腿风险</Term> 降到最低，专业做法是：**先在不好成交、流动性差的那一边挂 <Term client:visible id="maker-taker">挂单（Maker）</Term> 等成交；一旦这边成交确认，立刻在流动性极好的另一边用 <Term client:visible id="maker-taker">吃单（Taker）</Term> 瞬间对冲锁死！** 并且把没对冲上的单腿仓位直接算进 <Term client:visible id="worst-case-risk">最坏敞口</Term> 严格监控。
+   为了把 <Term client:visible id="legging-risk">单腿风险</Term> 降到最低，专业做法是：**先在不好成交、流动性差的那一边挂 <Term client:visible id="maker-taker">挂单（Maker）</Term> 等成交；一旦这边成交确认，立刻在流动性极好的另一边用 <Term client:visible id="maker-taker">吃单（Taker）</Term> 瞬间对冲锁死！** 并且把没对冲上的单腿仓位直接算进 <Term client:visible id="worst-case-risk">最坏敞口</Term> 严格监控（风控核算详见 <LessonLink slug="12-hard-risk-kill-switch">12 课硬风控</LessonLink>）。
 
 ### 高相关的价格，为什么未必适合配对？
 
-设 A、B 都跟随市场上涨，但 A 还有独立的缓慢漂移。即使收益高度相关，直接做空 A、做多 B 仍可能留下持续亏损的方向。只在训练段拟合 `A = α + βB + 残差`，然后冻结参数（注意普通最小二乘 OLS 对“把 A 当因变量还是把 B 当因变量”是不对称的，实务中常需检查正反回归或正交回归/TLS 的稳定性；同时，资产价格长期呈几何复利增长或拆股时，直接对原始价格做线性回归易产生异方差，实务上通常更推荐检验**对数价格协整** `ln A = α + β ln B + 残差`，此时 `1 : (−β)` 对应 **Beta / 协整中性的资金权重比**——仅当 `β = 1` 时才是严格金额中性，`β ≠ 1` 时仍带有 `1 − β` 的净方向敞口）。协整要求在适当前提下，非平稳价格的这一组合是平稳的；图形相似不能代替残差检验（且 Engle–Granger 两步法对估计残差做单位根检验时须使用更严苛的 MacKinnon 协整专用临界值，不可直接套普通 ADF 临界值）。
+设 A、B 都跟随市场上涨，但 A 还有独立的缓慢漂移。即使收益高度相关，直接做空 A、做多 B 仍可能留下持续亏损的方向。只在训练段拟合 `A = α + βB + 残差`，然后冻结参数。取 `α = 2, β = 1.5`，当 `A = 160, B = 104` 时残差为 `2`；若训练残差标准差为 `0.8`，则 <Term client:visible id="z-score">标准分 Z-Score</Term> 为 `Z = 2 / 0.8 = 2.5`。卖 2 份 A（名义 320）、买 3 份 B（名义 312）可按数量比例匹配 `β = 1.5`，但标准差为零时不产生信号，且没有任何保证价差一定会回归。
 
-取 α 为 2，β 为 1.5，A 报 160，B 报 104。价差残差为 2。带截距项的普通最小二乘（OLS）在样本内训练残差均值恒为 0；若该训练残差标准差为 0.8，则 <Term client:visible id="z-score">标准分 Z-Score</Term> 为 `Z = 2 / 0.8 = 2.5`。卖 2 份 A（名义 320）、买 3 份 B（名义 312）可按数量比例匹配 `β = 1.5`（注意它不是严格资金中性，略有 8 元多空金额差），且没有任何保证价差一定会回归。标准差为零时不产生信号。实盘还须另列借券费、合约乘数、单腿最长等待时间和对冲失败时的退出规则。
+<details>
+<summary>计量与实盘进阶：对数价格协整、OLS 不对称性与 Engle–Granger 临界值</summary>
+
+- 普通最小二乘 OLS 对“把 A 还是 B 当因变量”不对称，实务中常需交叉检查正反回归或正交回归（TLS）稳定性；
+- 价格长期几何复利增长或拆股时，更推荐检验**对数价格协整** `ln A = α + β ln B + 残差`，此时 `1 : (−β)` 对应 Beta/协整中性资金权重比（仅当 `β = 1` 时才是严格金额中性）；
+- 用 Engle–Granger 两步法对估计残差做单位根检验时，必须使用更严苛的 **MacKinnon 协整专用临界值**，不能直接套普通 ADF 临界值；实盘还须另列借券费、合约乘数与单腿超时强平规则。
+
+</details>
 
 来检验一下跨所双腿套利最核心的执行顺序：
 
@@ -90,4 +98,4 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 - **世上没有真正“无风险”的套利**：所有看起来稳赚的小差价，背后都在承担着小概率“脱锚”或“单腿敞口”的尾部风险，千万别因为连续赚了 3 个月就敢满仓上高杠杆。
 - **做配对交易，开仓前就定好“绳子断了的认输线”**：包括**最大偏离止损**（价差越拉越大绝不死扛）和**时间止损**（超过预期时间还没回归就说明逻辑失效，果断离场）。
-- **两腿套利时，算清两边的提币时间、资金费率和双边手续费**：很多纸面上诱人的跨所价差，扣掉双边过路费和单腿滑点后，其实根本不赚钱。
+- **两腿套利时，算清两边的提币时间、资金费率和双边手续费**：很多纸面上诱人的跨所价差，扣掉双边过路费和单腿滑点后，其实根本不赚钱。接下来在 <LessonLink slug="18b-trend-following-vs-mean-reversion">18B 课</LessonLink>，我们把均值回归与趋势跟踪放在一起对比它们的正负偏态宿命。

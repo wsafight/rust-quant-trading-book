@@ -33,6 +33,8 @@ export default function BackpressureLatencyLab() {
       return {
         util,
         backlog,
+        localQueueMs: drainMs,
+        upstreamQueue: 0,
         p50Ms,
         p99Ms,
         dropped: 0,
@@ -60,13 +62,15 @@ export default function BackpressureLatencyLab() {
       return {
         util,
         backlog,
+        localQueueMs,
+        upstreamQueue,
         p50Ms,
         p99Ms,
         dropped: 0,
         staleAlert: overload > 0 || p99Ms > 50,
         note:
           overload > 0
-            ? `进程内队列在 ${BOUNDED_CAP} 条处封顶（本地排空约 ${localQueueMs.toFixed(0)} ms）并反压阻塞上游读线程，内存不会 OOM 也不会丢消息（适合成交回报）；但按端到端边界计入被挡在上游 Socket 缓冲区的 ${upstreamQueue} 条积压后，端到端 P50 约 ${p50Ms.toFixed(0)} ms、P99 达 ${p99Ms.toFixed(0)} ms，行情源可能踢掉慢消费者。`
+            ? `进程内队列在 ${BOUNDED_CAP} 条处封顶（本地排空约 ${localQueueMs.toFixed(0)} ms）并反压阻塞上游读线程，内存不会 OOM 也不会丢消息（适合成交回报）；但按端到端边界计入被挡在上游 Socket 缓冲区的 ${upstreamQueue} 条积压后，端到端 P50 约 ${p50Ms.toFixed(0)} ms、P99 达 ${p99Ms.toFixed(0)} ms，行情源可能因读窗打满而踢掉慢消费者。`
             : util >= 0.85
               ? `负载率 ${(util * 100).toFixed(0)}% 已逼近 100% 拐点，本地队列瞬时积压约 ${backlog} 条，尚未触顶反压。`
               : '有界队列未满，未触发反压阻塞。',
@@ -74,23 +78,25 @@ export default function BackpressureLatencyLab() {
     }
 
     // Bounded drop-oldest (Latest-Only): strictly conserve netExcess = backlog + dropped under overload.
-    // Under sustained overload, the ring buffer overwrites every `backlog / burstRate` seconds, capping the oldest surviving frame age.
+    // Under sustained overload, the ring stays full at `LATEST_CAP`, so surviving frames consumed at the head wait ~`backlog / burstRate` (P50 ≈ P99).
     const netExcess = overload * 3;
     const backlog = overload > 0 ? Math.min(LATEST_CAP, netExcess) : util >= 0.5 ? Math.min(LATEST_CAP, Math.max(1, Math.round(subCritQueueItems))) : 0;
     const dropped = Math.max(0, netExcess - backlog);
     const oldestFrameAgeMs = overload > 0 ? (backlog / burstRate) * 1000 : (backlog / consumerRate) * 1000;
-    const p50Ms = serviceMs + oldestFrameAgeMs * 0.5;
+    const p50Ms = serviceMs + oldestFrameAgeMs * (overload > 0 ? 0.92 : 0.5);
     const p99Ms = serviceMs + oldestFrameAgeMs;
     return {
       util,
       backlog,
+      localQueueMs: oldestFrameAgeMs,
+      upstreamQueue: 0,
       p50Ms,
       p99Ms,
       dropped,
       staleAlert: false,
       note:
         dropped > 0
-          ? `3 秒净超载 ${netExcess} 条：保留最新 ${backlog} 条、丢弃 ${dropped} 条陈旧帧（严格守恒），P99 稳在 ${p99Ms.toFixed(1)} ms（物理下界 = ${backlog} 条环形槽 / 写入速率 ${burstRate} msg/s + 单帧处理 ${serviceMs.toFixed(2)} ms）。注意：仅 L1 顶档快照可直接覆盖（实盘 L1 conflation 常压至 1 槽）；若为 L2 增量深度流，丢包后必须作废盘口、暂停报价并重拉全量快照（Resync）。`
+          ? `3 秒净超载 ${netExcess} 条：保留最新 ${backlog} 条、丢弃 ${dropped} 条陈旧帧（严格守恒），持续过载时队列恒满，存活帧从入队到消费的等待集中在 ${oldestFrameAgeMs.toFixed(1)} ms 附近（P50 ≈ ${p50Ms.toFixed(1)} ms、P99 稳在 ${p99Ms.toFixed(1)} ms；物理下界 = ${backlog} 条环形槽 / 写入速率 ${burstRate} msg/s + 单帧处理 ${serviceMs.toFixed(2)} ms）。注意：仅 L1 顶档快照可直接覆盖（实盘 L1 conflation 常压至 1 槽把 P50/P99 再压低一个量级）；若为 L2 增量深度流，丢包后必须作废盘口、暂停报价并重拉全量快照（Resync）。`
           : '当前无积压丢帧；丢旧保新策略会在洪峰来临时将队列封顶在 16 条内。',
     };
   }, [burstRate, consumerRate, policy]);
@@ -164,9 +170,18 @@ export default function BackpressureLatencyLab() {
           </div>
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">
             <div className="text-[11px] font-sans text-slate-500">
-              {policy === 'bounded-block' ? '进程内队列积压（上游反压）' : '队列积压量'}
+              {policy === 'bounded-block' ? '进程内 / 上游反压积压' : '队列积压量'}
             </div>
-            <div className="mt-1 text-base font-bold text-amber-500">{stats.backlog} 条</div>
+            <div className="mt-1 text-base font-bold text-amber-500">
+              {policy === 'bounded-block' && stats.upstreamQueue > 0
+                ? `${stats.backlog} / +${stats.upstreamQueue} 条`
+                : `${stats.backlog} 条`}
+            </div>
+            {policy === 'bounded-block' && stats.upstreamQueue > 0 && (
+              <div className="text-[10px] font-sans text-slate-500 mt-0.5">
+                本地排空 ~{stats.localQueueMs.toFixed(0)} ms · 上游有断链风险
+              </div>
+            )}
           </div>
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">
             <div className="text-[11px] font-sans text-slate-500">主动丢弃旧快照</div>

@@ -72,6 +72,8 @@ cargo test --locked --manifest-path code/Cargo.toml --lib trend
 report=$(mktemp)
 cargo run --locked --manifest-path code/Cargo.toml --example trend_report > "$report"
 cargo run --locked --manifest-path code/Cargo.toml --example trend_report -- --verify < "$report"
+# 也可直接读取外部 CSV 文件并校验（例如仓库自带夹具）：
+cargo run --locked --manifest-path code/Cargo.toml --example trend_report -- --file code/fixtures/trend.csv > /dev/null
 # 反例：预期报 incomplete replay log 且退出码非零
 head -n 23 "$report" | cargo run --locked --manifest-path code/Cargo.toml --example trend_report -- --verify
 cargo bench --locked --manifest-path code/Cargo.toml --bench trend

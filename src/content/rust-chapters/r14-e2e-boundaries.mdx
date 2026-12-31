@@ -134,13 +134,21 @@ impl<B, S, R, O, L> TradingKernel<B, S, R, O, L> {
     {
       id: "r14-single-entry-guard",
       match: "pub fn guard_live_entry(&self)",
-      label: "单向编排统一闸门",
-      plain: "每轮事件驱动前先过 guard_live_entry() 校验运行模式，只有返回 Ok(()) 才会继续沿着“盘口 → 策略 → 硬风控 → OMS → 路由”单向推进。",
-      guard: "所有增险路由都须调用此检查；撤单、接收回报和对账仍需运行。示例没有展示路由实现。",
+      label: "单向编排统一闸门与拆解借用",
+      plain: "每轮事件驱动前先过 guard_live_entry() 校验运行模式；下方的 parts_mut(&mut self) 则演示了 Rust 的“结构体字段拆解借用（Split Borrow）”惯用法——一次性把 5 个互不重叠字段的 &mut 引用同时交出，避开通过 getter 方法反复借用整个 self 触发的借用检查器冲突。",
+      guard: "所有增险路由都须调用此检查；撤单、接收回报和对账仍需运行。示例没有展示具体策略路由实现。",
       firstAppearance: true,
     },
   ]}
 />
+
+### 端到端实盘故障时序剖析（对照 `code/src/bin/demo.rs`）
+
+配套可执行程序 `code/src/bin/demo.rs` 串接了 `venue_fixture → OrderBook → risk → SimulatedVenue → OMS → Ledger → Replay`，按真实事故链顺序走完四重极端演练：
+1. **乱序成交先于确认（Fill-before-Ack）**：首笔买单在 `NewAck` 到达前即先收到部分成交回报，OMS 直接吸收推进状态，账本同步记入持仓与手续费；
+2. **断线重传幂等去重（Duplicate Fill）**：同一 `ExecutionKey` 成交再次送达，OMS 与账本双层幂等忽略，持仓与权益纹丝不动；
+3. **盘口断档即刻硬风控拦截（Sequence Gap → `Reject(UntradableBook)`）**：注入缺失增量序号后 `OrderBook` 自动失效，硬风控在下一笔下单前立刻拒单，直到拉取新快照重建才恢复；
+4. **撤单超时锁定与确定性全序重放**：对第二笔订单注入撤单超时进入 `Uncertain`，查单确认终态后，再用 `Replay` 把全部关键事件重跑一遍，最终断言两套独立 `Ledger` 的 `state_checksum()` 按位一致且 `equity_closed=true`。
 
 把全书 R01–R14 串起来，一套经得起实盘考验的量化系统，必须离线回归覆盖以下 **17 类核心不变量**（分布在全仓单元测试、集成测试与 `demo` 中；其中 `code/tests/trading_boundaries.rs` 聚焦盘口、OMS 与硬风控三大核心防线，包含 **25 项自动化边界回归测试**；而第 ⑯ 类进程重启 `Reconciling` 对账状态机由本章教学骨架独立演示，未并入最小核心 crate）：
 

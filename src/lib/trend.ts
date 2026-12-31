@@ -9,7 +9,7 @@ export function parseCloses(csv: string): number[] {
     if (
       fields.length !== 2 ||
       fields[0] !== String(i + 1) ||
-      !/^\d+$/.test(fields[1]) ||
+      !/^[1-9]\d*$/.test(fields[1]) ||
       !Number.isSafeInteger(price) ||
       price <= 0
     )

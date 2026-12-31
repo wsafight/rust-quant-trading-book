@@ -155,12 +155,29 @@ impl Order {
             }
             OrderEvent::CancelReject
                 if self.status == OrderStatus::Uncertain
-                    && self.uncertain_origin == Some(UncertainOrigin::PendingCancel) =>
+                    && (self.cancel_pending
+                        || self.uncertain_origin == Some(UncertainOrigin::PendingCancel)) =>
             {
-                // A cancel reject cannot prove the order was cancelled; keep Uncertain until explicit query/reconcile confirms state.
+                // A cancel reject cannot prove the order was cancelled; clear cancel_pending
+                // while keeping Uncertain locked until explicit query/reconcile confirms state.
                 self.cancel_pending = false;
             }
             OrderEvent::CancelReject if self.status.is_terminal() => {}
+            OrderEvent::ReconcileWorking
+                if self.status == OrderStatus::Uncertain && !self.cancel_pending =>
+            {
+                self.uncertain_origin = None;
+                self.status = if self.filled_qty == 0 {
+                    OrderStatus::Open
+                } else {
+                    OrderStatus::PartiallyFilled
+                };
+            }
+            OrderEvent::ReconcileWorking
+                if matches!(
+                    self.status,
+                    OrderStatus::Open | OrderStatus::PartiallyFilled
+                ) => {}
             OrderEvent::CancelAck
                 if matches!(
                     self.status,
@@ -184,6 +201,11 @@ impl Order {
                         OrderStatus::PendingCancel => UncertainOrigin::PendingCancel,
                         _ => UncertainOrigin::Working,
                     });
+                } else if self.filled_qty > 0
+                    && self.uncertain_origin == Some(UncertainOrigin::PendingNew)
+                {
+                    // Once fills have been observed, a subsequent timeout cannot be treated as a fresh PendingNew timeout.
+                    self.uncertain_origin = Some(UncertainOrigin::Working);
                 }
                 self.status = OrderStatus::Uncertain;
             }
@@ -225,6 +247,7 @@ pub enum OrderEvent {
     CancelRequested,
     CancelAck,
     CancelReject,
+    ReconcileWorking,
     Fill { key: ExecutionKey, qty: QtyLots },
     Timeout,
 }
@@ -350,7 +373,35 @@ mod tests {
         // After defensive cancel, stale NewAck must NOT unlock Uncertain.
         uncertain.apply_event(OrderEvent::NewAck).unwrap();
         assert_eq!(uncertain.status(), OrderStatus::Uncertain);
+        // If that defensive cancel is rejected by the venue, clear cancel_pending while staying Uncertain.
+        uncertain.apply_event(OrderEvent::CancelReject).unwrap();
+        assert_eq!(uncertain.status(), OrderStatus::Uncertain);
+        assert!(!uncertain.cancel_pending());
+        // Authoritative REST reconciliation can restore working status once no cancel is pending.
+        uncertain.apply_event(OrderEvent::ReconcileWorking).unwrap();
+        assert_eq!(uncertain.status(), OrderStatus::Open);
+
         uncertain.apply_event(OrderEvent::CancelAck).unwrap();
         assert_eq!(uncertain.status(), OrderStatus::Cancelled);
+    }
+
+    #[test]
+    fn second_timeout_after_partial_fill_upgrades_origin_so_stale_new_ack_cannot_unlock() {
+        let mut order = Order::pending(
+            ClientOrderId::new("re-timeout-1").unwrap(),
+            QtyLots::new(10).unwrap(),
+        );
+        order.apply_event(OrderEvent::Timeout).unwrap();
+        order
+            .apply_event(OrderEvent::Fill {
+                key: ExecutionKey::new("SIM", "paper", "BTC", "exec-1"),
+                qty: QtyLots::new(4).unwrap(),
+            })
+            .unwrap();
+        order.apply_event(OrderEvent::Timeout).unwrap();
+        order.apply_event(OrderEvent::NewAck).unwrap();
+        assert_eq!(order.status(), OrderStatus::Uncertain);
+        order.apply_event(OrderEvent::ReconcileWorking).unwrap();
+        assert_eq!(order.status(), OrderStatus::PartiallyFilled);
     }
 }

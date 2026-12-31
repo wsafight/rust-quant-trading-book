@@ -4,7 +4,7 @@ chapterCode: "R03"
 part: 1
 partName: "零误差数据底座"
 title: "双式记账、均价反手与幂等对账"
-subtitle: "用分数保存均价，用 HashMap 区分重复成交和冲突回报"
+subtitle: "用有理数保存开仓总成本，区分重复成交和冲突回报"
 readMinutes: 14
 rustConcepts:
   - "i128 防溢出"
@@ -63,12 +63,12 @@ pub struct PositionLedger {
     journal: Vec<LedgerEntry>,
 }
 
-fn reduce(n: i128, d: i128) -> (i128, i128) {
-    assert!(d > 0, "denominator must be positive");
+fn reduce(n: i128, d: i128) -> Option<(i128, i128)> {
+    if d <= 0 { return None; }
     let (mut a, mut b) = (n.unsigned_abs(), d.unsigned_abs());
     while b != 0 { (a, b) = (b, a % b); }
-    let g = i128::try_from(a).expect("gcd <= d fits in i128");
-    (n / g, d / g)
+    let g = i128::try_from(a).ok()?;
+    Some((n / g, d / g))
 }
 
 impl PositionLedger {
@@ -80,7 +80,7 @@ impl PositionLedger {
     pub fn realized(&self) -> Option<(i128, i128)> {
         let (n, d) = self.open_cost.unwrap_or((0, 1));
         let signed = n * i128::from(self.net_qty.signum());
-        Some(reduce(self.cash_ticks.checked_mul(d)?.checked_add(signed)?, d))
+        reduce(self.cash_ticks.checked_mul(d)?.checked_add(signed)?, d)
     }
 
     pub fn apply_fill(&mut self, fill: FillEvent) -> Result<Option<LedgerEntry>, &'static str> {
@@ -103,11 +103,12 @@ impl PositionLedger {
             Some((remaining * price, 1)) // 首次开仓或反手
         } else if next.signum() == fill.signed_qty.signum() {
             let extra = (qty.abs() * price).checked_mul(d).ok_or("cost overflow")?;
-            Some(reduce(n.checked_add(extra).ok_or("cost overflow")?, d))
+            Some(reduce(n.checked_add(extra).ok_or("cost overflow")?, d).ok_or("bad denominator")?)
         } else {
             // 部分平仓：按剩余手数比例缩减总成本，不截断均价
             Some(reduce(n.checked_mul(remaining).ok_or("cost overflow")?,
-                        d.checked_mul(i128::from(self.net_qty).abs()).ok_or("cost overflow")?))
+                        d.checked_mul(i128::from(self.net_qty).abs()).ok_or("cost overflow")?)
+                .ok_or("bad denominator")?)
         };
         let entry = LedgerEntry { fill, cash_delta };
         self.net_qty = next;

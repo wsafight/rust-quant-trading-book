@@ -118,7 +118,7 @@ export default function OverfittingLab() {
           </div>
 
           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed m-0!">
-            本台按<strong>2 年样本内回测（年化 Sharpe 标准误 ≈ 0.71）</strong>与正态极值期望演示原理（未计额外交易成本）：<strong>参数孤岛</strong>模拟大量噪声参数中挑出的脆弱窄峰（随试参次数增多样本外向真实 Alpha 收缩衰减，零 Alpha 纯噪声样本外均值回归至 0.00），<strong>参数高原</strong>模拟邻域稳健。把「真实 Alpha」拖到 <strong>0.00</strong>、调参次数拉到 <strong>200 组</strong>，哪怕策略纯属抛硬币，挑出来的“最优参数”样本内夏普也会飙到 <strong>2.0+</strong>！
+            本台按<strong>2 年样本内回测（年化 Sharpe 标准误 ≈ 0.71）</strong>与正态极值期望演示原理（未计额外交易成本）：<strong>参数孤岛</strong>模拟大量噪声参数中挑出的脆弱窄峰（随试参次数增多样本外向真实 Alpha 收缩衰减，零 Alpha 纯噪声样本外均值回归至 0.00），<strong>参数高原</strong>模拟邻域稳健。把「真实 Alpha」拖到 <strong>0.00</strong>、调参次数拉到 <strong>300 组</strong>，哪怕策略纯属抛硬币，挑出来的“最优参数”样本内夏普也会飙到 <strong>2.0+</strong>！
           </p>
         </div>
 

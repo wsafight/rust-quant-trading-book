@@ -4,6 +4,61 @@ use std::fmt;
 use crate::domain::{ClientOrderId, QtyLots, Side};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SplitStrategy<'a> {
+    Twap { slices: usize },
+    Vwap { volume_weights: &'a [u64] },
+}
+
+/// Builds an exact integer parent-to-child slice schedule whose elements sum strictly to `total.get()`,
+/// distributing remainders fairly without truncating tail lots or overflowing intermediate products.
+pub fn build_schedule(total: QtyLots, strategy: SplitStrategy<'_>) -> Option<Vec<i64>> {
+    let total_lots = u128::try_from(total.get()).ok()?;
+    match strategy {
+        SplitStrategy::Twap { slices } => {
+            if slices == 0 {
+                return None;
+            }
+            let base = total_lots / (slices as u128);
+            let rem = (total_lots % (slices as u128)) as usize;
+            let mut plan = Vec::with_capacity(slices);
+            for i in 0..slices {
+                let qty = base + u128::from(i < rem);
+                plan.push(i64::try_from(qty).ok()?);
+            }
+            Some(plan)
+        }
+        SplitStrategy::Vwap { volume_weights } => {
+            if volume_weights.is_empty() {
+                return None;
+            }
+            let weight_sum: u128 = volume_weights
+                .iter()
+                .try_fold(0_u128, |acc, &w| acc.checked_add(u128::from(w)))?;
+            if weight_sum == 0 {
+                return None;
+            }
+            let mut plan = Vec::with_capacity(volume_weights.len());
+            let mut remainders = Vec::with_capacity(volume_weights.len());
+            let mut allocated = 0_u128;
+            for (idx, &w) in volume_weights.iter().enumerate() {
+                let num = total_lots.checked_mul(u128::from(w))?;
+                let base = num / weight_sum;
+                let rem = num % weight_sum;
+                plan.push(i64::try_from(base).ok()?);
+                remainders.push((rem, idx));
+                allocated = allocated.checked_add(base)?;
+            }
+            let leftover = (total_lots - allocated) as usize;
+            remainders.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+            for &(_, idx) in remainders.iter().take(leftover) {
+                plan[idx] = plan[idx].checked_add(1)?;
+            }
+            Some(plan)
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChildState {
     Working,
     PendingCancel,
@@ -22,7 +77,7 @@ pub struct ChildOrder {
 
 impl ChildOrder {
     pub fn remaining_lots(&self) -> i64 {
-        self.original_lots - self.filled_lots
+        self.original_lots.saturating_sub(self.filled_lots)
     }
 
     fn potential_fill_lots(&self) -> i64 {
@@ -142,6 +197,7 @@ impl ParentExecution {
         Ok(())
     }
 
+    /// Records a confirmed fill after upstream OMS deduplication by `ExecutionKey`.
     pub fn apply_confirmed_fill(
         &mut self,
         client_order_id: &ClientOrderId,
@@ -208,6 +264,19 @@ impl ParentExecution {
             return Err(ExecutionError::ChildNotActive(client_order_id.clone()));
         }
         child.state = ChildState::Cancelled;
+        Ok(())
+    }
+
+    /// Restores a `PendingCancel` child back to `Working` when the venue rejects the cancel request.
+    pub fn reject_cancel(&mut self, client_order_id: &ClientOrderId) -> Result<(), ExecutionError> {
+        let child = self
+            .children
+            .get_mut(client_order_id)
+            .ok_or_else(|| ExecutionError::UnknownChild(client_order_id.clone()))?;
+        if child.state != ChildState::PendingCancel {
+            return Err(ExecutionError::ChildNotActive(client_order_id.clone()));
+        }
+        child.state = ChildState::Working;
         Ok(())
     }
 
@@ -321,5 +390,57 @@ mod tests {
         parent.reconcile_late_fill(&child, qty(2)).unwrap();
         assert_eq!(parent.confirmed_filled_lots(), 2);
         assert_eq!(parent.new_child_capacity_lots(), 8);
+    }
+
+    #[test]
+    fn cancel_reject_returns_pending_cancel_child_to_working() {
+        let mut parent = ParentExecution::new(Side::Buy, qty(10));
+        let child = ClientOrderId::new("child-cxl-rej").unwrap();
+        parent.register_child(child.clone(), qty(4)).unwrap();
+        parent.request_cancel(&child).unwrap();
+        parent.reject_cancel(&child).unwrap();
+        assert_eq!(parent.open_risk_lots(), 4);
+        parent.request_cancel(&child).unwrap();
+        parent.confirm_cancel(&child).unwrap();
+        assert_eq!(parent.open_risk_lots(), 0);
+    }
+
+    #[test]
+    fn build_schedule_conserves_exact_total_for_twap_and_vwap() {
+        assert_eq!(
+            build_schedule(qty(10), SplitStrategy::Twap { slices: 3 }),
+            Some(vec![4, 3, 3])
+        );
+        assert_eq!(
+            build_schedule(
+                qty(100),
+                SplitStrategy::Vwap {
+                    volume_weights: &[2, 3, 5]
+                }
+            ),
+            Some(vec![20, 30, 50])
+        );
+        assert_eq!(
+            build_schedule(
+                qty(10),
+                SplitStrategy::Vwap {
+                    volume_weights: &[1, 1, 1]
+                }
+            ),
+            Some(vec![4, 3, 3])
+        );
+        assert_eq!(
+            build_schedule(qty(10), SplitStrategy::Twap { slices: 0 }),
+            None
+        );
+        assert_eq!(
+            build_schedule(
+                qty(10),
+                SplitStrategy::Vwap {
+                    volume_weights: &[0, 0]
+                }
+            ),
+            None
+        );
     }
 }

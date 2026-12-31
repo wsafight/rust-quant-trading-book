@@ -68,7 +68,7 @@ export const GLOSSARY: GlossaryEntry[] = [
   {
     id: 'dividend',
     term: '红利 / 股息（Dividend）',
-    short: '上市公司把赚到的真金白银，按持股比例定期分给股东的现金回报；红利指数专门挑选高股息、稳分红的公司。',
+    short: '上市公司把赚到的真金白银，按持股比例定期分给股东的现金回报；分红当日股价同步除息，并非凭空多赚现金。',
     analogy: '就像和朋友合伙开一家生意稳定的奶茶店，即使今年不卖店，每年年底也能按股份分到一笔实打实的利润分红。',
     category: '基础入门',
     lessonSlug: '00c-asset-classes-panorama',
@@ -116,7 +116,7 @@ export const GLOSSARY: GlossaryEntry[] = [
   {
     id: 'volume',
     term: '成交量（Volume）',
-    short: '一根 K 线时间窗口内累计成交的总数量（股、手或份；按价格乘数量合计则称“成交额 Turnover”），用来判断价格波动背后有多少真实参与度。',
+    short: '一根 K 线时间窗口内累计成交的总数量（股、手或份；按价格乘数量合计则称“成交额 Dollar Volume”），用来判断价格波动背后有多少真实参与度。',
     analogy: '小区房价涨了 10%，但只成交了 1 套房（缩量）和 200 套房抢着过户（放量），背后的价格可信度完全不同。',
     category: '基础入门',
     lessonSlug: '00d-candlestick-kline-basics',
@@ -250,7 +250,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: '最大回撤（Max Drawdown）',
     short: '观察期内账户资金从此前任一阶段最高点跌到其后最低点的最大跌幅百分比（并非只从全局最高点算）。',
     analogy: '你从 10 万赚到 20 万，又跌回 10 万——最大回撤是 50%，之后必须再涨 100% 才能回到巅峰。',
-    category: '合约与账本',
+    category: '策略与统计',
     lessonSlug: '06-quant-math-drawdown-kelly',
   },
   {
@@ -258,15 +258,15 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: '夏普比率（Sharpe Ratio）',
     short: '衡量“每承受 1 份波动风险，能换来多少超额收益”的性价比指标。',
     analogy: '同样一年赚 20%，一条线稳稳每天微涨（夏普高），另一条线过山车心脏骤停（夏普低）。',
-    category: '合约与账本',
+    category: '策略与统计',
     lessonSlug: '06d-performance-ratios',
   },
   {
     id: 'kelly',
     term: '凯利公式（Kelly Criterion）',
-    short: '根据胜率和赔率算出长期复利增长最快的理论下注比例；半凯利降低敞口但不能保证不亏损。',
-    analogy: '就算抛硬币胜率 60%，每次全压身家只要输一次就归零；凯利公式帮你算每次该压多少最稳。',
-    category: '合约与账本',
+    short: '根据胜率和赔率算出长期复利增长最快的理论下注比例；满凯利波动剧烈，实盘常按半凯利等折扣控回撤。',
+    analogy: '就算抛硬币胜率 60%，每次全压身家只要输一次就归零；凯利公式先给出理论增速上限，实盘再打折控制回撤。',
+    category: '策略与统计',
     lessonSlug: '06-quant-math-drawdown-kelly',
   },
   {
@@ -321,7 +321,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     id: 'bond-duration',
     term: '久期（Duration）',
     short: '麦考利久期衡量各期现金流按现值加权的平均回收年限（单位年）；修正久期衡量债券价格对利率变化的一阶敏感度，大波动时还需叠加凸性估算。',
-    analogy: '修正久期约 8.5 的 10 年期国债，市场利率每降 1%，债价大约上涨 8.5%；反之加息时老国债账面也会下跌。',
+    analogy: '修正久期约 8.5 的 10 年期国债，市场利率每降 1 个百分点（100 bps），债价大约上涨 8.5%；反之加息时老国债账面也会下跌。',
     category: '合约与账本',
     lessonSlug: '05d-interest-rates-asset-pricing',
   },
@@ -461,8 +461,8 @@ export const GLOSSARY: GlossaryEntry[] = [
   },
   {
     id: 'greeks',
-    term: '期权希腊字母（Delta / Gamma / Theta）',
-    short: 'Delta 看涨跌方向，Gamma 看大波动加速度，Theta 看每天流逝的时间价值。',
+    term: '期权希腊字母（Delta / Gamma / Theta / Vega）',
+    short: 'Delta 看涨跌方向，Gamma 看大波动加速度，Theta 看时间损耗，Vega 看隐含波动率敏感度。',
     analogy: '卖期权就像开保险公司：风平浪静时每天稳收保费（赚 Theta），一旦发生特大地震就要赔穿（负 Gamma）。',
     category: '进阶策略与期权',
     lessonSlug: '20-options-greeks-delta-gamma',
@@ -632,7 +632,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: '简单收益率',
     short: '无出入金时，期末除以期初再减一。',
     analogy: '100 到 110，收益率为 10%。',
-    category: '合约与账本',
+    category: '策略与统计',
     lessonSlug: '06b-compound-returns',
   },
   {
@@ -640,7 +640,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: '对数收益率',
     short: '期末与期初正净值之比的自然对数，跨期可相加。',
     analogy: '相邻两段相加，等于整个区间的对数收益率。',
-    category: '合约与账本',
+    category: '策略与统计',
     lessonSlug: '06b-compound-returns',
   },
   {
@@ -648,7 +648,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: '几何平均收益',
     short: '使每期等速复利后达到相同终值的单期收益率。',
     analogy: '两年 100 变 121，相当于每年 10%。',
-    category: '合约与账本',
+    category: '策略与统计',
     lessonSlug: '06b-compound-returns',
   },
   {
@@ -656,7 +656,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: '盈亏比',
     short: '盈利交易的平均盈利额除以亏损交易的平均亏损绝对值，需明确扣费口径。',
     analogy: '盈利单平均赚 3、亏损单平均亏 2，盈亏比为 1.5。',
-    category: '合约与账本',
+    category: '策略与统计',
     lessonSlug: '06c-expectancy',
   },
   {
@@ -664,7 +664,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: '交易期望',
     short: '所有可能盈亏按概率加权后的平均值。',
     analogy: '输赢各半，赢 3 亏 1，毛期望为 1。',
-    category: '合约与账本',
+    category: '策略与统计',
     lessonSlug: '06c-expectancy',
   },
   {
@@ -672,7 +672,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: 'Sortino 比率',
     short: '超过目标的平均收益与下行偏差之比。',
     analogy: '只把低于目标的月份计入下行平方损失。',
-    category: '合约与账本',
+    category: '策略与统计',
     lessonSlug: '06d-performance-ratios',
   },
   {
@@ -680,7 +680,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: 'Calmar 比率',
     short: '年化复合收益与同一观察期最大回撤绝对值之比。',
     analogy: '年化 12%、回撤 8%，比率 1.5。',
-    category: '合约与账本',
+    category: '策略与统计',
     lessonSlug: '06d-performance-ratios',
   },
   {
@@ -688,7 +688,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: '复合年增长率 CAGR',
     short: '正净值终值比按年数开方再减一，需处理外部现金流。',
     analogy: '三年总增幅 33.1%，复合年增长率 10%。',
-    category: '合约与账本',
+    category: '策略与统计',
     lessonSlug: '06d-performance-ratios',
   },
   {
@@ -1014,7 +1014,7 @@ export const GLOSSARY: GlossaryEntry[] = [
   {
     id: 'effective-spread',
     term: '有效价差',
-    short: '成交价相对到达时中间价的方向性偏离乘二。',
+    short: '吃单视角下成交价相对到达时中间价的方向性偏离乘二（做市商视角下其一半的相反数即有效半价差收益）。',
     analogy: '买单成交 100.03，中价 100，有效价差 0.06 元。',
     category: '盘口与成交',
     lessonSlug: '02-adverse-selection-markout',
@@ -1128,7 +1128,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: '下行偏差',
     short: '相对目标的负偏差平方后取全样本均值再开方。',
     analogy: '两期收益为 +2% 和 −2%，目标为零，下行偏差约 1.41%。',
-    category: '合约与账本',
+    category: '策略与统计',
     lessonSlug: '06d-performance-ratios',
   },
   {

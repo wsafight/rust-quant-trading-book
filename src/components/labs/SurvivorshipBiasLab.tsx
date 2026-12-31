@@ -8,7 +8,7 @@ const CLEAN_ANNUAL_PCT = [4.2, -3.5, -11.0, 9.5, 6.0, -2.5, -9.2, 3.8, 5.1, 2.4]
 export default function SurvivorshipBiasLab() {
   const [hideDelisted, setHideDelisted] = useState<boolean>(false);
   const [lookaheadConstituents, setLookaheadConstituents] = useState<boolean>(false);
-  const [noForwardAdj, setNoForwardAdj] = useState<boolean>(false);
+  const [badAdjMethod, setBadAdjMethod] = useState<boolean>(false);
 
   const touch = () => markLabComplete('08b-survivorship-bias');
 
@@ -24,7 +24,7 @@ export default function SurvivorshipBiasLab() {
       let boost = 0;
       if (hideDelisted) boost += i >= 2 ? 7.8 : 4.2; // removing bankrupt/delisted losers
       if (lookaheadConstituents) boost += 8.6; // cherry-picking future index winners
-      if (noForwardAdj) boost += i % 2 === 1 ? 6.5 : 3.2; // look-ahead low-price screen & split-denominator distortion from forward-adjusted prices
+      if (badAdjMethod) boost += i % 2 === 1 ? 6.5 : 3.2; // look-ahead low-price screen & split-denominator distortion from forward-adjusted prices
 
       fakeNav.push(fakeNav[i] * (1 + (baseRet + boost) / 100));
     }
@@ -36,7 +36,7 @@ export default function SurvivorshipBiasLab() {
     const maxV = Math.max(150, Math.ceil(Math.max(...cleanNav, ...fakeNav) / 50) * 50);
 
     return { cleanNav, fakeNav, cleanFinal, fakeFinal, cleanCagr, fakeCagr, maxV };
-  }, [hideDelisted, lookaheadConstituents, noForwardAdj]);
+  }, [hideDelisted, lookaheadConstituents, badAdjMethod]);
 
   const toPolyline = (arr: number[]) =>
     arr
@@ -47,7 +47,7 @@ export default function SurvivorshipBiasLab() {
       })
       .join(' ');
 
-  const bugCount = Number(hideDelisted) + Number(lookaheadConstituents) + Number(noForwardAdj);
+  const bugCount = Number(hideDelisted) + Number(lookaheadConstituents) + Number(badAdjMethod);
 
   return (
     <div className="my-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1621] p-5 sm:p-6 shadow-sm space-y-5">
@@ -107,18 +107,18 @@ export default function SurvivorshipBiasLab() {
         <button
           type="button"
           onClick={() => {
-            setNoForwardAdj((v) => !v);
+            setBadAdjMethod((v) => !v);
             touch();
           }}
           className={`rounded-xl border p-3 text-left transition-all cursor-pointer ${
-            noForwardAdj
+            badAdjMethod
               ? 'border-violet-500/50 bg-violet-500/10 text-violet-900 dark:text-violet-200'
               : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 text-slate-600 dark:text-slate-400'
           }`}
         >
           <div className="flex items-center justify-between text-xs font-bold">
             <span>③ 复权口径误用（前复权低价筛选 / 等额前复权失真）</span>
-            <span>{noForwardAdj ? '已开启' : '已关闭'}</span>
+            <span>{badAdjMethod ? '已开启' : '已关闭'}</span>
           </div>
           <p className="text-[11px] opacity-85 mt-1 m-0!">
             拿前复权历史价筛“低价股”等于提前押中未来多年高送转牛股，等额前复权甚至会出现近零/负分母放大涨幅；回测应按等比后复权算收益、不复权原价+公司行动做撮合。

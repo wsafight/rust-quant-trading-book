@@ -9,8 +9,8 @@ export function grade(item: Exercise, raw: string): boolean | null {
     const n = decimal(raw);
     return n === null ? null : Math.abs(n - item.answer) < 1e-8;
   }
-  // Reject fullwidth Chinese punctuation as a format warning instead of penalizing first-attempt score.
-  if (/[？，。（）【】「」：；！]/.test(raw)) return null;
+  // Reject fullwidth Chinese punctuation & fullwidth ASCII operators as a format warning instead of penalizing first-attempt score.
+  if (/[？，。（）【】「」：；！＞＜－｜＆［］．＋＝]/.test(raw)) return null;
   // Only normalize spacing around punctuation & Unicode minus, never join two identifiers or collapse '. .'.
   const normalize = (s: string) =>
     s
@@ -87,7 +87,7 @@ export default function ExerciseQuiz({ item, id }: { item: Exercise; id: string 
       </div>
       {invalid && (
         <p role="alert" className="mt-3">
-          {numeric ? '请输入十进制数字，可带负号，不要附单位。' : '请填写半角英文/符号修正片段（勿用中文全角标点）。'}本次未计分。
+          {numeric ? '请输入十进制数字，可带负号，勿含千分位逗号或单位。' : '请填写半角英文/符号修正片段（勿用中文全角标点或全角运算符）。'}本次未计分。
         </p>
       )}
       {result !== null && (

@@ -139,6 +139,7 @@ struct WorkingOrder {
     accepted_at_ns: u64,
     arrival_sequence: u64,
     remaining_lots: i64,
+    resting: bool,
     cancel_effective_at_ns: Option<u64>,
 }
 
@@ -154,6 +155,7 @@ pub struct SimulatedVenue {
     next_sequence: u64,
     next_execution: u64,
     last_market_ns: u64,
+    last_committed_cancel_ns: u64,
 }
 
 impl SimulatedVenue {
@@ -169,7 +171,12 @@ impl SimulatedVenue {
             next_sequence: 0,
             next_execution: 0,
             last_market_ns: 0,
+            last_committed_cancel_ns: 0,
         }
+    }
+
+    fn monotonic_floor_ns(&self) -> u64 {
+        self.last_market_ns.max(self.last_committed_cancel_ns)
     }
 
     /// Configures an explicit taker fee rate for marketable fills that cross the spread.
@@ -179,9 +186,10 @@ impl SimulatedVenue {
     }
 
     pub fn submit(&mut self, request: SimOrderRequest, now_ns: u64) -> Result<(), SimulatorError> {
-        if now_ns < self.last_market_ns {
+        let floor_ns = self.monotonic_floor_ns();
+        if now_ns < floor_ns {
             return Err(SimulatorError::InvalidMarketTime {
-                previous_ns: self.last_market_ns,
+                previous_ns: floor_ns,
                 received_ns: now_ns,
             });
         }
@@ -208,6 +216,7 @@ impl SimulatedVenue {
                 request,
                 accepted_at_ns,
                 arrival_sequence: sequence,
+                resting: false,
                 cancel_effective_at_ns: None,
             },
         );
@@ -221,9 +230,10 @@ impl SimulatedVenue {
         client_order_id: &ClientOrderId,
         now_ns: u64,
     ) -> Result<(), SimulatorError> {
-        if now_ns < self.last_market_ns {
+        let floor_ns = self.monotonic_floor_ns();
+        if now_ns < floor_ns {
             return Err(SimulatorError::InvalidMarketTime {
-                previous_ns: self.last_market_ns,
+                previous_ns: floor_ns,
                 received_ns: now_ns,
             });
         }
@@ -269,9 +279,10 @@ impl SimulatedVenue {
     }
 
     pub fn on_market(&mut self, observation: MarketObservation) -> Result<(), SimulatorError> {
-        if observation.at_ns < self.last_market_ns {
+        let floor_ns = self.monotonic_floor_ns();
+        if observation.at_ns < floor_ns {
             return Err(SimulatorError::InvalidMarketTime {
-                previous_ns: self.last_market_ns,
+                previous_ns: floor_ns,
                 received_ns: observation.at_ns,
             });
         }
@@ -283,6 +294,7 @@ impl SimulatedVenue {
         }
         let mut updates = Vec::new();
         let mut fills = Vec::new();
+        let mut newly_resting = Vec::new();
         let mut available_trade_lots = observation.trade.map_or(0, |trade| trade.qty.get());
         let mut external_consumed_by_price = BTreeMap::new();
         let mut orders: Vec<_> = self.orders.iter().collect();
@@ -327,16 +339,18 @@ impl SimulatedVenue {
             }
             if preview.fill_lots != 0 {
                 let (exec_price, is_taker) = match self.config.fill_model {
-                    FillModel::Touch => match order.request.side {
-                        Side::Buy => (
-                            order.request.price.min(observation.best_ask),
-                            order.request.price >= observation.best_ask,
-                        ),
-                        Side::Sell => (
-                            order.request.price.max(observation.best_bid),
-                            order.request.price <= observation.best_bid,
-                        ),
-                    },
+                    FillModel::Touch => {
+                        if order.resting {
+                            // Passive resting limit order touched by subsequent market move: Maker fill at limit price.
+                            (order.request.price, false)
+                        } else {
+                            // Immediately marketable upon first observed quote: Taker fill with price improvement.
+                            match order.request.side {
+                                Side::Buy => (order.request.price.min(observation.best_ask), true),
+                                Side::Sell => (order.request.price.max(observation.best_bid), true),
+                            }
+                        }
+                    }
                     _ => (order.request.price, false),
                 };
                 fills.push((
@@ -346,6 +360,8 @@ impl SimulatedVenue {
                     is_taker,
                     QtyLots::new(preview.fill_lots).expect("fill quantity is positive"),
                 ));
+            } else if !order.resting {
+                newly_resting.push(client_order_id.clone());
             }
         }
 
@@ -425,6 +441,11 @@ impl SimulatedVenue {
                 });
             }
         }
+        for client_order_id in newly_resting {
+            if let Some(order) = self.orders.get_mut(&client_order_id) {
+                order.resting = true;
+            }
+        }
         self.next_execution = next_execution;
         self.next_sequence = next_sequence;
         self.last_market_ns = observation.at_ns;
@@ -437,6 +458,9 @@ impl SimulatedVenue {
         let mut pending = Vec::new();
         for report in self.reports.drain(..) {
             if report.at_ns <= through_ns {
+                if matches!(report.report, VenueReport::CancelAck) {
+                    self.last_committed_cancel_ns = self.last_committed_cancel_ns.max(report.at_ns);
+                }
                 ready.push(report);
             } else {
                 pending.push(report);
@@ -452,6 +476,12 @@ impl SimulatedVenue {
         client_order_id: &ClientOrderId,
         at_ns: u64,
     ) -> Result<VenueOrderTruth, SimulatorError> {
+        if at_ns < self.last_market_ns {
+            return Err(SimulatorError::InvalidMarketTime {
+                previous_ns: self.last_market_ns,
+                received_ns: at_ns,
+            });
+        }
         let order = self
             .orders
             .get(client_order_id)
@@ -1066,5 +1096,73 @@ mod tests {
             .expect("crossing buy must fill");
         assert_eq!(fill.price, price(10_000));
         assert_eq!(fill.fee_quote, 20);
+    }
+
+    #[test]
+    fn passive_resting_touch_order_fills_at_limit_price_with_maker_fee() {
+        let mut cfg = config(FillModel::Touch);
+        cfg.maker_fee_bps = 2;
+        let mut venue = SimulatedVenue::new(cfg, "SIM", "paper", "BTC").with_taker_fee_bps(10);
+        venue
+            .submit(request("passive-buy", Side::Buy, 10_000, 1), 10)
+            .unwrap();
+        // First observation does not cross -> order rests passively on the book.
+        venue
+            .on_market(MarketObservation {
+                at_ns: 20,
+                best_bid: price(10_000),
+                best_ask: price(10_100),
+                trade: None,
+            })
+            .unwrap();
+        // Subsequent observation touches/moves through limit price -> Maker fill at limit price with 2 bps fee.
+        venue
+            .on_market(MarketObservation {
+                at_ns: 30,
+                best_bid: price(9_800),
+                best_ask: price(9_900),
+                trade: None,
+            })
+            .unwrap();
+        let fill = venue
+            .drain_reports(100)
+            .into_iter()
+            .find_map(|r| match r.report {
+                VenueReport::Fill(f) => Some(f),
+                _ => None,
+            })
+            .expect("resting buy must fill when market touches");
+        assert_eq!(fill.price, price(10_000));
+        assert_eq!(fill.fee_quote, 2);
+    }
+
+    #[test]
+    fn drain_reports_prevents_time_travel_after_cancel_ack_delivery() {
+        let mut venue = SimulatedVenue::new(config(FillModel::L2Queue), "SIM", "paper", "BTC");
+        let id = ClientOrderId::new("order-tt").unwrap();
+        venue
+            .submit(request(id.as_str(), Side::Sell, 101, 2), 0)
+            .unwrap();
+        venue.cancel(&id, 10).unwrap();
+        let drained = venue.drain_reports(100);
+        assert!(
+            drained
+                .iter()
+                .any(|r| matches!(r.report, VenueReport::CancelAck))
+        );
+        // After delivering CancelAck at t=25, a market tick at t=15 must be rejected as time travel.
+        assert!(matches!(
+            venue.on_market(MarketObservation {
+                at_ns: 15,
+                best_bid: price(100),
+                best_ask: price(101),
+                trade: Some(MarketTrade {
+                    aggressor: Side::Buy,
+                    price: price(101),
+                    qty: qty(2),
+                }),
+            }),
+            Err(SimulatorError::InvalidMarketTime { .. })
+        ));
     }
 }

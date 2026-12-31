@@ -5,7 +5,7 @@ export default function PerpetualFundingLab() {
   const [direction, setDirection] = useState<'long' | 'short'>('long');
   const [leverage, setLeverage] = useState(10);
   const [markPrice, setMarkPrice] = useState(60000);
-  const [fundingBps8h, setFundingBps8h] = useState(3.5); // 0.035% per 8h; negative means shorts pay longs
+  const [fundingBps8h, setFundingBps8h] = useState(3.0); // 0.030% per 8h (matches lesson arithmetic); negative means shorts pay longs
   const [holdDays, setHoldDays] = useState(14);
   const [touched, setTouched] = useState(false);
 

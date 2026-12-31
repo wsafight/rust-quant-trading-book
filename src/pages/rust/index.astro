@@ -102,19 +102,25 @@ const totalChapters = RUST_CURRICULUM.length;
       </div>
 
       <!-- Progress Strip -->
-      <div class="mt-8 pt-6 border-t border-slate-200/80 dark:border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="mt-8 pt-6 border-t border-slate-200/80 dark:border-slate-800/80 grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4">
           <div class="text-xs text-slate-500">已完成 Rust 实战章</div>
           <div id="rust-home-done" class="mt-1 font-mono text-2xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
             0 / {totalChapters}
           </div>
+          <div id="rust-home-tracks" class="mt-1 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+            路线 A：0 / 9 · 路线 B：0 / 15
+          </div>
+        </div>
+        <div class="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4">
+          <div class="text-xs text-slate-500">已点读 Rust 语法点</div>
+          <div id="rust-home-concepts" class="mt-1 font-mono text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+            0 项
+          </div>
         </div>
         <div class="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4 flex items-center justify-between gap-2">
-          <div>
-            <div class="text-xs text-slate-500">已点读 Rust 语法点</div>
-            <div id="rust-home-concepts" class="mt-1 font-mono text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
-              0 项
-            </div>
+          <div class="text-xs text-slate-500 leading-relaxed">
+            支持按路线独立推进：新手先通关路线 A（9 章），再进阶路线 B（15 章）。
           </div>
           <button
             id="rust-home-reset"
@@ -161,7 +167,7 @@ const totalChapters = RUST_CURRICULUM.length;
           全书 {RUST_PARTS.length} 大篇 · {totalChapters} 章工程架构路线
         </h2>
         <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          从零浮点领域类型、L2 订单簿、双式账本，到撮合队列、OMS 状态机、独立风控和 Tokio 背压，最后把 24 日行情转成可验证的研究日志。
+          全书分为两条独立路线：<strong>Part 0 + Part 5（R00、R15–R22）</strong>为入门路线 A（日频研究闭环，零并发门槛），<strong>Part 0 + Part 1–4（R00–R14）</strong>为进阶路线 B（零浮点盘口、双式账本、OMS、硬风控与 Tokio 背压）。
         </p>
       </div>
 
@@ -227,7 +233,10 @@ const totalChapters = RUST_CURRICULUM.length;
     import { RUST_CURRICULUM } from '../../data/rustCurriculum';
 
     const total = RUST_CURRICULUM.length;
+    const trackASlugs = RUST_CURRICULUM.filter((c) => c.part === 0 || c.part === 5).map((c) => c.slug);
+    const trackBSlugs = RUST_CURRICULUM.filter((c) => c.part <= 4).map((c) => c.slug);
     const doneEl = document.getElementById('rust-home-done');
+    const tracksEl = document.getElementById('rust-home-tracks');
     const conceptsEl = document.getElementById('rust-home-concepts');
     const resetBtn = document.getElementById('rust-home-reset');
     const primaryCta = document.getElementById('rust-home-primary-cta') as HTMLAnchorElement | null;
@@ -241,6 +250,11 @@ const totalChapters = RUST_CURRICULUM.length;
         RUST_CURRICULUM.some((c) => c.slug === s),
       ).length;
       if (doneEl) doneEl.textContent = `${doneCount} / ${total}`;
+      if (tracksEl) {
+        const doneA = p.completedRustChapters.filter((s) => trackASlugs.includes(s)).length;
+        const doneB = p.completedRustChapters.filter((s) => trackBSlugs.includes(s)).length;
+        tracksEl.textContent = `路线 A：${doneA} / ${trackASlugs.length} · 路线 B：${doneB} / ${trackBSlugs.length}`;
+      }
       if (conceptsEl) conceptsEl.textContent = `${p.exploredRustConcepts.length} 项`;
 
       if (primaryCta) {

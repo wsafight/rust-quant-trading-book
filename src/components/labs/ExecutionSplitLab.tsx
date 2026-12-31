@@ -173,7 +173,7 @@ export default function ExecutionSplitLab() {
 
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
-              <span className="text-slate-500">执行期间价格漂移</span>
+              <span className="text-slate-500">单位时段价格漂移强度（每多拆 1 批延长 1 间隔暴露）</span>
               <span className="font-mono font-bold text-rose-500">+{driftBps} bps</span>
             </div>
             <input

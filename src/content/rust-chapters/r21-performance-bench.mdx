@@ -83,7 +83,12 @@ pub fn bench_step(prices: &[i64], scratch: &mut Vec<i64>) -> i128 {
   ]}
 />
 
-## 如何读懂一段 Criterion 输出
+## 如何读懂一段 Criterion 输出与关键配置
+
+配套 `code/benches/trend.rs` 用 Criterion 的 `c.bench_function`、`BenchmarkGroup` 与 `BenchmarkId::new` 注册了 24 日与 1,000 日规模对比基准。写生产微基准时还要牢记三条 Criterion 实战要点：
+- **有状态 setup 用 `b.iter_batched`**：当被测对象会在单次迭代里被原地修改（例如对 `OrderBook` 执行增量更新或清空再回放）时，应用 `b.iter_batched(setup, routine, BatchSize::SmallInput)` 把构造/重置成本排除在计时外；
+- **大批量输入标明 `group.throughput(Throughput::Elements(n))`**：让报告同时输出 `Melem/s` 吞吐量，避免只看总耗时忽略样本规模差异；
+- **确认编译配置一致**：`cargo bench` 默认启用 `--release` 优化，但跨机器或改动 LTO / `target-cpu` 选项后的耗时不可直接横向比较。
 
 执行 `cargo bench` 后，终端通常会打印类似下面四行摘要（数字随机器而异）：
 
@@ -121,7 +126,7 @@ cargo bench --locked --manifest-path code/Cargo.toml --bench parse_level
     { label: "A", text: "在 b.iter(...) 每次计时迭代开始时重新读取并解析 CSV" },
     { label: "B", text: "只在发生买卖换仓的交易日按需读取并解析 CSV 行" },
     { label: "C", text: "在计时循环外提前解析为固定切片，循环内只测回放" },
-    { label: "D", text: "把解析函数标记为 black_box 后直接放进循环，耗时就会自动抵消" }
+    { label: "D", text: "直接在被测回放函数内部插入 black_box 以强制每次重算解析" }
   ]}
   correctIndex={2}
   explanation="解析 CSV 属于 I/O 与文本解码成本。将解析移到计时循环外、复用同一份内存切片，才能把解析耗时与策略回放耗时拆开定位，且基准结果必须配合回归测试确认输出按位不变。"

@@ -17,7 +17,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 从一次报错认识 Cargo
 
-> **阅读前先选路线**：零基础或想先配合交易主书毕业项目写完日频回测的读者，跑通下方 `rejects_invalid_units` 后可直接进入**入门路线 A（R15–R22，无并发、代码精炼）**，不必被完整 `demo` 的实盘引擎输出吓退；已有 Rust 基础的读者可继续顺读**进阶路线 B（R01–R14）**。
+> **阅读前先选路线**：零基础或想先配合交易主书毕业项目写完日频回测的读者，跑通下方路线 A 的 `input_contract` 测试后即可直接进入**入门路线 A（R15–R22，无并发、代码精炼）**，不必被完整 `demo` 的实盘引擎输出吓退；已有 Rust 基础的读者可继续顺读**进阶路线 B（R01–R14）**。
 
 阅读网页不要求安装软件。动手时先安装 [rustup](https://rustup.rs/)，进入仓库根目录，运行 `rustup show`。项目工具链由 `rust-toolchain.toml` 固定；第一次运行需要联网下载工具链和依赖。`code/Cargo.toml` 是包清单，`code/Cargo.lock` 锁定依赖，`--locked` 防止运行时改写解算结果。没有交易所账户也可以完成全部练习。
 
@@ -107,14 +107,19 @@ fn bad_last_tick_is_not_a_missing_feed() {
 
 ## 本地实践
 
-在仓库根目录执行。完整工程：[code/src/domain.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/domain.rs)、[code/Cargo.toml](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/Cargo.toml)。
+在仓库根目录执行。按自己选择的路线挑对应入口，完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)（路线 A 日频研究）、[code/src/domain.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/domain.rs)（路线 B 引擎底座）、[code/Cargo.toml](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/Cargo.toml)。
 
 ```bash
+# 入门路线 A（日频研究闭环，零并发）：
+cargo test --locked --manifest-path code/Cargo.toml input_contract
+cargo run --locked --manifest-path code/Cargo.toml --example trend_report
+
+# 进阶路线 B（交易引擎内核）：
 cargo test --locked --manifest-path code/Cargo.toml rejects_invalid_units
 cargo run --locked --manifest-path code/Cargo.toml --bin demo
 ```
 
-第一条应命中一个领域测试；若显示 0 tests，检查过滤词。第二条末尾应出现 `equity_closed=true`。找到 `Reject(UntradableBook)`，它是盘口序列号断档后硬风控自动拦截的预期故障演练，不是构建失败。
+路线 A 的两条命令应命中输入契约测试并输出 24 行 JSONL 报告（`pnl=-23.617`）；路线 B 的 `demo` 末尾应出现 `equity_closed=true`，其中 `Reject(UntradableBook)` 是盘口序列号断档后硬风控自动拦截的预期故障演练，不是构建失败。
 
 > **选哪条路线继续？** 如果你是第一次接触 Rust 或想先配合交易主书毕业项目写完日频回测，建议直接走**入门路线 A（R15–R22，无并发、代码精炼）**；如果已有 Rust 基础想深入生产级交易引擎，直接顺读**进阶路线 B（R01–R14，订单簿 / OMS / 硬风控 / 异步背压）**。页尾提供了两条路线的直达入口。
 

@@ -8,21 +8,40 @@ export default function Etf() {
     [bps, setBps] = useState(10);
   const [shock, setShock] = useState<keyof typeof shocks>('股债同跌');
   const [method, setMethod] = useState('');
+  // Water-filling proportional inverse-volatility risk parity under single-asset cap, then largest-remainder integer rounding.
   const invRaw = vol.map((v) => 1 / v);
-  const invSum = invRaw.reduce((a, b) => a + b, 0);
-  const invExact = invRaw.map((v) => (v / invSum) * 100);
-  // Respect single-asset cap and sum to 100% (1 decimal rounded -> integer %) for inverse-vol risk parity comparison
-  const invFloored = invExact.map((v) => Math.min(cap, Math.floor(v)));
+  const invWater = Array(vol.length).fill(0);
+  const free = vol.map((_, idx) => idx);
+  let remaining = 100;
+  while (free.length > 0 && remaining > 1e-12) {
+    const freeSum = free.reduce((s, idx) => s + invRaw[idx], 0);
+    const cappedNow: number[] = [];
+    for (const idx of free) {
+      const share = (invRaw[idx] / freeSum) * remaining;
+      if (share > cap + 1e-12) cappedNow.push(idx);
+    }
+    if (cappedNow.length === 0) {
+      for (const idx of free) invWater[idx] = (invRaw[idx] / freeSum) * remaining;
+      remaining = 0;
+      break;
+    }
+    for (const idx of cappedNow) {
+      invWater[idx] = cap;
+      remaining -= cap;
+    }
+    for (let i = free.length - 1; i >= 0; i--) {
+      if (cappedNow.includes(free[i])) free.splice(i, 1);
+    }
+  }
+  const invFloored = invWater.map((v) => Math.min(cap, Math.floor(v)));
   let invRem = 100 - invFloored.reduce((a, b) => a + b, 0);
-  const invOrder = invExact
+  const invOrder = invWater
     .map((v, idx) => ({ idx, frac: v - invFloored[idx] }))
     .sort((a, b) => b.frac - a.frac || a.idx - b.idx);
-  for (let pass = 0; pass < 100 && invRem > 0; pass++) {
-    for (const item of invOrder) {
-      if (invRem > 0 && invFloored[item.idx] < cap) {
-        invFloored[item.idx] += 1;
-        invRem -= 1;
-      }
+  for (const item of invOrder) {
+    if (invRem > 0 && invFloored[item.idx] < cap) {
+      invFloored[item.idx] += 1;
+      invRem -= 1;
     }
   }
   const plans = [

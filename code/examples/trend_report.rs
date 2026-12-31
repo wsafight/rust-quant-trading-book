@@ -17,30 +17,42 @@ fn format_scaled_money(scaled: i128) -> String {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let series = prices(SAMPLE)?;
-    let log = replay(&series, &Crossover::new(2, 5)?, 10)?;
     let args: Vec<_> = std::env::args().skip(1).collect();
-    match args.as_slice() {
-        [] => {
-            let mut out = io::stdout().lock();
-            for row in &log {
-                serde_json::to_writer(&mut out, row)?;
-                writeln!(&mut out)?;
+    let (verify, csv_path) = match args.as_slice() {
+        [] => (false, None),
+        [flag] if flag == "--verify" => (true, None),
+        [flag, path] if flag == "--file" => (false, Some(path.as_str())),
+        [flag1, path, flag2] if flag1 == "--file" && flag2 == "--verify" => {
+            (true, Some(path.as_str()))
+        }
+        [flag1, flag2, path] if flag1 == "--verify" && flag2 == "--file" => {
+            (true, Some(path.as_str()))
+        }
+        _ => return Err("usage: trend_report [--file <csv-path>] [--verify]".into()),
+    };
+    let raw_csv = match csv_path {
+        Some(path) => std::fs::read_to_string(path)?,
+        None => SAMPLE.to_string(),
+    };
+    let series = prices(&raw_csv)?;
+    let log = replay(&series, &Crossover::new(2, 5)?, 10)?;
+    if verify {
+        let mut lines = io::stdin().lock().lines();
+        for row in &log {
+            let line = lines.next().ok_or("incomplete replay log")??;
+            if serde_json::from_str::<Mark>(&line)? != *row {
+                return Err(format!("replay mismatch on day {}", row.day).into());
             }
         }
-        [flag] if flag == "--verify" => {
-            let mut lines = io::stdin().lock().lines();
-            for row in &log {
-                let line = lines.next().ok_or("incomplete replay log")??;
-                if serde_json::from_str::<Mark>(&line)? != *row {
-                    return Err(format!("replay mismatch on day {}", row.day).into());
-                }
-            }
-            if lines.next().transpose()?.is_some() {
-                return Err("trailing log records".into());
-            }
+        if lines.next().transpose()?.is_some() {
+            return Err("trailing log records".into());
         }
-        _ => return Err("usage: trend_report [--verify]".into()),
+    } else {
+        let mut out = io::stdout().lock();
+        for row in &log {
+            serde_json::to_writer(&mut out, row)?;
+            writeln!(&mut out)?;
+        }
     }
     let stats = performance(&log).ok_or("invalid study")?;
     eprintln!(

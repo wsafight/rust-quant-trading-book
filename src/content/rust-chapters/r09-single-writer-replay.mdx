@@ -130,7 +130,7 @@ impl<E> SingleWriterReplayer<E> {
       id: "r09-mut-self-owner",
       match: "&mut self",
       label: "所有权独占（单写者）",
-      plain: "在 Rust 借用规则下（aliasing XOR mutability），持有 &mut self 意味着此刻即便单线程内也没有其他活跃引用，且全程序只有当前循环能读写队列与账本状态，编译器静态禁止其他线程并发修改（线程封闭，而非原子无锁并发）。",
+      plain: "在 Rust 借用规则（aliasing XOR mutability）下，&mut self 保证单次调用期间没有其他活跃别名引用；而跨线程的单写者隔离则来自架构约束——把队列与账本所有权封闭在单一事件循环线程内，不将其包进 Arc<Mutex<T>> 跨线程共享，从根源上消除锁竞争与调度竞态。",
       guard: "把核心状态机的锁竞争与死锁风险彻底移出业务热路径，由编译器担保单写者不变量。",
       firstAppearance: false,
     },

@@ -49,7 +49,7 @@ export default function PredictQuiz({
     <div id={`quiz-${quizId}`} className="scroll-mt-20 my-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1621] p-5 shadow-sm">
       <div className="flex items-center gap-2 mb-3">
         <span className="rounded-md bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/25 px-2 py-0.5 text-[11px] font-semibold">
-          {isReview ? '阶段测验' : '先猜再看'}
+          {isReview ? '阶段测验' : '直觉检视'}
         </span>
         <span className="text-xs text-slate-500 dark:text-slate-400">首次作答与最近结果保存在本机</span>
       </div>

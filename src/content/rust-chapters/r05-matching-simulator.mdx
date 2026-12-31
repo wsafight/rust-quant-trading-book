@@ -180,7 +180,7 @@ impl SimMatcher {
 
 ## 5. 本地实践：排队消耗
 
-配套源码：[code/src/simulator.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/simulator.rs)、[code/examples/simulator_fill_before_ack.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/simulator_fill_before_ack.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照差异：完整工程中 `FillModel::L2Queue` 为无字段变体，队前挂单量放在 `SimOrderRequest.queue_ahead_lots: i64` 中并区分买卖主动方向（`aggressor`），同时通过 `SimulatedVenue::with_taker_fee_bps` 支持为主动吃单配置独立 Taker 费率，并在 `Touch` 模式下为立即跨价穿单提供对手最优价的价格改善；另外模拟手续费按 `value * fee_bps / 10_000` 整数向下整除计算，极小名义额下会截断为 `0`，真实交易所常设最低手续费或向上取整规则，接实盘前须按场所口径校准。`simulator_fill_before_ack` 示例同样仅通过断言验收，运行成功时以退出码 0 静默结束。
+配套源码：[code/src/simulator.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/simulator.rs)、[code/examples/simulator_fill_before_ack.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/simulator_fill_before_ack.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照差异与引擎精华：① 完整工程支持多订单按**价格优先 → 到达时间 → 接收序号**共享每笔逐笔成交量，并在撤单生效前发生全额成交时自动抑制冗余 `CancelAck`，且已交付 `CancelAck` 会锁定单调时钟下界杜绝时间穿越；② `FillModel::L2Queue` 为无字段变体，队前挂单量放在 `SimOrderRequest.queue_ahead_lots: i64` 中并区分买卖主动方向（`aggressor`）；③ `SimulatedVenue::with_taker_fee_bps` 区分 `Touch` 下的**到达即跨价主动吃单**（收 Taker 费并给对手最优价改善）与**先静置挂单后被市场触及的被动成交**（按限价成交并收 Maker 费）；④ 模拟手续费按 `value * fee_bps / 10_000` 整数向下整除，接实盘前须按场所最低费/向上取整规则校准。`simulator_fill_before_ack` 示例运行成功时以退出码 0 静默结束。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml queue_model_consumes_ahead

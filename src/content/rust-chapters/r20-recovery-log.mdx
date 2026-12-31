@@ -73,7 +73,7 @@ pub fn verify_jsonl(expected: &[DailyMark], raw_jsonl: &str) -> Result<(), &'sta
       label: "JSON Lines 流式逐行解码",
       plain: "结构体顶部的 #[derive(Serialize, Deserialize)] 由 serde 自动生成 JSON 编解码代码；JSON Lines 每行一条独立对象，无需把整份日志拼成一个大数组即可流式校验。",
       guard: "任一行写入中断变成半截 JSON 或关键字段被篡改，立刻返回 Err 拒绝放行。",
-      firstAppearance: false,
+      firstAppearance: true,
     },
     {
       id: "r20-trailing-check",
