@@ -8,13 +8,13 @@ export const GET: APIRoute = ({ site }) => {
   const origin = site ?? new URL('https://wsafight.github.io');
   const paths = [
     '/',
-    '/rust',
-    '/review',
+    '/rust/',
+    '/review/',
     '/progress/',
     '/projects/',
     ...PROJECTS.map(p => `/projects/${p.id}/`),
-    ...CURRICULUM.map((lesson) => `/lessons/${lesson.slug}`),
-    ...RUST_CURRICULUM.map((chapter) => `/rust/${chapter.slug}`),
+    ...CURRICULUM.map((lesson) => `/lessons/${lesson.slug}/`),
+    ...RUST_CURRICULUM.map((chapter) => `/rust/${chapter.slug}/`),
   ];
 
   const urls = paths

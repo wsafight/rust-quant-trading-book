@@ -145,7 +145,7 @@ impl<B, S, R, O, L> TradingKernel<B, S, R, O, L> {
 ### 端到端实盘故障时序剖析（对照 `code/src/bin/demo.rs`）
 
 配套可执行程序 `code/src/bin/demo.rs` 串接了 `venue_fixture → OrderBook → risk → SimulatedVenue → OMS → Ledger → Replay`，按真实事故链顺序走完四重极端演练：
-1. **乱序成交先于确认（Fill-before-Ack）**：首笔买单在 `NewAck` 到达前即先收到部分成交回报，OMS 直接吸收推进状态，账本同步记入持仓与手续费；
+1. **乱序成交先于确认（Fill-before-Ack）**：首笔买单（2 手）在 `NewAck` 到达前即先收到全额成交回报（一次全部成交进入 `Filled`），OMS 直接吸收推进状态，账本同步记入持仓与手续费；
 2. **断线重传幂等去重（Duplicate Fill）**：同一 `ExecutionKey` 成交再次送达，OMS 与账本双层幂等忽略，持仓与权益纹丝不动；
 3. **盘口断档即刻硬风控拦截（Sequence Gap → `Reject(UntradableBook)`）**：注入缺失增量序号后 `OrderBook` 自动失效，硬风控在下一笔下单前立刻拒单，直到拉取新快照重建才恢复；
 4. **撤单超时锁定与确定性全序重放**：对第二笔订单注入撤单超时进入 `Uncertain`，查单确认终态后，再用 `Replay` 把全部关键事件重跑一遍，最终断言两套独立 `Ledger` 的 `state_checksum()` 按位一致且 `equity_closed=true`。

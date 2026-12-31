@@ -297,7 +297,19 @@ impl SimulatedVenue {
         let mut newly_resting = Vec::new();
         let mut available_trade_lots = observation.trade.map_or(0, |trade| trade.qty.get());
         let mut external_consumed_by_price = BTreeMap::new();
-        let mut orders: Vec<_> = self.orders.iter().collect();
+        // Only active orders participate in matching; terminal/historic orders must not
+        // keep growing the per-tick sort cost.
+        let mut orders: Vec<_> = self
+            .orders
+            .iter()
+            .filter(|(_, order)| {
+                order.remaining_lots > 0
+                    && observation.at_ns >= order.accepted_at_ns
+                    && !order
+                        .cancel_effective_at_ns
+                        .is_some_and(|effective| observation.at_ns >= effective)
+            })
+            .collect();
         orders.sort_by(|(_, left), (_, right)| {
             let price_priority = match observation.trade.map(|trade| trade.aggressor) {
                 Some(Side::Sell) => right.request.price.cmp(&left.request.price),
@@ -308,15 +320,6 @@ impl SimulatedVenue {
                 .then_with(|| left.arrival_sequence.cmp(&right.arrival_sequence))
         });
         for (client_order_id, order) in orders {
-            if order.remaining_lots == 0 || observation.at_ns < order.accepted_at_ns {
-                continue;
-            }
-            if order
-                .cancel_effective_at_ns
-                .is_some_and(|effective| observation.at_ns >= effective)
-            {
-                continue;
-            }
             let external_consumed = external_consumed_by_price
                 .entry(order.request.price)
                 .or_insert(0);
@@ -476,9 +479,10 @@ impl SimulatedVenue {
         client_order_id: &ClientOrderId,
         at_ns: u64,
     ) -> Result<VenueOrderTruth, SimulatorError> {
-        if at_ns < self.last_market_ns {
+        let floor_ns = self.monotonic_floor_ns();
+        if at_ns < floor_ns {
             return Err(SimulatorError::InvalidMarketTime {
-                previous_ns: self.last_market_ns,
+                previous_ns: floor_ns,
                 received_ns: at_ns,
             });
         }
@@ -656,6 +660,27 @@ mod tests {
             qty: qty(qty_lots),
             queue_ahead_lots: 0,
         }
+    }
+
+    #[test]
+    fn reconcile_respects_cancel_commit_floor() {
+        let mut venue = SimulatedVenue::new(config(FillModel::L2Queue), "SIM", "paper", "BTC");
+        let id = ClientOrderId::new("order-1").unwrap();
+        venue
+            .submit(request("order-1", Side::Buy, 100, 2), 0)
+            .unwrap();
+        venue.cancel(&id, 100).unwrap();
+        let reports = venue.drain_reports(10_000);
+        assert!(
+            reports
+                .iter()
+                .any(|report| matches!(report.report, VenueReport::CancelAck))
+        );
+        assert!(matches!(
+            venue.reconcile(&id, 101),
+            Err(SimulatorError::InvalidMarketTime { .. })
+        ));
+        assert!(venue.reconcile(&id, 10_000).is_ok());
     }
 
     #[test]

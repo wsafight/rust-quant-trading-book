@@ -20,6 +20,15 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const rank = (xs: number[], x: number) => 1 + xs.filter((y) => y < x).length;
 
 export function enhance(valuePct: number, tiltPct: number, bps: number) {
+  if (!Number.isFinite(valuePct) || valuePct < 0 || valuePct > 100) {
+    throw Error('Value weight out of range [0, 100]');
+  }
+  if (!Number.isFinite(tiltPct) || tiltPct < 0 || tiltPct > 10) {
+    throw Error('Tilt out of range [0, 10]');
+  }
+  if (!Number.isFinite(bps) || bps < 0 || bps > 1000) {
+    throw Error('Commission out of range [0, 1000]');
+  }
   let nav = 1,
     index = 1;
   const previous = Array<number>(10).fill(0.1);

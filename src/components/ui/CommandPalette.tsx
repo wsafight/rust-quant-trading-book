@@ -1,8 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { PROJECTS } from '../../data/projects';
-import { CURRICULUM, formatLessonOrder } from '../../data/curriculum';
-import { GLOSSARY, type GlossaryEntry } from '../../data/glossary';
-import { RUST_CURRICULUM, RUST_PARTS } from '../../data/rustCurriculum';
+import type { GlossaryEntry } from '../../data/glossary';
 import { loadProgress, markTermExplored, PROGRESS_EVENT } from '../../lib/progress';
 import { isRustPath } from '../../lib/route';
 import { activateModal } from '../../lib/modal';
@@ -22,6 +19,20 @@ interface SearchResultItem {
   href: string;
   done?: boolean;
 }
+
+type PaletteData = {
+  projects: typeof import('../../data/projects').PROJECTS;
+  curriculum: typeof import('../../data/curriculum').CURRICULUM;
+  formatLessonOrder: typeof import('../../data/curriculum').formatLessonOrder;
+  glossary: typeof import('../../data/glossary').GLOSSARY;
+  rustCurriculum: typeof import('../../data/rustCurriculum').RUST_CURRICULUM;
+  rustParts: typeof import('../../data/rustCurriculum').RUST_PARTS;
+};
+
+type PaletteWindow = Window & {
+  __quantPaletteReady?: boolean;
+  __quantPaletteQueue?: string[];
+};
 
 const GLOSSARY_CATEGORIES: Array<GlossaryEntry['category']> = [
   '基础入门',
@@ -44,15 +55,18 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
   const [exploredTerms, setExploredTerms] = useState<string[]>([]);
   const [exploredRustCount, setExploredRustCount] = useState(0);
   const [isRustContext, setIsRustContext] = useState(false);
+  const [data, setData] = useState<PaletteData | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
   const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
-  const lessonUrl = (slug: string) => `${normalizedBase}lessons/${slug}`;
-  const rustUrl = (slug: string) => `${normalizedBase}rust/${slug}`;
+  const lessonUrl = (slug: string) => `${normalizedBase}lessons/${slug}/`;
+  const rustUrl = (slug: string) => `${normalizedBase}rust/${slug}/`;
 
   useEffect(() => {
+    const paletteWindow = window as PaletteWindow;
     setIsRustContext(isRustPath(window.location.pathname, baseUrl));
     const sync = () => {
       const p = loadProgress();
@@ -63,6 +77,18 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
     };
     sync();
     window.addEventListener(PROGRESS_EVENT, sync);
+    window.addEventListener('storage', sync);
+    window.addEventListener('pageshow', sync);
+
+    // The header buttons may be clicked before this island hydrates: replay the queued tab.
+    paletteWindow.__quantPaletteReady = true;
+    const queued = paletteWindow.__quantPaletteQueue;
+    if (queued && queued.length > 0) {
+      const pendingTab = queued[queued.length - 1];
+      queued.length = 0;
+      setTab(pendingTab === 'glossary' || pendingTab === 'rust-map' ? pendingTab : 'search');
+      setOpen(true);
+    }
 
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -87,12 +113,45 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
     window.addEventListener('quant-open-palette', onOpenEvent);
     document.addEventListener('quant-modal-open', onModalOpen);
     return () => {
+      paletteWindow.__quantPaletteReady = false;
       window.removeEventListener(PROGRESS_EVENT, sync);
+      window.removeEventListener('storage', sync);
+      window.removeEventListener('pageshow', sync);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('quant-open-palette', onOpenEvent);
       document.removeEventListener('quant-modal-open', onModalOpen);
     };
   }, []);
+
+  // Keep the large curriculum/glossary indexes out of the initial page bundle;
+  // load them on first open of the palette.
+  useEffect(() => {
+    if (!open || data) return;
+    let cancelled = false;
+    Promise.all([
+      import('../../data/projects'),
+      import('../../data/curriculum'),
+      import('../../data/glossary'),
+      import('../../data/rustCurriculum'),
+    ])
+      .then(([projects, curriculum, glossary, rust]) => {
+        if (cancelled) return;
+        setData({
+          projects: projects.PROJECTS,
+          curriculum: curriculum.CURRICULUM,
+          formatLessonOrder: curriculum.formatLessonOrder,
+          glossary: glossary.GLOSSARY,
+          rustCurriculum: rust.RUST_CURRICULUM,
+          rustParts: rust.RUST_PARTS,
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, data]);
 
   useEffect(() => {
     if (!open || !dialogRef.current) return;
@@ -101,12 +160,14 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
 
   useEffect(() => {
     if (open && tab === 'search') inputRef.current?.focus();
-  }, [open, tab]);
+  }, [open, tab, data]);
 
   const searchResults = useMemo<SearchResultItem[]>(() => {
+    if (!data) return [];
+    const { projects, curriculum, formatLessonOrder, glossary, rustCurriculum } = data;
     const q = query.trim().toLowerCase();
 
-    const lessonItems: SearchResultItem[] = CURRICULUM.filter((l) => {
+    const lessonItems: SearchResultItem[] = curriculum.filter((l) => {
       if (!q) return true;
       const order = formatLessonOrder(l.slug);
       return [`第${order}课`, `第 ${order} 课`, `#${order}`, order, l.lessonCode, l.title, l.subtitle, l.quantCore, l.labName, l.stageName]
@@ -124,7 +185,7 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
     }));
 
     const termItems: SearchResultItem[] = q
-      ? GLOSSARY.filter((g) =>
+      ? glossary.filter((g) =>
           [g.term, g.short, g.analogy, g.category].join(' ').toLowerCase().includes(q),
         ).map((g) => ({
           key: `term-${g.id}`,
@@ -136,7 +197,7 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
         }))
       : [];
 
-    const rustItems: SearchResultItem[] = RUST_CURRICULUM.filter((r) => {
+    const rustItems: SearchResultItem[] = rustCurriculum.filter((r) => {
       if (!q) return true;
       return [r.chapterCode, r.title, r.subtitle, r.engineeringGoal, ...r.rustConcepts]
         .join(' ')
@@ -155,7 +216,7 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
     const tools = [
       { path:'progress/', title:'学习仪表盘', subtitle:'查看掌握情况、导出或导入进度' },
       { path:'review/', title:'阶段测验与错题回顾', subtitle:'选择、计算填空和 Rust 纠错' },
-      ...PROJECTS.map(p=>({path:`projects/${p.id}/`,title:p.title,subtitle:`实践项目：${p.output}`})),
+      ...projects.map(p=>({path:`projects/${p.id}/`,title:p.title,subtitle:`实践项目：${p.output}`})),
     ].filter(t=>q && `${t.title} ${t.subtitle}`.toLowerCase().includes(q)).map(t=>({
       key:t.path, title:t.title, subtitle:t.subtitle, badge:'实践',
       href:`${normalizedBase}${t.path}`, badgeClass:'bg-teal-500/12 text-teal-700 dark:text-teal-300',
@@ -163,7 +224,7 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
     return isRustContext
       ? [...tools, ...termItems, ...rustItems, ...lessonItems]
       : [...tools, ...termItems, ...lessonItems, ...rustItems];
-  }, [query, completedLessons, completedRust, isRustContext]);
+  }, [query, completedLessons, completedRust, isRustContext, data]);
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -194,10 +255,13 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
 
   if (!open) return null;
 
+  const glossary = data?.glossary ?? [];
   const filteredGlossary =
     glossaryCategory === '全部'
-      ? GLOSSARY
-      : GLOSSARY.filter((g) => g.category === glossaryCategory);
+      ? glossary
+      : glossary.filter((g) => g.category === glossaryCategory);
+  const activeOptionId =
+    searchResults.length > 0 ? `quant-palette-option-${selectedIndex}` : undefined;
 
   return (
     <div
@@ -235,7 +299,7 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
                   : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
-              小白术语词典（{exploredTerms.length}/{GLOSSARY.length}）
+              小白术语词典（{exploredTerms.length}/{glossary.length}）
             </button>
             <button
               type="button"
@@ -258,212 +322,239 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
           </button>
         </div>
 
-        {tab === 'search' && (
-          <div>
-            <div className="border-b border-slate-200 dark:border-slate-800 px-4 py-3">
-              <input
-                ref={inputRef}
-                type="text"
-                aria-label="搜索课程、术语或 Rust 概念"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={handleInputKeyDown}
-                placeholder="输入任意关键词：bps、做空、滑点、爆仓、期权、凯利、或 Rust 语法（BTreeMap、enum）..."
-                className="w-full bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400"
-              />
-            </div>
-
-            <div ref={listRef} className="max-h-[58vh] overflow-y-auto p-2 space-y-1">
-              {searchResults.length === 0 ? (
-                <div className="py-10 text-center text-xs text-slate-500">
-                  没有匹配 “{query}” 的内容，试试搜索「菜市场」「bps」「爆仓」「回测」「期权」。
+        {!data ? (
+          <div className="px-4 py-10 text-center text-xs text-slate-500" role="status">
+            {loadError ? '加载检索索引失败，请刷新页面后重试。' : '正在加载检索索引…'}
+          </div>
+        ) : (
+          <>
+            {tab === 'search' && (
+              <div>
+                <div className="border-b border-slate-200 dark:border-slate-800 px-4 py-3">
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    role="combobox"
+                    aria-label="搜索课程、术语或 Rust 概念"
+                    aria-expanded="true"
+                    aria-controls="quant-palette-results"
+                    aria-autocomplete="list"
+                    aria-activedescendant={activeOptionId}
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    onKeyDown={handleInputKeyDown}
+                    placeholder="输入任意关键词：bps、做空、滑点、爆仓、期权、凯利、或 Rust 语法（BTreeMap、enum）..."
+                    className="w-full bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400"
+                  />
                 </div>
-              ) : (
-                searchResults.map((item, idx) => {
-                  const isSelected = idx === selectedIndex;
-                  return (
-                    <a
-                      key={item.key}
-                      href={item.href}
-                      data-palette-selected={isSelected ? 'true' : undefined}
-                      onMouseEnter={() => setSelectedIndex(idx)}
-                      className={`flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors ${
-                        isSelected
-                          ? 'bg-emerald-500/12 border border-emerald-500/30'
-                          : 'border border-transparent hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
-                      }`}
-                    >
-                      <span
-                        className={`shrink-0 inline-flex h-7 min-w-10 items-center justify-center rounded-lg px-1.5 font-mono text-[11px] font-bold ${item.badgeClass}`}
-                      >
-                        {item.badge}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                            {item.title}
-                          </span>
-                          {item.done && (
-                            <span className="shrink-0 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                              ✓ 已完成
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                          {item.subtitle}
-                        </div>
-                      </div>
-                    </a>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        )}
 
-        {tab === 'glossary' && (
-          <div className="max-h-[62vh] overflow-y-auto p-4 space-y-4">
-            <div className="flex flex-wrap gap-1.5">
-              {['全部', ...GLOSSARY_CATEGORIES].map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setGlossaryCategory(cat)}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer border transition-colors ${
-                    glossaryCategory === cat
-                      ? 'bg-teal-500/15 border-teal-500/40 text-teal-700 dark:text-teal-300'
-                      : 'border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-                  }`}
+                <div
+                  ref={listRef}
+                  id="quant-palette-results"
+                  role="listbox"
+                  aria-label="搜索结果"
+                  className="max-h-[58vh] overflow-y-auto p-2 space-y-1"
                 >
-                  {cat}
-                </button>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {filteredGlossary.map((entry) => {
-                const seen = exploredTerms.includes(entry.id);
-                return (
-                  <div
-                    key={entry.id}
-                    onClick={() => markTermExplored(entry.id)}
-                    className={`rounded-xl border p-3.5 transition-colors cursor-pointer ${
-                      seen
-                        ? 'border-teal-500/35 bg-teal-500/5'
-                        : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 hover:border-teal-500/40'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                        {entry.term}
-                      </span>
-                      <span className="text-[10px] text-slate-400">{entry.category}</span>
+                  {searchResults.length === 0 ? (
+                    <div className="py-10 text-center text-xs text-slate-500">
+                      没有匹配 “{query}” 的内容，试试搜索「菜市场」「bps」「爆仓」「回测」「期权」。
                     </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                      {entry.short}
-                    </p>
-                    <p className="mt-2 rounded-lg bg-white/80 dark:bg-slate-950/50 px-2.5 py-1.5 text-[11.5px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                      <strong className="text-teal-700 dark:text-teal-300">示例 / 提示：</strong>
-                      {entry.analogy}
-                    </p>
-                    {entry.lessonSlug && (
-                      <a
-                        href={lessonUrl(entry.lessonSlug)}
-                        className="mt-2 inline-block text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
-                      >
-                        去对应课程体验 →
-                      </a>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {tab === 'rust-map' && (
-          <div className="max-h-[62vh] overflow-y-auto p-4 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setPartFilter(-1)}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer border transition-colors ${
-                    partFilter === -1
-                      ? 'bg-amber-500/15 border-amber-500/40 text-amber-700 dark:text-amber-300'
-                      : 'border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-                  }`}
-                >
-                  全部 {RUST_PARTS.length} 篇
-                </button>
-                {RUST_PARTS.map((pt) => (
-                  <button
-                    key={pt.part}
-                    type="button"
-                    onClick={() => setPartFilter(pt.part)}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-mono font-semibold cursor-pointer border transition-colors ${
-                      partFilter === pt.part
-                        ? 'bg-amber-500/15 border-amber-500/40 text-amber-700 dark:text-amber-300'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-                    }`}
-                  >
-                    P{pt.part}
-                  </button>
-                ))}
-              </div>
-              <span className="font-mono text-[11px] text-slate-500">
-                书二已完成 {completedRust.length}/{RUST_CURRICULUM.length} 章
-              </span>
-            </div>
-
-            {RUST_PARTS.filter((pt) => partFilter === -1 || pt.part === partFilter).map((pt) => {
-              const items = RUST_CURRICULUM.filter((c) => c.part === pt.part);
-              return (
-                <div key={pt.part} className="space-y-2">
-                  <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500">
-                    Part 0{pt.part} · {pt.name}
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {items.map((chapter) => {
-                      const done = completedRust.includes(chapter.slug);
+                  ) : (
+                    searchResults.map((item, idx) => {
+                      const isSelected = idx === selectedIndex;
                       return (
                         <a
-                          key={chapter.slug}
-                          href={rustUrl(chapter.slug)}
-                          className={`rounded-xl border p-3 transition-colors ${
-                            done
-                              ? 'border-emerald-500/35 bg-emerald-500/5 hover:border-emerald-500/60'
-                              : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 hover:border-amber-500/50'
+                          key={item.key}
+                          id={`quant-palette-option-${idx}`}
+                          role="option"
+                          aria-selected={isSelected}
+                          href={item.href}
+                          data-palette-selected={isSelected ? 'true' : undefined}
+                          onMouseEnter={() => setSelectedIndex(idx)}
+                          className={`flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors ${
+                            isSelected
+                              ? 'bg-emerald-500/12 border border-emerald-500/30'
+                              : 'border border-transparent hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-800 dark:text-slate-100 mb-1.5">
-                            <span className="truncate">
-                              {chapter.chapterCode}. {chapter.title}
-                            </span>
-                            {done && (
-                              <span className="shrink-0 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                                ✓
+                          <span
+                            className={`shrink-0 inline-flex h-7 min-w-10 items-center justify-center rounded-lg px-1.5 font-mono text-[11px] font-bold ${item.badgeClass}`}
+                          >
+                            {item.badge}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                                {item.title}
                               </span>
-                            )}
-                          </div>
-                          <div className="flex flex-wrap gap-1">
-                            {chapter.rustConcepts.map((rc) => (
-                              <span
-                                key={rc}
-                                className="rounded bg-amber-500/12 border border-amber-500/25 px-1.5 py-0.5 font-mono text-[10px] text-amber-700 dark:text-amber-300"
-                              >
-                                {rc}
-                              </span>
-                            ))}
+                              {item.done && (
+                                <span className="shrink-0 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                  ✓ 已完成
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                              {item.subtitle}
+                            </div>
                           </div>
                         </a>
                       );
-                    })}
-                  </div>
+                    })
+                  )}
                 </div>
-              );
-            })}
-          </div>
+              </div>
+            )}
+
+            {tab === 'glossary' && (
+              <div className="max-h-[62vh] overflow-y-auto p-4 space-y-4">
+                <div className="flex flex-wrap gap-1.5">
+                  {['全部', ...GLOSSARY_CATEGORIES].map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setGlossaryCategory(cat)}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer border transition-colors ${
+                        glossaryCategory === cat
+                          ? 'bg-teal-500/15 border-teal-500/40 text-teal-700 dark:text-teal-300'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {filteredGlossary.map((entry) => {
+                    const seen = exploredTerms.includes(entry.id);
+                    return (
+                      <div
+                        key={entry.id}
+                        className={`rounded-xl border p-3.5 transition-colors ${
+                          seen
+                            ? 'border-teal-500/35 bg-teal-500/5'
+                            : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 hover:border-teal-500/40'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => markTermExplored(entry.id)}
+                          className="block w-full text-left cursor-pointer"
+                        >
+                          <span className="flex items-center justify-between gap-2 mb-1">
+                            <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                              {entry.term}
+                            </span>
+                            <span className="text-[10px] text-slate-400">{entry.category}</span>
+                          </span>
+                          <span className="block text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                            {entry.short}
+                          </span>
+                          <span className="mt-2 block rounded-lg bg-white/80 dark:bg-slate-950/50 px-2.5 py-1.5 text-[11.5px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                            <strong className="text-teal-700 dark:text-teal-300">示例 / 提示：</strong>
+                            {entry.analogy}
+                          </span>
+                        </button>
+                        {entry.lessonSlug && (
+                          <a
+                            href={lessonUrl(entry.lessonSlug)}
+                            className="mt-2 inline-block text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
+                          >
+                            去对应课程体验 →
+                          </a>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {tab === 'rust-map' && (
+              <div className="max-h-[62vh] overflow-y-auto p-4 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPartFilter(-1)}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer border transition-colors ${
+                        partFilter === -1
+                          ? 'bg-amber-500/15 border-amber-500/40 text-amber-700 dark:text-amber-300'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      全部 {data.rustParts.length} 篇
+                    </button>
+                    {data.rustParts.map((pt) => (
+                      <button
+                        key={pt.part}
+                        type="button"
+                        onClick={() => setPartFilter(pt.part)}
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-mono font-semibold cursor-pointer border transition-colors ${
+                          partFilter === pt.part
+                            ? 'bg-amber-500/15 border-amber-500/40 text-amber-700 dark:text-amber-300'
+                            : 'border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                        }`}
+                      >
+                        P{pt.part}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="font-mono text-[11px] text-slate-500">
+                    书二已完成 {completedRust.length}/{data.rustCurriculum.length} 章
+                  </span>
+                </div>
+
+                {data.rustParts.filter((pt) => partFilter === -1 || pt.part === partFilter).map((pt) => {
+                  const items = data.rustCurriculum.filter((c) => c.part === pt.part);
+                  return (
+                    <div key={pt.part} className="space-y-2">
+                      <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500">
+                        Part 0{pt.part} · {pt.name}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {items.map((chapter) => {
+                          const done = completedRust.includes(chapter.slug);
+                          return (
+                            <a
+                              key={chapter.slug}
+                              href={rustUrl(chapter.slug)}
+                              className={`rounded-xl border p-3 transition-colors ${
+                                done
+                                  ? 'border-emerald-500/35 bg-emerald-500/5 hover:border-emerald-500/60'
+                                  : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 hover:border-amber-500/50'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-800 dark:text-slate-100 mb-1.5">
+                                <span className="truncate">
+                                  {chapter.chapterCode}. {chapter.title}
+                                </span>
+                                {done && (
+                                  <span className="shrink-0 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                    ✓
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex flex-wrap gap-1">
+                                {chapter.rustConcepts.map((rc) => (
+                                  <span
+                                    key={rc}
+                                    className="rounded bg-amber-500/12 border border-amber-500/25 px-1.5 py-0.5 font-mono text-[10px] text-amber-700 dark:text-amber-300"
+                                  >
+                                    {rc}
+                                  </span>
+                                ))}
+                              </div>
+                            </a>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

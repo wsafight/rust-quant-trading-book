@@ -1,7 +1,7 @@
 ---
 import StudyNav from '../../components/ui/StudyNav.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import BrandIcon from '../../components/ui/BrandIcon.astro';
+import SiteHeader from '../../components/ui/SiteHeader.astro';
 import { RUST_CURRICULUM, RUST_PARTS } from '../../data/rustCurriculum';
 import { withBase } from '../../lib/url';
 
@@ -12,54 +12,13 @@ const totalChapters = RUST_CURRICULUM.length;
   title="Rust 量化系统代码实战"
   description="浏览器零环境在线点读的 Rust 量化交易引擎实战书，并附完整本地 Cargo 离线实战工程与边界回归测试"
 >
-  <!-- Top Bar -->
-  <header class="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/85 dark:bg-[#0b1017]/85 backdrop-blur-md">
-    <div class="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6 gap-2">
-      <a href={withBase('/rust')} class="flex items-center gap-2.5 font-bold tracking-tight text-slate-900 dark:text-white">
-        <BrandIcon class="h-7 w-7 shrink-0" />
-        <span>QuantLab · Rust 量化系统代码实战</span>
-      </a>
-      <div class="flex items-center gap-2">
-        <div class="hidden lg:flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-0.5 text-xs">
-          <a
-            href={withBase('/')}
-            class="rounded-md px-2.5 py-1 font-medium text-slate-500 hover:text-emerald-600 dark:hover:text-emerald-300 transition-colors"
-          >
-            交易主书
-          </a>
-          <a
-            href={withBase('/rust')}
-            class="rounded-md bg-amber-500/15 px-2.5 py-1 font-semibold text-amber-700 dark:text-amber-300"
-          >
-            Rust 实战书
-          </a>
-        </div>
-        <button
-          type="button"
-          onclick="window.__openQuantPalette('search')"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-amber-500/40 transition-colors cursor-pointer"
-        >
-          <span>搜索</span>
-          <kbd class="hidden sm:inline rounded bg-slate-200/70 dark:bg-slate-800 px-1 py-0.5 font-mono text-[10px]">⌘K</kbd>
-        </button>
-        <button
-          type="button"
-          onclick="window.__openQuantPalette('rust-map')"
-          class="hidden md:inline-flex items-center rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-300 hover:border-amber-500/60 transition-colors cursor-pointer"
-        >
-          Rust 图谱
-        </button>
-        <button
-          type="button"
-          onclick="window.__toggleQuantTheme()"
-          class="inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-amber-500/40 transition-colors cursor-pointer"
-        >
-          <span class="dark:hidden">深色</span>
-          <span class="hidden dark:inline">浅色</span>
-        </button>
-      </div>
-    </div>
-  </header>
+  <SiteHeader
+    book="rust"
+    brand="QuantLab · Rust 量化系统代码实战"
+    homeHref={withBase('/rust/')}
+    paletteTab="rust-map"
+    paletteLabel="Rust 图谱"
+  />
 
   <main class="mx-auto max-w-6xl px-4 sm:px-6 py-12 space-y-14">
     <!-- Hero -->
@@ -264,7 +223,7 @@ const totalChapters = RUST_CURRICULUM.length;
         if (lastChapter) {
           const base = primaryCta.dataset.base || '/';
           const normalizedBase = base.endsWith('/') ? base : `${base}/`;
-          primaryCta.setAttribute('href', `${normalizedBase}rust/${lastChapter.slug}`);
+          primaryCta.setAttribute('href', `${normalizedBase}rust/${lastChapter.slug}/`);
           primaryCta.textContent = `继续阅读 ${lastChapter.chapterCode}：${lastChapter.title} →`;
         } else {
           primaryCta.setAttribute('href', defaultCtaHref);
@@ -290,11 +249,12 @@ const totalChapters = RUST_CURRICULUM.length;
     resetBtn?.addEventListener('click', () => {
       if (window.confirm('确认清空本机两本书的课程、实验、项目、术语、测验、错题和阅读位置记录吗？')) {
         resetProgress();
-        render();
       }
     });
 
     window.addEventListener(PROGRESS_EVENT, render);
+    window.addEventListener('pageshow', render);
+    window.addEventListener('storage', render);
     render();
   </script>
 </BaseLayout>

@@ -1,18 +1,47 @@
 import { GLOSSARY } from '../data/glossary';
 import { PROJECTS } from '../data/projects';
 import { topics } from './learning';
-import { readStoredProgress, type LearningProgress, type LastVisited } from './progress';
+import { readStoredProgress, sanitizeProgress, type LearningProgress, type LastVisited } from './progress';
 
 export interface PracticeIds {
   labs: string[];
   concepts: string[];
 }
 export const MAX_BYTES = 256 * 1024;
-export function snapshot() {
+
+// Export a canonical backup: keep only known fields and ids that the current
+// curriculum still recognizes, so stale local data cannot block a valid export.
+export function snapshot(ids?: PracticeIds) {
+  const stored = readStoredProgress();
+  const clean = sanitizeProgress(stored.progress);
+  const validLessons = new Set(topics.filter((t) => t.group.startsWith('s')).map((t) => t.slug));
+  const validRust = new Set(topics.filter((t) => t.group.startsWith('r')).map((t) => t.slug));
+  const questions = new Set(topics.flatMap((t) => t.ids));
+  const progress: LearningProgress = {
+    ...clean,
+    completedLessons: clean.completedLessons.filter((slug) => validLessons.has(slug)),
+    completedRustChapters: clean.completedRustChapters.filter((slug) => validRust.has(slug)),
+    completedProjects: clean.completedProjects.filter((id) => PROJECTS.some((p) => p.id === id)),
+    exploredTerms: clean.exploredTerms.filter((id) => GLOSSARY.some((g) => g.id === id)),
+    completedLabs: ids ? clean.completedLabs.filter((id) => ids.labs.includes(id)) : clean.completedLabs,
+    exploredRustConcepts: ids
+      ? clean.exploredRustConcepts.filter((id) => ids.concepts.includes(id))
+      : clean.exploredRustConcepts,
+    attempts: Object.fromEntries(Object.entries(clean.attempts).filter(([id]) => questions.has(id))),
+  };
+  const lastVisited: LastVisited = {
+    ...(typeof stored.lastVisited.lessonSlug === 'string' && validLessons.has(stored.lastVisited.lessonSlug)
+      ? { lessonSlug: stored.lastVisited.lessonSlug }
+      : {}),
+    ...(typeof stored.lastVisited.rustSlug === 'string' && validRust.has(stored.lastVisited.rustSlug)
+      ? { rustSlug: stored.lastVisited.rustSlug }
+      : {}),
+  };
   return {
     format: 'quantlab-progress',
     version: 1,
-    ...readStoredProgress(),
+    progress,
+    lastVisited,
   };
 }
 export type Backup = ReturnType<typeof snapshot>;

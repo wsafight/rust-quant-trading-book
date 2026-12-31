@@ -24,7 +24,6 @@ export default function WorstCaseRiskLab() {
     setNewQty(3);
     setEnabled(true);
     setBookFresh(true);
-    setTouched(true);
   };
 
   const verdict = useMemo(() => {

@@ -172,8 +172,21 @@ export default function CandlestickLab() {
   const [timeframeView, setTimeframeView] = useState<'1m' | '5m'>('1m');
   const [selectedMinute, setSelectedMinute] = useState<number>(0);
   const [selectedArchetypeId, setSelectedArchetypeId] = useState<string>(ARCHETYPES[0].id);
+  // Lesson 00D asks for three experiments: play a path and compare A/B, fold 1m into 5m,
+  // and inspect all four candle archetypes. Completion requires all three milestones.
+  const [done, setDone] = useState({
+    pathPlayed: false,
+    pathSwitched: false,
+    timeframeFolded: false,
+    archetypes: [ARCHETYPES[0].id] as string[],
+  });
+  const pathDone = done.pathPlayed && done.pathSwitched;
+  const timeframeDone = done.timeframeFolded;
+  const archetypeDone = done.archetypes.length >= ARCHETYPES.length;
 
-  const touch = () => markLabComplete('00d-candlestick-kline');
+  useEffect(() => {
+    if (pathDone && timeframeDone && archetypeDone) markLabComplete('00d-candlestick-kline');
+  }, [pathDone, timeframeDone, archetypeDone]);
 
   const preset = PATH_PRESETS.find((p) => p.id === pathId) ?? PATH_PRESETS[0];
   const visibleTicks = preset.ticks.slice(0, progressStep);
@@ -181,21 +194,18 @@ export default function CandlestickLab() {
   useEffect(() => {
     if (!isPlaying) return;
     const timer = window.setInterval(() => {
-      setProgressStep((prev) => {
-        if (prev >= preset.ticks.length) {
-          setIsPlaying(false);
-          return prev;
-        }
-        const next = prev + 1;
-        if (next >= preset.ticks.length) setIsPlaying(false);
-        return next;
-      });
+      setProgressStep((prev) => Math.min(preset.ticks.length, prev + 1));
     }, 450);
     return () => window.clearInterval(timer);
   }, [isPlaying, preset.ticks.length]);
 
+  useEffect(() => {
+    if (!isPlaying || progressStep < preset.ticks.length) return;
+    setIsPlaying(false);
+    setDone((prev) => (prev.pathPlayed ? prev : { ...prev, pathPlayed: true }));
+  }, [isPlaying, progressStep, preset.ticks.length]);
+
   const togglePlay = () => {
-    touch();
     if (isPlaying) {
       setIsPlaying(false);
       return;
@@ -299,10 +309,7 @@ export default function CandlestickLab() {
         <div className="flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-0.5 text-[11px]">
           <button
             type="button"
-            onClick={() => {
-              setColorScheme('cn');
-              touch();
-            }}
+            onClick={() => setColorScheme('cn')}
             className={`rounded-md px-2.5 py-1 font-semibold transition-colors cursor-pointer ${
               colorScheme === 'cn'
                 ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
@@ -313,10 +320,7 @@ export default function CandlestickLab() {
           </button>
           <button
             type="button"
-            onClick={() => {
-              setColorScheme('intl');
-              touch();
-            }}
+            onClick={() => setColorScheme('intl')}
             className={`rounded-md px-2.5 py-1 font-semibold transition-colors cursor-pointer ${
               colorScheme === 'intl'
                 ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
@@ -332,10 +336,7 @@ export default function CandlestickLab() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <button
           type="button"
-          onClick={() => {
-            setMode('path-hiding');
-            touch();
-          }}
+          onClick={() => setMode('path-hiding')}
           className={`rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer ${
             mode === 'path-hiding'
               ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
@@ -351,7 +352,6 @@ export default function CandlestickLab() {
           onClick={() => {
             setIsPlaying(false);
             setMode('timeframe');
-            touch();
           }}
           className={`rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer ${
             mode === 'timeframe'
@@ -368,7 +368,6 @@ export default function CandlestickLab() {
           onClick={() => {
             setIsPlaying(false);
             setMode('archetypes');
-            touch();
           }}
           className={`rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer ${
             mode === 'archetypes'
@@ -392,7 +391,7 @@ export default function CandlestickLab() {
                 onClick={() => {
                   setIsPlaying(false);
                   setPathId(p.id);
-                  touch();
+                  setDone((prev) => (prev.pathSwitched ? prev : { ...prev, pathSwitched: true }));
                 }}
                 className={`rounded-xl border px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
                   pathId === p.id
@@ -433,7 +432,6 @@ export default function CandlestickLab() {
                 onChange={(e) => {
                   setIsPlaying(false);
                   setProgressStep(Number(e.target.value));
-                  touch();
                 }}
                 className="w-full accent-teal-600 cursor-pointer"
               />
@@ -458,10 +456,7 @@ export default function CandlestickLab() {
                 max={99.0}
                 step={0.5}
                 value={stopLoss}
-                onChange={(e) => {
-                  setStopLoss(Number(e.target.value));
-                  touch();
-                }}
+                onChange={(e) => setStopLoss(Number(e.target.value))}
                 className="w-full accent-rose-500 cursor-pointer"
               />
               <div className="flex justify-between text-[10px] text-slate-400">
@@ -485,10 +480,7 @@ export default function CandlestickLab() {
                 max={105.5}
                 step={0.5}
                 value={takeProfit}
-                onChange={(e) => {
-                  setTakeProfit(Number(e.target.value));
-                  touch();
-                }}
+                onChange={(e) => setTakeProfit(Number(e.target.value))}
                 className="w-full accent-emerald-600 cursor-pointer"
               />
               <div className="flex justify-between text-[10px] text-slate-400">
@@ -878,10 +870,7 @@ export default function CandlestickLab() {
             <div className="flex gap-1.5">
               <button
                 type="button"
-                onClick={() => {
-                  setTimeframeView('1m');
-                  touch();
-                }}
+                onClick={() => setTimeframeView('1m')}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer border transition-colors ${
                   timeframeView === '1m'
                     ? 'bg-sky-600 text-white border-sky-600'
@@ -894,7 +883,7 @@ export default function CandlestickLab() {
                 type="button"
                 onClick={() => {
                   setTimeframeView('5m');
-                  touch();
+                  setDone((prev) => (prev.timeframeFolded ? prev : { ...prev, timeframeFolded: true }));
                 }}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer border transition-colors ${
                   timeframeView === '5m'
@@ -959,10 +948,7 @@ export default function CandlestickLab() {
                   return (
                     <g
                       key={c.label}
-                      onClick={() => {
-                        setSelectedMinute(idx);
-                        touch();
-                      }}
+                      onClick={() => setSelectedMinute(idx)}
                       className="cursor-pointer"
                     >
                       {isSel && (
@@ -1129,7 +1115,11 @@ export default function CandlestickLab() {
                   type="button"
                   onClick={() => {
                     setSelectedArchetypeId(a.id);
-                    touch();
+                    setDone((prev) =>
+                      prev.archetypes.includes(a.id)
+                        ? prev
+                        : { ...prev, archetypes: [...prev.archetypes, a.id] },
+                    );
                   }}
                   className={`rounded-xl border p-3 text-center transition-all cursor-pointer ${
                     selected

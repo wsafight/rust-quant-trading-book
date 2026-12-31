@@ -106,7 +106,7 @@ export default function CompoundReturnsLab() {
       })()}
       <div className="flex items-center justify-between gap-3 text-xs">
         <span>{changedA && changedB ? '已比较全部变量' : `分别调整两日收益或点击上方快捷场景（${Number(changedA) + Number(changedB)}/2）`}</span>
-        <button type="button" className="cursor-pointer underline" onClick={() => { setA(10); setB(-10); }}>
+        <button type="button" className="cursor-pointer underline" onClick={() => { setA(10); setB(-10); setChangedA(false); setChangedB(false); }}>
           恢复参数
         </button>
       </div>

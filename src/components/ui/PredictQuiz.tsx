@@ -83,13 +83,13 @@ export default function PredictQuiz({
             <button
               key={idx}
               type="button"
-              disabled={revealed}
+              aria-disabled={revealed}
               onClick={() => {
                 if (revealed) return;
                 setSelected(idx);
                 recordAnswer(quizId, idx === correctIndex);
               }}
-              className={`w-full flex items-start gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-all cursor-pointer ${style}`}
+              className={`w-full flex items-start gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-all ${revealed ? 'cursor-default' : 'cursor-pointer'} ${style}`}
             >
               <span className="font-mono text-xs font-bold mt-0.5 shrink-0 opacity-80">
                 {String.fromCharCode(65 + position)}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Exercise } from '../../data/exercises';
 import { decimal } from '../../lib/decimal';
 import { recordAnswer } from '../../lib/progress';
@@ -24,7 +24,13 @@ export default function ExerciseQuiz({ item, id }: { item: Exercise; id: string 
   const [raw, setRaw] = useState('');
   const [invalid, setInvalid] = useState(false);
   const [result, setResult] = useState<boolean | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const retryRef = useRef<HTMLButtonElement | null>(null);
   const numeric = 'answer' in item;
+  // Keep keyboard focus inside the quiz when the submit button is swapped for the retry action.
+  useEffect(() => {
+    if (result !== null) retryRef.current?.focus();
+  }, [result]);
   return (
     <form
       id={`quiz-${id}`}
@@ -54,13 +60,14 @@ export default function ExerciseQuiz({ item, id }: { item: Exercise; id: string 
       )}
       <div className="flex flex-wrap items-center gap-3">
         <input
+          ref={inputRef}
           id={`input-${id}`}
           className="w-48 max-w-full rounded-md border px-3 py-2 font-mono"
           type="text"
           maxLength={80}
           spellCheck={false}
           autoComplete="off"
-          disabled={result !== null}
+          readOnly={result !== null}
           value={raw}
           onChange={(e) => {
             setRaw(e.target.value);
@@ -74,11 +81,13 @@ export default function ExerciseQuiz({ item, id }: { item: Exercise; id: string 
           </button>
         ) : (
           <button
+            ref={retryRef}
             type="button"
             className="cursor-pointer underline"
             onClick={() => {
               setResult(null);
               setRaw('');
+              inputRef.current?.focus();
             }}
           >
             重新作答（保留首答）

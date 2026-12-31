@@ -19,7 +19,7 @@ export default function ProgressBackup({ ids }: { ids: PracticeIds }) {
           className="action"
           onClick={() => {
             try {
-              const raw = JSON.stringify(snapshot(), null, 2);
+              const raw = JSON.stringify(snapshot(ids), null, 2);
               parseBackup(raw, ids);
               const link = document.createElement('a');
               link.download = 'quantlab-progress.json';

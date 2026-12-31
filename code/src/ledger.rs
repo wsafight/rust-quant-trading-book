@@ -395,7 +395,7 @@ impl Ledger {
         Ok(equity_change == explained)
     }
 
-    /// Stable FNV-1a checksum over canonical ledger state and execution identities.
+    /// Stable FNV-1a checksum over canonical ledger state, execution identities and fill facts.
     pub fn state_checksum(&self) -> u64 {
         let mut hash = 0xcbf29ce484222325_u64;
         for value in [
@@ -413,7 +413,7 @@ impl Ledger {
                 hash = hash.wrapping_mul(0x100000001b3);
             }
         }
-        for key in self.executions.keys() {
+        for (key, fill) in &self.executions {
             for value in [
                 key.venue.as_bytes(),
                 key.account.as_bytes(),
@@ -426,6 +426,22 @@ impl Ledger {
                 }
                 hash ^= 0xff;
                 hash = hash.wrapping_mul(0x100000001b3);
+            }
+            // Fill facts are part of the canonical record: equal keys and aggregate state
+            // must not collide when individual prices/quantities/sides/fees differ.
+            for value in [
+                match fill.side {
+                    Side::Buy => 0_i128,
+                    Side::Sell => 1_i128,
+                },
+                i128::from(fill.price.get()),
+                i128::from(fill.qty.get()),
+                fill.fee_quote,
+            ] {
+                for byte in value.to_le_bytes() {
+                    hash ^= u64::from(byte);
+                    hash = hash.wrapping_mul(0x100000001b3);
+                }
             }
         }
         hash
@@ -506,6 +522,18 @@ mod tests {
             Err(LedgerError::ConflictingExecution(_))
         ));
         assert_eq!(ledger.state_checksum(), checksum);
+    }
+
+    #[test]
+    fn state_checksum_covers_fill_facts() {
+        let mut left = Ledger::new(1_000);
+        left.apply_fill(fill("a", Side::Buy, 100, 1, 0)).unwrap();
+        left.apply_fill(fill("b", Side::Buy, 200, 1, 0)).unwrap();
+        let mut right = Ledger::new(1_000);
+        right.apply_fill(fill("a", Side::Buy, 150, 1, 0)).unwrap();
+        right.apply_fill(fill("b", Side::Buy, 150, 1, 0)).unwrap();
+        assert_eq!(left.snapshot(), right.snapshot());
+        assert_ne!(left.state_checksum(), right.state_checksum());
     }
 
     #[test]

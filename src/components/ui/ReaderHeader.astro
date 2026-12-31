@@ -1,0 +1,100 @@
+---
+import BrandIcon from './BrandIcon.astro';
+import { withBase } from '../../lib/url';
+
+interface Props {
+  book: 'quant' | 'rust';
+  homeHref: string;
+  homeLabel: string;
+  crumb: string;
+  mobileBtnId: string;
+  paletteTab: 'glossary' | 'rust-map';
+  paletteLabel: string;
+}
+
+const { book, homeHref, homeLabel, crumb, mobileBtnId, paletteTab, paletteLabel } = Astro.props;
+const isRust = book === 'rust';
+const hoverAccent = isRust
+  ? 'hover:text-amber-600 dark:hover:text-amber-400'
+  : 'hover:text-emerald-600 dark:hover:text-emerald-400';
+const borderAccent = isRust ? 'hover:border-amber-500/40' : 'hover:border-emerald-500/40';
+const paletteBtn = isRust
+  ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:border-amber-500/60'
+  : 'border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-300 hover:border-teal-500/60';
+const focusAccent = isRust
+  ? 'hover:border-amber-500/40 hover:text-amber-600 dark:hover:text-amber-400'
+  : 'hover:border-emerald-500/40 hover:text-emerald-600 dark:hover:text-emerald-400';
+const switcherIdle = isRust
+  ? 'rounded-md px-2.5 py-1 font-medium text-slate-500 hover:text-emerald-600 dark:hover:text-emerald-300 transition-colors'
+  : 'rounded-md px-2.5 py-1 font-medium text-slate-500 hover:text-amber-600 dark:hover:text-amber-300 transition-colors';
+const switcherActive = isRust
+  ? 'rounded-md bg-amber-500/15 px-2.5 py-1 font-semibold text-amber-700 dark:text-amber-300'
+  : 'rounded-md bg-emerald-500/15 px-2.5 py-1 font-semibold text-emerald-700 dark:text-emerald-300';
+---
+
+<header class="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/85 dark:bg-[#0b1017]/85 backdrop-blur-md">
+  <div class="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 gap-2">
+    <div class="flex items-center gap-3 min-w-0">
+      <a
+        href={homeHref}
+        class={`flex items-center gap-2 font-bold tracking-tight text-slate-900 dark:text-white ${hoverAccent} transition-colors shrink-0`}
+      >
+        <BrandIcon class="h-7 w-7 shrink-0" />
+        <span class="hidden sm:inline">{homeLabel}</span>
+      </a>
+      <span class="text-slate-300 dark:text-slate-700">/</span>
+      <span class="truncate text-sm text-slate-600 dark:text-slate-400">{crumb}</span>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <!-- Dual-book Switcher -->
+      <div class="hidden xl:flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-0.5 text-xs">
+        <a href={withBase('/')} class={isRust ? switcherIdle : switcherActive}>交易主书</a>
+        <a href={withBase('/rust/')} class={isRust ? switcherActive : switcherIdle}>Rust 实战书</a>
+      </div>
+
+      <button
+        id={mobileBtnId}
+        type="button"
+        class={`lg:hidden inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 ${borderAccent} transition-colors cursor-pointer`}
+        aria-label="打开课程目录"
+      >
+        <span>目录</span>
+      </button>
+      <button
+        type="button"
+        onclick="window.__openQuantPalette('search')"
+        class={`inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 ${borderAccent} transition-colors cursor-pointer`}
+        title="快捷键 Cmd+K / Ctrl+K 搜索课程与术语"
+      >
+        <span>搜索</span>
+        <kbd class="hidden sm:inline rounded bg-slate-200/70 dark:bg-slate-800 px-1 py-0.5 font-mono text-[10px]">⌘K</kbd>
+      </button>
+      <button
+        type="button"
+        onclick={`window.__openQuantPalette('${paletteTab}')`}
+        class={`hidden md:inline-flex items-center rounded-lg border ${paletteBtn} px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer`}
+        title={isRust ? '查看 Rust 实战图谱' : '随时查阅白话交易术语词典'}
+      >
+        {paletteLabel}
+      </button>
+      <button
+        id="focus-mode-btn"
+        type="button"
+        class={`hidden lg:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 ${focusAccent} transition-colors cursor-pointer`}
+        title="切换专注阅读模式"
+      >
+        <span>专注模式</span>
+      </button>
+      <button
+        type="button"
+        onclick="window.__toggleQuantTheme()"
+        class={`inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 ${borderAccent} transition-colors cursor-pointer`}
+        title="切换浅色 / 深色主题"
+      >
+        <span class="dark:hidden">深色</span>
+        <span class="hidden dark:inline">浅色</span>
+      </button>
+    </div>
+  </div>
+</header>

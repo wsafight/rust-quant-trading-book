@@ -1,0 +1,57 @@
+---
+import { CURRICULUM } from '../../data/curriculum';
+import { RUST_CURRICULUM, RUST_PARTS } from '../../data/rustCurriculum';
+import ReaderNavList from './ReaderNavList.astro';
+
+interface Props {
+  book: 'quant' | 'rust';
+  slug: string;
+  scrollId: string;
+  progressTextId: string;
+  progressFillId: string;
+  orderedRustParts?: typeof RUST_PARTS;
+  trackLabel?: string;
+}
+
+const {
+  book,
+  slug,
+  scrollId,
+  progressTextId,
+  progressFillId,
+  orderedRustParts,
+  trackLabel,
+} = Astro.props;
+const isRust = book === 'rust';
+const total = isRust ? RUST_CURRICULUM.length : CURRICULUM.length;
+---
+
+<aside class="lesson-sidebar hidden lg:block">
+  <div id={scrollId} class="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-2 space-y-5">
+    <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40 p-3.5">
+      <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1.5">
+        <span>{isRust ? 'Rust 实战书进度' : '全书进度'}</span>
+        <span
+          id={progressTextId}
+          class={`font-mono font-semibold ${isRust ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}
+        >
+          0 / {total}
+        </span>
+      </div>
+      <div class="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+        <div
+          id={progressFillId}
+          class={`h-full w-0 transition-all duration-300 ${isRust ? 'bg-amber-500' : 'bg-emerald-500'}`}
+        >
+        </div>
+      </div>
+      {isRust && trackLabel && (
+        <div class="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+          当前定位：<span class="font-medium text-amber-700 dark:text-amber-300">{trackLabel}</span>
+        </div>
+      )}
+    </div>
+
+    <ReaderNavList book={book} slug={slug} orderedRustParts={orderedRustParts} />
+  </div>
+</aside>

@@ -1,7 +1,7 @@
 ---
 import StudyNav from '../components/ui/StudyNav.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import BrandIcon from '../components/ui/BrandIcon.astro';
+import SiteHeader from '../components/ui/SiteHeader.astro';
 import { CURRICULUM, STAGES, formatLessonOrder } from '../data/curriculum';
 import { GLOSSARY } from '../data/glossary';
 import { withBase } from '../lib/url';
@@ -22,54 +22,13 @@ const validLabIds = [
   title="零基础量化交易交互指南"
   description={`不懂金融术语、不写一行代码，用菜市场类比与 ${totalLessons} 个浏览器交互沙盒看懂量化交易如何赚钱与避坑`}
 >
-  <!-- Top Bar -->
-  <header class="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/85 dark:bg-[#0b1017]/85 backdrop-blur-md">
-    <div class="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6 gap-2">
-      <a href={withBase('/')} class="flex items-center gap-2.5 font-bold tracking-tight text-slate-900 dark:text-white">
-        <BrandIcon class="h-7 w-7 shrink-0" />
-        <span>QuantLab · 零基础量化交易交互指南</span>
-      </a>
-      <div class="flex items-center gap-2">
-        <div class="hidden lg:flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-0.5 text-xs">
-          <a
-            href={withBase('/')}
-            class="rounded-md bg-emerald-500/15 px-2.5 py-1 font-semibold text-emerald-700 dark:text-emerald-300"
-          >
-            交易主书
-          </a>
-          <a
-            href={withBase('/rust')}
-            class="rounded-md px-2.5 py-1 font-medium text-slate-500 hover:text-amber-600 dark:hover:text-amber-300 transition-colors"
-          >
-            Rust 实战书
-          </a>
-        </div>
-        <button
-          type="button"
-          onclick="window.__openQuantPalette('search')"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-emerald-500/40 transition-colors cursor-pointer"
-        >
-          <span>搜索</span>
-          <kbd class="hidden sm:inline rounded bg-slate-200/70 dark:bg-slate-800 px-1 py-0.5 font-mono text-[10px]">⌘K</kbd>
-        </button>
-        <button
-          type="button"
-          onclick="window.__openQuantPalette('glossary')"
-          class="hidden md:inline-flex items-center rounded-lg border border-teal-500/30 bg-teal-500/10 px-2.5 py-1.5 text-xs font-medium text-teal-700 dark:text-teal-300 hover:border-teal-500/60 transition-colors cursor-pointer"
-        >
-          术语词典
-        </button>
-        <button
-          type="button"
-          onclick="window.__toggleQuantTheme()"
-          class="inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-emerald-500/40 transition-colors cursor-pointer"
-        >
-          <span class="dark:hidden">深色</span>
-          <span class="hidden dark:inline">浅色</span>
-        </button>
-      </div>
-    </div>
-  </header>
+  <SiteHeader
+    book="quant"
+    brand="QuantLab · 零基础量化交易交互指南"
+    homeHref={withBase('/')}
+    paletteTab="glossary"
+    paletteLabel="术语词典"
+  />
 
   <main class="mx-auto max-w-6xl px-4 sm:px-6 py-12 space-y-14">
     <!-- Hero -->
@@ -284,11 +243,12 @@ const validLabIds = [
           return [];
         }
       })();
+      const labTotal = validLabs.length || total;
       const doneLabs = validLabs.length
         ? p.completedLabs.filter((id) => validLabs.includes(id)).length
         : Math.min(p.completedLabs.length, total);
       if (lessonsEl) lessonsEl.textContent = `${doneLessons} / ${total}`;
-      if (labsEl) labsEl.textContent = `${doneLabs} / ${total}`;
+      if (labsEl) labsEl.textContent = `${doneLabs} / ${labTotal}`;
       if (termsEl) termsEl.textContent = `${doneTerms} / ${totalTerms}`;
 
       if (primaryCta) {
@@ -298,7 +258,7 @@ const validLabIds = [
         if (lastLesson) {
           const base = primaryCta.dataset.base || '/';
           const normalizedBase = base.endsWith('/') ? base : `${base}/`;
-          primaryCta.setAttribute('href', `${normalizedBase}lessons/${lastLesson.slug}`);
+          primaryCta.setAttribute('href', `${normalizedBase}lessons/${lastLesson.slug}/`);
           primaryCta.textContent = `继续阅读 第 ${formatLessonOrder(lastLesson.slug)} 课（${lastLesson.lessonCode}）：${lastLesson.title} →`;
         } else {
           primaryCta.setAttribute('href', defaultCtaHref);
@@ -324,11 +284,12 @@ const validLabIds = [
     resetBtn?.addEventListener('click', () => {
       if (window.confirm('确认清空本机两本书的课程、实验、项目、术语、测验、错题和阅读位置记录吗？')) {
         resetProgress();
-        renderHomeProgress();
       }
     });
 
     window.addEventListener(PROGRESS_EVENT, renderHomeProgress);
+    window.addEventListener('pageshow', renderHomeProgress);
+    window.addEventListener('storage', renderHomeProgress);
     renderHomeProgress();
   </script>
 </BaseLayout>

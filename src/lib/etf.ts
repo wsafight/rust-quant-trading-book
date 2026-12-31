@@ -3,6 +3,15 @@ export const vol = [20, 6, 15];
 export const drift = [20, -2, 5];
 export const shocks = { 股债同跌: [-20, -8, 5], 流动性冲击: [-30, -10, -15], 避险反弹: [-10, 6, 12] };
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+function checkWeights(weights: number[]) {
+  if (
+    !Array.isArray(weights) ||
+    weights.length !== vol.length ||
+    !weights.every((w) => Number.isFinite(w) && w >= 0 && w <= 100)
+  ) {
+    throw Error('Invalid asset weights');
+  }
+}
 // Percent inputs. For a common correlation rho, variance is
 // (1-rho) * sum((w*sigma)^2) + rho * sum(w*sigma)^2.
 export function volatility(weights: number[], rho: number) {
@@ -10,10 +19,12 @@ export function volatility(weights: number[], rho: number) {
   if (!Number.isFinite(rho) || rho < -0.5 || rho > 1) {
     throw Error('Correlation out of 3-asset PSD range [-0.5, 1]');
   }
+  checkWeights(weights);
   const risk = weights.map((w, i) => (w / 100) * vol[i]);
   return Math.sqrt(Math.max(0, (1 - rho) * sum(risk.map((r) => r * r)) + rho * sum(risk) ** 2));
 }
 export function optimize(rho: number, cap: number) {
+  if (!Number.isFinite(cap) || cap < 0 || cap > 100) throw Error('Weight cap out of range [0, 100]');
   let best: number[] = [];
   let min = Infinity;
   for (let stock = 0; stock <= cap; stock += 5) {
@@ -32,6 +43,11 @@ export function optimize(rho: number, cap: number) {
   return best;
 }
 export function rebalance(weights: number[], band: number, bps: number, shock: keyof typeof shocks) {
+  checkWeights(weights);
+  if (sum(weights) <= 0) throw Error('Weights must sum to a positive value');
+  if (!Number.isFinite(band) || band < 0 || band > 100) throw Error('Rebalance band out of range [0, 100]');
+  if (!Number.isFinite(bps) || bps < 0 || bps > 10_000) throw Error('Commission out of range [0, 10000]');
+  if (!Object.hasOwn(shocks, shock)) throw Error('Unknown stress scenario');
   const current = weights.map((w, i) => 1000 * w * (1 + drift[i] / 100));
   const balance = sum(current);
   const deviation = current.map((n, i) => (100 * n) / balance - weights[i]);

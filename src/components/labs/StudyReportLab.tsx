@@ -7,23 +7,28 @@ export default function StudyReportLab() {
   const [copied, setCopied] = useState(false);
   const result = study();
 
+  // Track the running peak so drawdown is peak-to-subsequent-trough, matching result.maxDrawdown.
   let peakEquity = 1000;
   let peakDay = 1;
-  let troughEquity = 1000;
+  let drawdownPeakDay = 1;
   let troughDay = 1;
-  let peakDeployed = 0;
+  let absDrawdown = 0;
   for (const r of result.log) {
     if (r.equity > peakEquity) {
       peakEquity = r.equity;
       peakDay = r.day;
     }
-    if (r.equity < troughEquity) {
-      troughEquity = r.equity;
+    const drawdown = peakEquity - r.equity;
+    if (drawdown > absDrawdown) {
+      absDrawdown = drawdown;
+      drawdownPeakDay = peakDay;
       troughDay = r.day;
     }
-    if (r.held > 0) peakDeployed = Math.max(peakDeployed, r.held * r.close);
   }
-  const absDrawdown = peakEquity - troughEquity;
+  // "Peak deployed position" is the market value held on the drawdown peak day (D7 = 110),
+  // not the maximum deployment on any later day (D14 = 111).
+  const peakDayRow = result.log[drawdownPeakDay - 1] ?? result.log[0];
+  const peakDeployed = peakDayRow.held * peakDayRow.close;
   const deployedDrawdownPct = peakDeployed > 0 ? (absDrawdown / peakDeployed) * 100 : 0;
   const netPnl = result.end - 1000;
   const grossPnl = netPnl + result.fees;
@@ -40,7 +45,7 @@ export default function StudyReportLab() {
     '# 双均线研究记录 · trend.csv v1（24 日合成教学数据）',
     '初始 1000 元，快 2 慢 5，严格大于时持有一手，否则空仓。次日收盘成交，单边 10 bps，期末按市值。',
     '样本切分：开发段第 1–12 日 / 保留验证段第 13–24 日（连贯延续持仓与现金，不重新注资）。',
-    `资金与仓位口径：最多持 1 手约占初始本金 10%（约 90% 闲置现金），账户级回撤 ${(100 * result.maxDrawdown).toFixed(2)}%（绝对额 ${absDrawdown.toFixed(2)} 元，峰值 D${peakDay} → 谷底 D${troughDay}）折算到峰值部署持仓 ${peakDeployed} 元实际亏损约 ${deployedDrawdownPct.toFixed(1)}%。`,
+    `资金与仓位口径：最多持 1 手约占初始本金 10%（约 90% 闲置现金），账户级回撤 ${(100 * result.maxDrawdown).toFixed(2)}%（绝对额 ${absDrawdown.toFixed(2)} 元，峰值 D${drawdownPeakDay} → 谷底 D${troughDay}）折算到峰值部署持仓 ${peakDeployed} 元实际亏损约 ${deployedDrawdownPct.toFixed(1)}%。`,
     `开发末值（第 12 日）${result.split.toFixed(3)}，验证段 ${oosReturnPct.toFixed(2)}%（净变动 ${oosChange.toFixed(3)} 元），现金基准 0%，本次未支持假设。`,
     `成交 ${result.fills.length} 次，毛损益 ${grossPnl.toFixed(3)}，费用 ${result.fees.toFixed(3)}，期末 ${result.end.toFixed(3)}，最大回撤 ${(100 * result.maxDrawdown).toFixed(4)}%。`,
     `局限与下次实验：${note.replace(/[<>]/g, '')}`,

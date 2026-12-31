@@ -59,7 +59,7 @@ export default function ReviewDesk({ base }: { base: string }) {
           {!mistakes.length && <p>尚无错题。每道题会保存首答和最近一次结果。</p>}
           {mistakes.map((m) => (
             <div key={m.id}>
-              <a className="underline" href={`${base}${m.path}#quiz-${m.code}`}>
+              <a className="underline" href={`${base}${m.path}/#quiz-${m.code}`}>
                 {m.code} · {m.title}
               </a>
               <span> · {m.corrected ? '已订正' : '待复习'}</span>
@@ -88,7 +88,7 @@ export default function ReviewDesk({ base }: { base: string }) {
             const [question, answer, b, c, explanation] = REVIEW[t.code];
             return (
               <div key={t.code} className="mt-8">
-                <a className="text-sm underline" href={`${base}${t.path}`}>
+                <a className="text-sm underline" href={`${base}${t.path}/`}>
                   {t.code} · {t.title}
                 </a>
                 <PredictQuiz

@@ -2,13 +2,15 @@
 import StudyNav from '../components/ui/StudyNav.astro';
 import ReadingNotes from '../components/ui/ReadingNotes.astro';
 import BaseLayout from './BaseLayout.astro';
-import BrandIcon from '../components/ui/BrandIcon.astro';
+import ReaderHeader from '../components/ui/ReaderHeader.astro';
+import ReaderMobileDrawer from '../components/ui/ReaderMobileDrawer.astro';
+import ReaderSidebar from '../components/ui/ReaderSidebar.astro';
+import ReaderToc from '../components/ui/ReaderToc.astro';
 import { RUST_CURRICULUM, RUST_PARTS } from '../data/rustCurriculum';
 import { withBase } from '../lib/url';
 
 interface Props {
   slug: string;
-  chapterNumber: number;
   chapterCode: string;
   part: number;
   partName: string;
@@ -53,6 +55,13 @@ const nextLabel = '下一章 →';
 ---
 
 <BaseLayout title={`${props.chapterCode}：${props.title} · Rust 实战书`} description={props.subtitle}>
+  <a
+    href="#rust-main"
+    class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-amber-600 focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+  >
+    跳到正文
+  </a>
+
   <!-- Top Reading Progress Bar -->
   <div class="fixed top-0 left-0 right-0 z-50 h-0.5 bg-transparent">
     <div
@@ -62,208 +71,38 @@ const nextLabel = '下一章 →';
     </div>
   </div>
 
-  <!-- Sticky Header -->
-  <header class="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/85 dark:bg-[#0b1017]/85 backdrop-blur-md">
-    <div class="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 gap-2">
-      <div class="flex items-center gap-3 min-w-0">
-        <a
-          href={withBase('/rust')}
-          class="flex items-center gap-2 font-bold tracking-tight text-slate-900 dark:text-white hover:text-amber-600 dark:hover:text-amber-400 transition-colors shrink-0"
-        >
-          <BrandIcon class="h-7 w-7 shrink-0" />
-          <span class="hidden sm:inline">Rust 实战书</span>
-        </a>
-        <span class="text-slate-300 dark:text-slate-700">/</span>
-        <span class="truncate text-sm text-slate-600 dark:text-slate-400">
-          {props.chapterCode} · {props.title}
-        </span>
-      </div>
+  <ReaderHeader
+    book="rust"
+    homeHref={withBase('/rust/')}
+    homeLabel="Rust 实战书"
+    crumb={`${props.chapterCode} · ${props.title}`}
+    mobileBtnId="rust-mobile-toc-btn"
+    paletteTab="rust-map"
+    paletteLabel="Rust 图谱"
+  />
 
-      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <!-- Dual-book Switcher -->
-        <div class="hidden xl:flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-0.5 text-xs">
-          <a
-            href={withBase('/')}
-            class="rounded-md px-2.5 py-1 font-medium text-slate-500 hover:text-emerald-600 dark:hover:text-emerald-300 transition-colors"
-          >
-            交易主书
-          </a>
-          <a
-            href={withBase('/rust')}
-            class="rounded-md bg-amber-500/15 px-2.5 py-1 font-semibold text-amber-700 dark:text-amber-300"
-          >
-            Rust 实战书
-          </a>
-        </div>
-
-        <button
-          id="rust-mobile-toc-btn"
-          type="button"
-          class="lg:hidden inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-amber-500/40 transition-colors cursor-pointer"
-        >
-          <span>目录</span>
-        </button>
-        <button
-          type="button"
-          onclick="window.__openQuantPalette('search')"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-amber-500/40 transition-colors cursor-pointer"
-        >
-          <span>搜索</span>
-          <kbd class="hidden sm:inline rounded bg-slate-200/70 dark:bg-slate-800 px-1 py-0.5 font-mono text-[10px]">⌘K</kbd>
-        </button>
-        <button
-          type="button"
-          onclick="window.__openQuantPalette('rust-map')"
-          class="hidden md:inline-flex items-center rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-300 hover:border-amber-500/60 transition-colors cursor-pointer"
-        >
-          Rust 图谱
-        </button>
-        <button
-          id="focus-mode-btn"
-          type="button"
-          class="hidden lg:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-amber-500/40 transition-colors cursor-pointer"
-        >
-          <span>专注模式</span>
-        </button>
-        <button
-          type="button"
-          onclick="window.__toggleQuantTheme()"
-          class="inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-amber-500/40 transition-colors cursor-pointer"
-        >
-          <span class="dark:hidden">深色</span>
-          <span class="hidden dark:inline">浅色</span>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- Mobile TOC Drawer -->
-  <div id="rust-mobile-toc-drawer" role="dialog" aria-modal="true" aria-label="Rust 实战书目录" class="fixed inset-0 z-50 hidden lg:hidden">
-    <div id="rust-mobile-toc-backdrop" class="absolute inset-0 bg-slate-950/60 backdrop-blur-xs"></div>
-    <div class="relative z-10 h-full w-80 max-w-[85vw] overflow-y-auto border-r border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1017] p-4 shadow-2xl">
-      <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200 dark:border-slate-800">
-        <span class="text-sm font-bold text-slate-900 dark:text-white">Rust 实战书 · {RUST_CURRICULUM.length} 章</span>
-        <button
-          id="rust-mobile-toc-close"
-          type="button"
-          class="rounded-lg border border-slate-200 dark:border-slate-700 px-2 py-1 text-xs text-slate-500 cursor-pointer"
-        >
-          关闭
-        </button>
-      </div>
-      <div class="mb-4 flex gap-1.5 text-xs">
-        <a href={withBase('/')} class="flex-1 text-center rounded-lg border border-slate-200 dark:border-slate-800 py-1.5 font-medium text-slate-600 dark:text-slate-300">
-          交易主书
-        </a>
-        <a href={withBase('/rust')} class="flex-1 text-center rounded-lg bg-amber-500/15 py-1.5 font-semibold text-amber-700 dark:text-amber-300">
-          Rust 实战书
-        </a>
-      </div>
-      <nav class="space-y-4">
-        {orderedRustParts.map((pt) => {
-          const items = RUST_CURRICULUM.filter((c) => c.part === pt.part);
-          return (
-            <div>
-              <div class="px-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1.5">
-                第 {pt.part} 篇 · {pt.name}
-              </div>
-              <ul class="space-y-0.5">
-                {items.map((item) => {
-                  const isActive = item.slug === props.slug;
-                  return (
-                    <li>
-                      <a
-                        href={withBase(`/rust/${item.slug}`)}
-                        aria-current={isActive ? 'page' : undefined}
-                        class={`flex items-start gap-2 rounded-lg px-2.5 py-2 text-[13px] leading-snug transition-colors ${
-                          isActive
-                            ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 font-semibold border border-amber-500/25'
-                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'
-                        }`}
-                      >
-                        <span
-                          data-rust-dot={item.slug}
-                          class="mt-1 inline-block h-2 w-2 shrink-0 rounded-full bg-slate-300 dark:bg-slate-700"
-                        />
-                        <span class="flex-1">
-                          <span class="font-mono text-[11px] opacity-60 mr-1">{item.chapterCode}</span>
-                          {item.title}
-                        </span>
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          );
-        })}
-      </nav>
-    </div>
-  </div>
+  <ReaderMobileDrawer
+    book="rust"
+    slug={props.slug}
+    drawerId="rust-mobile-toc-drawer"
+    backdropId="rust-mobile-toc-backdrop"
+    closeId="rust-mobile-toc-close"
+    orderedRustParts={orderedRustParts}
+  />
 
   <div class={`lesson-grid mx-auto grid max-w-7xl grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] ${tocHeadings.length > 0 ? 'xl:grid-cols-[260px_minmax(0,1fr)_200px]' : ''} gap-8 px-4 sm:px-6 py-8`}>
-    <!-- Left Sidebar -->
-    <aside class="lesson-sidebar hidden lg:block">
-      <div id="rust-sidebar-scroll" class="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-2 space-y-5">
-        <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40 p-3.5">
-          <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1.5">
-            <span>Rust 实战书进度</span>
-            <span id="rust-sidebar-progress-text" class="font-mono font-semibold text-amber-600 dark:text-amber-400">
-              0 / {RUST_CURRICULUM.length}
-            </span>
-          </div>
-          <div class="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-            <div id="rust-sidebar-progress-fill" class="h-full w-0 bg-amber-500 transition-all duration-300"></div>
-          </div>
-          <div class="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
-            当前定位：<span class="font-medium text-amber-700 dark:text-amber-300">{trackLabel}</span>
-          </div>
-        </div>
-
-        <nav class="space-y-4">
-          {orderedRustParts.map((pt) => {
-            const items = RUST_CURRICULUM.filter((c) => c.part === pt.part);
-            return (
-              <div>
-                <div class="px-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1.5">
-                  第 {pt.part} 篇 · {pt.name}
-                </div>
-                <ul class="space-y-0.5">
-                  {items.map((item) => {
-                    const isActive = item.slug === props.slug;
-                    return (
-                      <li>
-                        <a
-                          href={withBase(`/rust/${item.slug}`)}
-                          aria-current={isActive ? 'page' : undefined}
-                          class={`group flex items-start gap-2 rounded-lg px-2.5 py-2 text-[13px] leading-snug transition-colors ${
-                            isActive
-                              ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 font-semibold border border-amber-500/25'
-                              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100'
-                          }`}
-                        >
-                          <span
-                            data-rust-dot={item.slug}
-                            class="mt-1 inline-block h-2 w-2 shrink-0 rounded-full bg-slate-300 dark:bg-slate-700"
-                          />
-                          <span class="flex-1">
-                            <span class="font-mono text-[11px] opacity-60 mr-1">{item.chapterCode}</span>
-                            {item.title}
-                          </span>
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            );
-          })}
-        </nav>
-      </div>
-    </aside>
+    <ReaderSidebar
+      book="rust"
+      slug={props.slug}
+      scrollId="rust-sidebar-scroll"
+      progressTextId="rust-sidebar-progress-text"
+      progressFillId="rust-sidebar-progress-fill"
+      orderedRustParts={orderedRustParts}
+      trackLabel={trackLabel}
+    />
 
     <!-- Main Content -->
-    <main class="min-w-0 max-w-3xl">
+    <main id="rust-main" tabindex="-1" class="min-w-0 max-w-3xl">
       <header class="mb-10 pb-8 border-b border-slate-200 dark:border-slate-800/90">
         <div class="flex flex-wrap items-center gap-2 text-xs font-medium mb-4">
           <span class="inline-flex items-center rounded-full bg-amber-500/12 text-amber-700 dark:text-amber-300 px-2.5 py-1 border border-amber-500/25">
@@ -441,7 +280,7 @@ const nextLabel = '下一章 →';
             </div>
             <div>
               <a
-                href={withBase('/rust')}
+                href={withBase('/rust/')}
                 class="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
               >
                 ← 返回书二首页 · 查看全部 {RUST_CURRICULUM.length} 章目录
@@ -462,7 +301,7 @@ const nextLabel = '下一章 →';
               </a>
             ) : (
               <a
-                href={withBase('/rust')}
+                href={withBase('/rust/')}
                 class="group rounded-xl border border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40 p-4 hover:border-amber-500/50 transition-colors"
               >
                 <div class="text-xs text-slate-400 mb-1">← 返回书二首页</div>
@@ -500,28 +339,7 @@ const nextLabel = '下一章 →';
       </footer>
     </main>
 
-    {tocHeadings.length > 0 && (
-      <aside class="lesson-toc hidden xl:block" aria-label="本页目录">
-        <div class="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pl-2 space-y-2.5">
-          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-            本页小节
-          </div>
-          <nav class="space-y-1 border-l border-slate-200 dark:border-slate-800">
-            {tocHeadings.map((h) => (
-              <a
-                href={`#${h.slug}`}
-                data-toc-link={h.slug}
-                class={`block border-l-2 -ml-px border-transparent py-1 text-xs leading-snug text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-300 transition-colors ${
-                  h.depth === 3 ? 'pl-5 text-[11px]' : 'pl-3'
-                }`}
-              >
-                {h.text}
-              </a>
-            ))}
-          </nav>
-        </div>
-      </aside>
-    )}
+    <ReaderToc headings={tocHeadings} accent="amber" />
   </div>
 
   <script>

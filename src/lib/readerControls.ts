@@ -51,6 +51,7 @@ function writeFocusPreference(active: boolean): void {
 
 export function initReaderLayout(config: ReaderLayoutConfig): void {
   const progressBar = document.getElementById('reading-progress-bar');
+  let updateActiveToc: (() => void) | undefined;
   const updateScroll = () => {
     if (!progressBar) return;
     const doc = document.documentElement;
@@ -58,8 +59,20 @@ export function initReaderLayout(config: ReaderLayoutConfig): void {
     const pct = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
     progressBar.style.width = `${pct}%`;
   };
-  window.addEventListener('scroll', updateScroll, { passive: true });
-  window.addEventListener('resize', updateScroll, { passive: true });
+  // Coalesce scroll/resize work into one animation frame and share it between the
+  // reading progress bar and the TOC heading spy.
+  let scrollFrame = 0;
+  const scheduleScrollUpdate = () => {
+    if (scrollFrame) return;
+    scrollFrame = window.requestAnimationFrame(() => {
+      scrollFrame = 0;
+      updateScroll();
+      updateActiveToc?.();
+    });
+  };
+  window.addEventListener('scroll', scheduleScrollUpdate, { passive: true });
+  window.addEventListener('resize', scheduleScrollUpdate, { passive: true });
+  window.addEventListener('pageshow', scheduleScrollUpdate);
   updateScroll();
 
   const focusBtn = document.getElementById('focus-mode-btn');
@@ -183,7 +196,7 @@ export function initReaderLayout(config: ReaderLayoutConfig): void {
         Boolean(item.el),
       );
 
-    const updateActiveToc = () => {
+    updateActiveToc = () => {
       if (headingEls.length === 0) return;
       let activeId = headingEls[0].id;
       for (const item of headingEls) {
@@ -201,8 +214,6 @@ export function initReaderLayout(config: ReaderLayoutConfig): void {
       }
     };
 
-    window.addEventListener('scroll', updateActiveToc, { passive: true });
-    window.addEventListener('resize', updateActiveToc, { passive: true });
     updateActiveToc();
   }
 
@@ -239,5 +250,7 @@ export function initReaderLayout(config: ReaderLayoutConfig): void {
   });
 
   window.addEventListener(PROGRESS_EVENT, renderProgress);
+  window.addEventListener('pageshow', renderProgress);
+  window.addEventListener('storage', renderProgress);
   renderProgress();
 }

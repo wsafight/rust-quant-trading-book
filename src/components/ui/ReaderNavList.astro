@@ -1,0 +1,102 @@
+---
+import { withBase } from '../../lib/url';
+import { CURRICULUM, STAGES, formatLessonOrder } from '../../data/curriculum';
+import { RUST_CURRICULUM, RUST_PARTS } from '../../data/rustCurriculum';
+
+interface Props {
+  book: 'quant' | 'rust';
+  slug: string;
+  orderedRustParts?: typeof RUST_PARTS;
+}
+
+type NavItem = {
+  slug: string;
+  title: string;
+  chapterCode?: string;
+  lessonCode?: string;
+  optional?: boolean;
+  order?: string;
+};
+
+const { book, slug, orderedRustParts = RUST_PARTS } = Astro.props;
+const isRust = book === 'rust';
+const groups: Array<{ label: string; items: NavItem[] }> = isRust
+  ? orderedRustParts.map((part) => ({
+      label: `第 ${part.part} 篇 · ${part.name}`,
+      items: RUST_CURRICULUM.filter((chapter) => chapter.part === part.part).map((chapter) => ({
+        slug: chapter.slug,
+        title: chapter.title,
+        chapterCode: chapter.chapterCode,
+      })),
+    }))
+  : STAGES.map((stage) => ({
+      label: `阶段 ${stage.stage} · ${stage.name}`,
+      items: CURRICULUM.filter((lesson) => lesson.stage === stage.stage).map((lesson) => ({
+        slug: lesson.slug,
+        title: lesson.title,
+        lessonCode: lesson.lessonCode,
+        optional: lesson.optional,
+        order: formatLessonOrder(lesson.slug),
+      })),
+    }));
+const activeClass = isRust
+  ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 font-semibold border border-amber-500/25'
+  : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-semibold border border-emerald-500/25';
+---
+
+<nav class="space-y-4">
+  {groups.map((group) => (
+    <div>
+      <div class="px-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1.5">
+        {group.label}
+      </div>
+      <ul class="space-y-0.5">
+        {group.items.map((item) => {
+          const isActive = item.slug === slug;
+          return (
+            <li>
+              <a
+                href={withBase(isRust ? `/rust/${item.slug}` : `/lessons/${item.slug}`)}
+                aria-current={isActive ? 'page' : undefined}
+                class={`group flex items-start gap-2 rounded-lg px-2.5 py-2 text-[13px] leading-snug transition-colors ${
+                  isActive
+                    ? activeClass
+                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+              >
+                <span
+                  data-lesson-dot={isRust ? undefined : item.slug}
+                  data-rust-dot={isRust ? item.slug : undefined}
+                  class="mt-1 inline-block h-2 w-2 shrink-0 rounded-full bg-slate-300 dark:bg-slate-700"
+                />
+                <span class="flex-1">
+                  {isRust ? (
+                    <>
+                      <span class="font-mono text-[11px] opacity-60 mr-1">{item.chapterCode}</span>
+                      {item.title}
+                    </>
+                  ) : (
+                    <>
+                      <span class="font-mono text-[11px] font-semibold text-emerald-600/80 dark:text-emerald-400/80 mr-1">
+                        {item.order}
+                      </span>
+                      <span class="font-mono text-[10px] opacity-45 mr-1">
+                        ({item.lessonCode})
+                      </span>
+                      {item.optional && (
+                        <span class="rounded bg-violet-500/15 text-violet-700 dark:text-violet-300 px-1 py-0.2 text-[9px] font-semibold mr-1">
+                          选修
+                        </span>
+                      )}
+                      {item.title}
+                    </>
+                  )}
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  ))}
+</nav>

@@ -4,17 +4,44 @@ import { withBase } from '../../lib/url';
 
 interface Props {
   section?: string;
+  book?: 'quant' | 'rust' | 'neutral';
+  brand?: string;
+  homeHref?: string;
+  paletteTab?: 'search' | 'glossary' | 'rust-map';
+  paletteLabel?: string;
 }
 
-const { section } = Astro.props;
+const {
+  section,
+  book = 'neutral',
+  brand = 'QuantLab',
+  homeHref = withBase('/'),
+  paletteTab = 'glossary',
+  paletteLabel = '术语词典',
+} = Astro.props;
+const isRust = book === 'rust';
+const isQuant = book === 'quant';
+const hover = isRust
+  ? 'hover:text-amber-600 dark:hover:text-amber-400'
+  : 'hover:text-emerald-600 dark:hover:text-emerald-400';
+const borderHover = isRust ? 'hover:border-amber-500/40' : 'hover:border-emerald-500/40';
+const paletteClass = isRust
+  ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:border-amber-500/60'
+  : 'border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-300 hover:border-teal-500/60';
+const quantLinkClass = isQuant
+  ? 'rounded-md bg-emerald-500/15 px-2.5 py-1 font-semibold text-emerald-700 dark:text-emerald-300'
+  : 'rounded-md px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-300 transition-colors';
+const rustLinkClass = isRust
+  ? 'rounded-md bg-amber-500/15 px-2.5 py-1 font-semibold text-amber-700 dark:text-amber-300'
+  : 'rounded-md px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-300 transition-colors';
 ---
 
 <header class="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/85 dark:bg-[#0b1017]/85 backdrop-blur-md">
   <div class="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6 gap-2">
     <div class="flex items-center gap-2.5 min-w-0">
-      <a href={withBase('/')} class="flex items-center gap-2 font-bold tracking-tight text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors shrink-0">
+      <a href={homeHref} class={`flex items-center gap-2 font-bold tracking-tight text-slate-900 dark:text-white ${hover} transition-colors shrink-0`}>
         <BrandIcon class="h-7 w-7 shrink-0" />
-        <span>QuantLab</span>
+        <span class="truncate">{brand}</span>
       </a>
       {section && (
         <>
@@ -26,38 +53,28 @@ const { section } = Astro.props;
 
     <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
       <div class="hidden md:flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-0.5 text-xs">
-        <a
-          href={withBase('/')}
-          class="rounded-md px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-300 transition-colors"
-        >
-          交易主书
-        </a>
-        <a
-          href={withBase('/rust')}
-          class="rounded-md px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-300 transition-colors"
-        >
-          Rust 实战书
-        </a>
+        <a href={withBase('/')} class={quantLinkClass}>交易主书</a>
+        <a href={withBase('/rust/')} class={rustLinkClass}>Rust 实战书</a>
       </div>
       <button
         type="button"
         onclick="window.__openQuantPalette('search')"
-        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-emerald-500/40 transition-colors cursor-pointer"
+        class={`inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 ${borderHover} transition-colors cursor-pointer`}
       >
         <span>搜索</span>
         <kbd class="hidden sm:inline rounded bg-slate-200/70 dark:bg-slate-800 px-1 py-0.5 font-mono text-[10px]">⌘K</kbd>
       </button>
       <button
         type="button"
-        onclick="window.__openQuantPalette('glossary')"
-        class="hidden sm:inline-flex items-center rounded-lg border border-teal-500/30 bg-teal-500/10 px-2.5 py-1.5 text-xs font-medium text-teal-700 dark:text-teal-300 hover:border-teal-500/60 transition-colors cursor-pointer"
+        onclick={`window.__openQuantPalette('${paletteTab}')`}
+        class={`hidden sm:inline-flex items-center rounded-lg border ${paletteClass} px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer`}
       >
-        术语词典
+        {paletteLabel}
       </button>
       <button
         type="button"
         onclick="window.__toggleQuantTheme()"
-        class="inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-emerald-500/40 transition-colors cursor-pointer"
+        class={`inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 ${borderHover} transition-colors cursor-pointer`}
       >
         <span class="dark:hidden">深色</span>
         <span class="hidden dark:inline">浅色</span>

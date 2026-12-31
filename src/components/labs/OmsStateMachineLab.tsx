@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { markLabComplete } from '../../lib/progress';
 
 type OrderStatus =
@@ -91,6 +91,7 @@ function reduceOrder(
       if (attempted === next.totalQty) {
         next.status = 'Filled';
         next.cancelPending = false;
+        next.uncertainOrigin = null;
         return {
           ok: true,
           next,
@@ -136,6 +137,14 @@ function reduceOrder(
             ok: true,
             next,
             note: '挂单期间发生链路超时进入 Uncertain：重传的历史 NewAck 不能证明订单仍存活，继续保持 Uncertain 锁等待对账！',
+          };
+        }
+        // Mirror code/src/oms.rs: only a PendingNew-origin timeout may be unlocked by a late NewAck.
+        if (next.uncertainOrigin !== 'PendingNew') {
+          return {
+            ok: true,
+            next,
+            note: '订单仍处于撤单/未知锁定 Uncertain：重传的 NewAck 不能证明当前状态，必须等待 CancelAck 或权威对账确认！',
           };
         }
         next.status = next.filledQty === 0 ? 'Open' : 'PartiallyFilled';
@@ -210,6 +219,7 @@ function reduceOrder(
       ) {
         next.status = 'Cancelled';
         next.cancelPending = false;
+        next.uncertainOrigin = null;
         return { ok: true, next, note: '交易所确认撤单完成（核对最终 CumQty 无缺口后释放剩余额度）' };
       }
       if (next.status === 'Filled' || next.status === 'Cancelled') {
@@ -251,6 +261,9 @@ function reduceOrder(
               : next.status === 'PendingCancel'
                 ? 'PendingCancel'
                 : 'Working';
+        } else if (next.filledQty > 0 && next.uncertainOrigin === 'PendingNew') {
+          // Mirror code/src/oms.rs: once fills were observed, a later timeout is no longer a fresh PendingNew timeout.
+          next.uncertainOrigin = 'Working';
         }
         next.status = 'Uncertain';
         return {
@@ -279,17 +292,26 @@ export default function OmsStateMachineLab() {
   const [order, setOrder] = useState<SimOrder>(INITIAL_ORDER);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [fillSeq, setFillSeq] = useState(1);
+  const sawUncertainRef = useRef(false);
 
   const reset = () => {
     setOrder(INITIAL_ORDER);
     setLogs([]);
     setFillSeq(1);
+    sawUncertainRef.current = false;
   };
 
   const dispatch = (event: SimEvent, label: string) => {
     const res = reduceOrder(order, event);
     if (res.ok) {
-      if (logs.some(log => log.outcome === 'ok')) markLabComplete('lab-oms-state-machine');
+      // Completion requires actually experiencing the Uncertain risk lock and then
+      // releasing it through an authoritative terminal report (not any two clicks).
+      if (res.next.status === 'Uncertain' || order.status === 'Uncertain') {
+        sawUncertainRef.current = true;
+      }
+      if (sawUncertainRef.current && isTerminal(res.next.status)) {
+        markLabComplete('lab-oms-state-machine');
+      }
       setOrder(res.next);
       setLogs((prev) => [
         {
@@ -321,6 +343,7 @@ export default function OmsStateMachineLab() {
 
   const runScenario = (events: Array<{ event: SimEvent; label: string }>) => {
     let cur = INITIAL_ORDER;
+    let sawUncertain = false;
     const newLogs: LogEntry[] = [];
     events.forEach((item, idx) => {
       const res = reduceOrder(cur, item.event);
@@ -334,6 +357,7 @@ export default function OmsStateMachineLab() {
           outcome: res.dedup ? 'dedup' : 'ok',
           note: res.note,
         });
+        if (cur.status === 'Uncertain' || res.next.status === 'Uncertain') sawUncertain = true;
         cur = res.next;
       } else {
         newLogs.unshift({
@@ -350,7 +374,10 @@ export default function OmsStateMachineLab() {
     setOrder(cur);
     setLogs(newLogs);
     setFillSeq(events.length + 1);
-    markLabComplete('lab-oms-state-machine');
+    sawUncertainRef.current = sawUncertainRef.current || sawUncertain;
+    if (sawUncertainRef.current && isTerminal(cur.status)) {
+      markLabComplete('lab-oms-state-machine');
+    }
   };
 
   const worstCaseOpenQty =

@@ -18,7 +18,6 @@ const meta = CURRICULUM.find((c) => c.slug === lesson.id);
 
 <LessonLayout
   slug={lesson.id}
-  lessonNumber={lesson.data.lessonNumber}
   lessonCode={lesson.data.lessonCode ?? meta?.lessonCode ?? String(lesson.data.lessonNumber).padStart(2, '0')}
   stage={lesson.data.stage}
   stageName={lesson.data.stageName}

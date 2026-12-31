@@ -235,9 +235,21 @@ for (const item of [...CURRICULUM, ...RUST_CURRICULUM]) {
 }
 for (const code of Object.keys(REVIEW)) if (!codes.has(code)) errors.push(`Orphan review: ${code}`);
 const readingNotes = fs.readFileSync('src/components/ui/ReadingNotes.astro', 'utf8');
+const notesTopicsBlock = readingNotes.match(/const topics[\s\S]*?=\s*\{([\s\S]*?)\n\};/)?.[1] ?? '';
+const notesTopics = [...notesTopicsBlock.matchAll(/^\s*['"]?([0-9A-Z]+)['"]?\s*:\s*\[([^\]]*)\]/gm)].map((m) => ({
+  code: m[1],
+  papers: [...m[2].matchAll(/['"]([a-zA-Z0-9]+)['"]/g)].map((p) => p[1]),
+}));
+const notesCodeSet = new Set(notesTopics.map((item) => item.code));
 for (const code of codes) {
-  if (!new RegExp(`['"]?${code}['"]?\\s*:\\s*\\[`).test(readingNotes)) {
-    errors.push(`Missing explicit ReadingNotes mapping for ${code}`);
+  if (!notesCodeSet.has(code)) errors.push(`Missing explicit ReadingNotes mapping for ${code}`);
+}
+for (const item of notesTopics) {
+  if (!codes.has(item.code)) errors.push(`Orphan ReadingNotes mapping for ${item.code}`);
+  for (const paper of item.papers) {
+    if (!new RegExp(`^\\s*${paper}\\s*:\\s*\\[`, 'm').test(readingNotes)) {
+      errors.push(`Unknown ReadingNotes paper "${paper}" referenced by ${item.code}`);
+    }
   }
 }
 if (Math.max(...positions) > questions.size / 2) errors.push('One displayed answer position exceeds 50%');
@@ -286,6 +298,7 @@ console.log(`Verified ${PROJECTS.length} project reading lists and README counts
 const { tokenizeLine } = await loadData('src/lib/codeTokens.ts');
 let annotatedBlocks = 0;
 let checkedAnnotations = 0;
+const seenConceptIds = new Map();
 for (const slug of rustFiles) {
   const txt = fs.readFileSync(`src/content/rust-chapters/${slug}.mdx`, 'utf8');
   for (const m of txt.matchAll(/<AnnotatedCode\b([\s\S]*?)\n\/>/g)) {
@@ -318,6 +331,13 @@ for (const slug of rustFiles) {
     const lines = codeStr.split('\n');
     for (const ann of annotations) {
       checkedAnnotations++;
+      if (!/^r\d{2}-[a-z0-9-]+$/.test(ann.id ?? '')) {
+        errors.push(`Invalid concept id "${ann.id}" in ${slug}`);
+      } else if (seenConceptIds.has(ann.id)) {
+        errors.push(`Duplicate concept id "${ann.id}" in ${slug} and ${seenConceptIds.get(ann.id)}`);
+      } else {
+        seenConceptIds.set(ann.id, slug);
+      }
       const matched = lines.some((line) =>
         tokenizeLine(line, annotations).some((seg) => seg.annotation?.id === ann.id),
       );

@@ -9,7 +9,15 @@ import ts from 'typescript';
 const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/' });
 const { window } = dom;
 const { document, CustomEvent } = window;
-Object.assign(globalThis, { window, document, CustomEvent, IS_REACT_ACT_ENVIRONMENT: true });
+Object.assign(globalThis, {
+  window,
+  document,
+  CustomEvent,
+  HTMLElement: window.HTMLElement,
+  Node: window.Node,
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
+window.HTMLElement.prototype.scrollIntoView = () => {};
 const require = createRequire(import.meta.url);
 const { act, createElement } = require('react');
 const root = require('react-dom/client').createRoot(document.querySelector('#root'));
@@ -37,6 +45,10 @@ const text = () => document.body.textContent;
 const mount = (name, props = {}) => act(() => {
   root.render(createElement(load(`src/components/${name}.tsx`).default, props));
 });
+const freshMount = (name, props = {}) => {
+  act(() => root.render(null));
+  mount(name, props);
+};
 const click = (label, parent = document) => {
   const button = [...parent.querySelectorAll('button')].find(b => b.textContent.includes(label));
   assert.ok(button, `Missing ${label}`);
@@ -615,7 +627,7 @@ test('shuffled quizzes retain scores, lock until retry and link mistakes under a
   assert.match(text(), /首答正确 0 · 最近正确 1/);
   setInput(0, 'mistakes', 'select');
   assert.match(text(), /已订正/);
-  assert.match(document.querySelector('a').href, /\/book\/lessons\/00a-exchange-market-basics#quiz-00A$/);
+  assert.match(document.querySelector('a').href, /\/book\/lessons\/00a-exchange-market-basics\/#quiz-00A$/);
   for (const option of [...document.querySelector('select').options].slice(1)) {
     setInput(0, option.value, 'select');
     assert.ok(document.querySelectorAll('[id^="quiz-stage-"]').length);
@@ -838,4 +850,243 @@ test('export does not silently replace unreadable storage with an empty backup',
     proto.getItem=()=>{throw Error('denied')};
     assert.throws(()=>snapshot(),/denied/);
   } finally {proto.getItem=original;}
+});
+
+test('seventh-pass audit fixes: OMS parity, report metrics, completion guards, and lab math', () => {
+  // OMS: CancelReject after cancel-timeout Uncertain must not let a late NewAck unlock
+  freshMount('labs/OmsStateMachineLab');
+  click('+ NewAck'); click('+ CancelReq'); click('+ Timeout'); click('+ CancelReject'); click('+ NewAck');
+  assert.match(text(), /当前状态Uncertain/);
+  assert.match(text(), /重传的 NewAck 不能证明当前状态/);
+  assert.deepEqual(progress.loadProgress().completedLabs, []);
+
+  // Two NewAck clicks no longer complete; Uncertain followed by an authoritative terminal report does
+  freshMount('labs/OmsStateMachineLab');
+  click('+ NewAck'); click('+ NewAck');
+  assert.deepEqual(progress.loadProgress().completedLabs, []);
+  click('+ Timeout'); click('+ CancelAck');
+  assert.deepEqual(progress.loadProgress().completedLabs, ['lab-oms-state-machine']);
+
+  // Second Timeout after a partial fill upgrades the PendingNew origin to Working
+  freshMount('labs/OmsStateMachineLab');
+  click('+ Timeout'); click('+ PartialFill'); click('+ Timeout'); click('+ NewAck');
+  assert.match(text(), /当前状态Uncertain/);
+  assert.match(text(), /重传的历史 NewAck 不能证明订单仍存活/);
+
+  // Preset replay alone must not complete the lab
+  window.localStorage.clear();
+  freshMount('labs/OmsStateMachineLab');
+  click('超时 → Uncertain 锁');
+  assert.deepEqual(progress.loadProgress().completedLabs, []);
+
+  // StudyReportLab uses peak-day deployment (D7 = 110) and max peak-to-trough drawdown
+  mount('labs/StudyReportLab');
+  assert.match(text(), /峰值部署持仓 110 元实际亏损约 24\.1%/);
+  assert.doesNotMatch(text(), /23\.9%/);
+
+  // WorstCaseRiskLab reset alone must not complete
+  window.localStorage.clear();
+  mount('labs/WorstCaseRiskLab');
+  click('重置默认');
+  assert.deepEqual(progress.loadProgress().completedLabs, []);
+  setInput(0, 5);
+  assert.deepEqual(progress.loadProgress().completedLabs, ['lab-worst-case-risk']);
+
+  // AlphaDecayMonitorLab scenario 2 at 0 bps shows the neutral zero-slippage verdict
+  mount('labs/AlphaDecayMonitorLab');
+  click('情景 2'); setInput(0, 0);
+  assert.match(text(), /绿灯：当前额外滑点 0 bps/);
+  assert.doesNotMatch(text(), /假设执行成本增加/);
+
+  // BackpressureLatencyLab at 100% load reports saturation/backpressure, not "not yet capped"
+  mount('labs/BackpressureLatencyLab');
+  click('有界阻塞'); setInput(1, 2500); setInput(0, 2500);
+  assert.match(text(), /100% 饱和临界点/);
+  assert.match(text(), /触顶反压/);
+  assert.doesNotMatch(text(), /尚未触顶反压/);
+
+  // RateGravityLab lower rate shows a positive magnitude
+  mount('labs/RateGravityLab');
+  click('大放水低利率（1.0%）');
+  assert.match(text(), /降息 2\.00%/);
+  assert.doesNotMatch(text(), /降息 -/);
+
+  // Overfitting expected max normal is exact at N=2 and calibrated at N=3/100
+  const { expectedMaxNormal } = load('src/components/labs/OverfittingLab');
+  assert.ok(Math.abs(expectedMaxNormal(2) - 1 / Math.sqrt(Math.PI)) < 1e-12);
+  assert.ok(Math.abs(expectedMaxNormal(3) - 0.8463) < 0.02);
+  assert.ok(Math.abs(expectedMaxNormal(100) - 2.5076) < 0.05);
+  assert.ok(expectedMaxNormal(500) > expectedMaxNormal(100));
+
+  // StudyLab and CompoundReturnsLab clear their changed markers on restore
+  mount('labs/MovingAverageLab');
+  setInput(0, 100); setInput(1, 1);
+  assert.match(text(), /已比较全部变量/);
+  click('恢复参数');
+  assert.match(text(), /0\/2/);
+  assert.doesNotMatch(text(), /已比较全部变量/);
+  mount('labs/CompoundReturnsLab');
+  setInput(0, 20); setInput(1, 30);
+  assert.match(text(), /已比较全部变量/);
+  click('恢复参数');
+  assert.match(text(), /0\/2/);
+  assert.doesNotMatch(text(), /已比较全部变量/);
+
+  // etf/factors reject malformed direct calls
+  const etf = load('src/lib/etf');
+  assert.throws(() => etf.volatility([50, 50], 0));
+  assert.throws(() => etf.volatility([120, 0, 0], 0));
+  assert.throws(() => etf.optimize(0, 120));
+  assert.throws(() => etf.rebalance([40, 40, 20], -1, 10, '股债同跌'));
+  assert.throws(() => etf.rebalance([40, 40, 20], 1, 10, '不存在'));
+  const factors = load('src/lib/factors');
+  assert.throws(() => factors.enhance(101, 3, 10));
+  assert.throws(() => factors.enhance(60, 11, 10));
+  assert.throws(() => factors.enhance(60, 3, -1));
+});
+
+test('CandlestickLab requires all three lesson experiments including completed playback', () => {
+  mount('labs/CandlestickLab');
+  click('实验二'); click('5 分钟周期');
+  click('实验三');
+  for (const name of ['光头光脚大阳线', '长上影线', '长下影线', '十字星']) click(name);
+  click('实验一'); click('路径 A'); click('路径 B');
+  assert.deepEqual(progress.loadProgress().completedLabs, []);
+
+  let intervalCb = null;
+  const originalSetInterval = window.setInterval;
+  const originalClearInterval = window.clearInterval;
+  window.setInterval = (fn) => { intervalCb = fn; return 1; };
+  window.clearInterval = () => {};
+  try {
+    click('▶ 自动播放');
+    for (let i = 0; i < 12; i++) act(() => intervalCb?.());
+  } finally {
+    window.setInterval = originalSetInterval;
+    window.clearInterval = originalClearInterval;
+  }
+  assert.deepEqual(progress.loadProgress().completedLabs, ['00d-candlestick-kline']);
+});
+
+test('backup export sanitizes legacy local fields and unknown ids', () => {
+  const { snapshot, parseBackup } = load('src/lib/backup');
+  const ids = { labs: ['lab-order-book'], concepts: ['r02-btreemap'] };
+  window.localStorage.setItem('quant-interactive-progress-v1', JSON.stringify({
+    completedLabs: ['lab-order-book', 'legacy-lab'],
+    exploredRustConcepts: ['r02-btreemap', 'legacy-concept'],
+    completedLessons: ['01-order-book-impact', 'legacy-lesson'],
+    completedProjects: ['ledger', 'legacy-project'],
+    exploredTerms: ['tick-size', 'legacy-term'],
+    attempts: {
+      '01': { first: true, latest: true },
+      '99': { first: true, latest: true },
+      'practice-R18': { first: false, latest: true, extra: 1 },
+    },
+    extraField: 'legacy',
+  }));
+  window.localStorage.setItem('quant-last-visited-v1', JSON.stringify({
+    lessonSlug: '01-order-book-impact',
+    rustSlug: '../bad',
+    extra: true,
+  }));
+  const parsed = parseBackup(JSON.stringify(snapshot(ids)), ids);
+  assert.deepEqual(parsed.progress.completedLabs, ['lab-order-book']);
+  assert.deepEqual(parsed.progress.exploredRustConcepts, ['r02-btreemap']);
+  assert.deepEqual(parsed.progress.completedLessons, ['01-order-book-impact']);
+  assert.deepEqual(parsed.progress.completedProjects, ['ledger']);
+  assert.deepEqual(parsed.progress.exploredTerms, ['tick-size']);
+  assert.deepEqual(Object.keys(parsed.progress.attempts), ['01', 'practice-R18']);
+  assert.deepEqual(parsed.progress.attempts['practice-R18'], { first: false, latest: true });
+  assert.deepEqual(parsed.lastVisited, { lessonSlug: '01-order-book-impact' });
+  assert.equal('extraField' in parsed.progress, false);
+});
+
+test('ProgressBackup exports sanitized records and reports success', () => {
+  const { parseBackup } = load('src/lib/backup');
+  const ids = { labs: ['lab-order-book'], concepts: ['r02-btreemap'] };
+  window.localStorage.setItem('quant-interactive-progress-v1', JSON.stringify({
+    completedLabs: ['lab-order-book', 'legacy-lab'],
+    extra: 1,
+  }));
+  mount('ui/ProgressBackup', { ids });
+  let downloaded = null;
+  const proto = window.HTMLAnchorElement.prototype;
+  const originalClick = proto.click;
+  proto.click = function () { downloaded = this.href; };
+  try {
+    click('导出学习记录');
+  } finally {
+    proto.click = originalClick;
+  }
+  assert.match(text(), /已请求下载/);
+  assert.ok(downloaded?.startsWith('data:application/json'));
+  const raw = decodeURIComponent(downloaded.slice(downloaded.indexOf(',') + 1));
+  assert.deepEqual(parseBackup(raw, ids).progress.completedLabs, ['lab-order-book']);
+});
+
+test('CommandPalette replays queued opens, lazy-loads indexes, and keeps listbox semantics', async () => {
+  window.__quantPaletteQueue = ['glossary'];
+  const { default: CommandPalette } = load('src/components/ui/CommandPalette.tsx');
+  await act(async () => {
+    root.render(createElement(CommandPalette, { baseUrl: '/book/' }));
+  });
+  for (let i = 0; i < 10 && !/（0\/150）/.test(text()); i++) {
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  }
+  assert.match(text(), /小白术语词典（0\/150）/);
+  assert.match(text(), /最小价格变动单位 Tick/);
+  assert.ok(
+    [...document.querySelectorAll('button')].some((b) => b.textContent.includes('最小价格变动单位 Tick')),
+    'Glossary cards must expose a keyboard-focusable button',
+  );
+
+  click('⌘K 全站检索');
+  const input = document.querySelector('input[role="combobox"]');
+  assert.ok(input);
+  assert.equal(input.getAttribute('aria-controls'), 'quant-palette-results');
+  assert.ok(document.querySelector('[role="listbox"]'));
+  const active = document.querySelector('[role="option"][aria-selected="true"]');
+  assert.ok(active);
+  assert.equal(input.getAttribute('aria-activedescendant'), active.id);
+  assert.match(active.getAttribute('href'), /^\/book\/lessons\/[a-z0-9-]+\/$/);
+  window.__quantPaletteQueue = [];
+});
+
+test('AnnotatedCode and Term mark concepts explored and expose explanations', () => {
+  mount('ui/AnnotatedCode', {
+    title: '示例',
+    code: 'let x: i64 = 1;',
+    annotations: [{ id: 'r01-newtype', match: 'i64', label: 'i64', plain: '整数类型', guard: '防止浮点误差' }],
+  });
+  click('i64');
+  assert.deepEqual(progress.loadProgress().exploredRustConcepts, ['r01-newtype']);
+  assert.match(text(), /防止浮点误差/);
+
+  mount('ui/Term', { id: 'tick-size' });
+  click('最小价格变动单位 Tick');
+  assert.deepEqual(progress.loadProgress().exploredTerms, ['tick-size']);
+  assert.match(text(), /每次有效报价变化的基本刻度/);
+});
+
+test('quiz controls stay focusable after answering and ExerciseQuiz moves focus to retry', () => {
+  const { EXERCISES } = load('src/data/exercises');
+  mount('ui/ExerciseQuiz', { item: EXERCISES['00A'], id: 'practice-00A' });
+  setInput(0, 4);
+  click('提交答案');
+  assert.equal(document.activeElement?.textContent, '重新作答（保留首答）');
+  assert.equal(document.querySelector('input').readOnly, true);
+
+  mount('ui/PredictQuiz', {
+    quizId: 'focus-test',
+    question: '测试题？',
+    options: [{ label: 'A', text: '甲' }, { label: 'B', text: '乙' }],
+    correctIndex: 0,
+    explanation: '解释',
+  });
+  click('甲');
+  const options = [...document.querySelectorAll('button')].filter(
+    (b) => b.textContent.includes('甲') || b.textContent.includes('乙'),
+  );
+  assert.equal(options.length, 2);
+  assert.ok(options.every((b) => b.getAttribute('aria-disabled') === 'true' && !b.disabled));
 });

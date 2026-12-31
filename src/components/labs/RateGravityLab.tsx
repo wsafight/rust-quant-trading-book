@@ -99,7 +99,7 @@ export default function RateGravityLab() {
               央行 / 10 年国债无风险基准利率（基准 3.0%）
             </span>
             <span className="font-mono text-sm font-bold text-sky-600 dark:text-sky-400">
-              {rate.toFixed(2)}%（{rate > BASE_RATE ? `加息 +${(rate - BASE_RATE).toFixed(2)}%` : rate < BASE_RATE ? `降息 ${(rate - BASE_RATE).toFixed(2)}%` : '基准'}）
+              {rate.toFixed(2)}%（{rate > BASE_RATE ? `加息 +${(rate - BASE_RATE).toFixed(2)}%` : rate < BASE_RATE ? `降息 ${(BASE_RATE - rate).toFixed(2)}%` : '基准'}）
             </span>
           </div>
           <input

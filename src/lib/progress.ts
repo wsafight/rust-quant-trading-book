@@ -44,25 +44,37 @@ function ids(value: unknown): string[] {
   return Array.isArray(value) ? [...new Set(value.filter((s): s is string => typeof s === 'string' && !!s))] : [];
 }
 
+// Normalize untrusted stored data into the exact LearningProgress shape.
+// Shared by loadProgress() and backup export so extra fields or legacy attempt
+// ids never make the UI work while the backup export rejects the same record.
+export function sanitizeProgress(parsed: Partial<LearningProgress>): LearningProgress {
+  return {
+    attempts: Object.fromEntries(
+      Object.entries(parsed.attempts ?? {})
+        .filter(
+          ([id, result]) =>
+            /^(stage-|practice-)?R?\d{2}[A-Z]?$/.test(id) &&
+            typeof result?.first === 'boolean' &&
+            typeof result?.latest === 'boolean',
+        )
+        .map(([id, result]) => [id, { first: result.first, latest: result.latest }]),
+    ),
+    completedLessons: ids(parsed.completedLessons),
+    completedProjects: ids(parsed.completedProjects),
+    completedLabs: ids(parsed.completedLabs),
+    exploredTerms: ids(parsed.exploredTerms),
+    completedRustChapters: ids(parsed.completedRustChapters),
+    exploredRustConcepts: ids(parsed.exploredRustConcepts),
+  };
+}
+
 export function loadProgress(): LearningProgress {
   if (typeof window === 'undefined') return EMPTY_PROGRESS;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return EMPTY_PROGRESS;
     const parsed = JSON.parse(raw) as Partial<LearningProgress>;
-    return {
-      attempts: Object.fromEntries(
-        Object.entries(parsed.attempts ?? {}).filter(([id, result]) =>
-          /^(stage-|practice-)?R?\d{2}[A-Z]?$/.test(id) && typeof result?.first === 'boolean' && typeof result?.latest === 'boolean',
-        ),
-      ),
-      completedLessons: ids(parsed.completedLessons),
-      completedProjects: ids(parsed.completedProjects),
-      completedLabs: ids(parsed.completedLabs),
-      exploredTerms: ids(parsed.exploredTerms),
-      completedRustChapters: ids(parsed.completedRustChapters),
-      exploredRustConcepts: ids(parsed.exploredRustConcepts),
-    };
+    return sanitizeProgress(parsed);
   } catch {
     return EMPTY_PROGRESS;
   }

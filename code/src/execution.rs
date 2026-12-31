@@ -3,6 +3,9 @@ use std::fmt;
 
 use crate::domain::{ClientOrderId, QtyLots, Side};
 
+/// Upper bound for TWAP slices so hostile/untrusted slice counts cannot trigger a huge allocation.
+pub const MAX_TWAP_SLICES: usize = 10_000;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SplitStrategy<'a> {
     Twap { slices: usize },
@@ -15,7 +18,7 @@ pub fn build_schedule(total: QtyLots, strategy: SplitStrategy<'_>) -> Option<Vec
     let total_lots = u128::try_from(total.get()).ok()?;
     match strategy {
         SplitStrategy::Twap { slices } => {
-            if slices == 0 {
+            if slices == 0 || slices > MAX_TWAP_SLICES {
                 return None;
             }
             let base = total_lots / (slices as u128);
@@ -431,6 +434,15 @@ mod tests {
         );
         assert_eq!(
             build_schedule(qty(10), SplitStrategy::Twap { slices: 0 }),
+            None
+        );
+        assert_eq!(
+            build_schedule(
+                qty(10),
+                SplitStrategy::Twap {
+                    slices: MAX_TWAP_SLICES + 1
+                }
+            ),
             None
         );
         assert_eq!(

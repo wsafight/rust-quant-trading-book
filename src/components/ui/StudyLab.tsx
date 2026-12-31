@@ -40,7 +40,7 @@ export default function StudyLab({ title, controls, children, onComplete }: Prop
       </div>
       <div className="mt-3 flex items-center justify-between gap-3 text-xs">
         <span>{complete ? '已比较全部变量' : `分别调整各项，比较结果（${changed.length}/${controls.length}）`}</span>
-        <button type="button" className="cursor-pointer underline" onClick={() => setValues(controls.map(c => c[3]))}>
+        <button type="button" className="cursor-pointer underline" onClick={() => { setValues(controls.map(c => c[3])); setChanged([]); }}>
           恢复参数
         </button>
       </div>

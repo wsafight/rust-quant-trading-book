@@ -71,9 +71,11 @@ export default function BackpressureLatencyLab() {
         note:
           overload > 0
             ? `进程内队列在 ${BOUNDED_CAP} 条处封顶（本地排空约 ${localQueueMs.toFixed(0)} ms）并反压阻塞上游读线程，内存不会 OOM 也不会丢消息（适合成交回报）；但按端到端边界计入被挡在上游 Socket 缓冲区的 ${upstreamQueue} 条积压后，端到端 P50 约 ${p50Ms.toFixed(0)} ms、P99 达 ${p99Ms.toFixed(0)} ms，行情源可能因读窗打满而踢掉慢消费者。`
-            : util >= 0.85
-              ? `负载率 ${(util * 100).toFixed(0)}% 已逼近 100% 拐点，本地队列瞬时积压约 ${backlog} 条，尚未触顶反压。`
-              : '有界队列未满，未触发反压阻塞。',
+            : util >= 0.999
+              ? `当前负载率达到 100% 饱和临界点：本地队列已积压至上限 ${BOUNDED_CAP} 条并触顶反压，上游读线程开始被阻塞；任何微小抖动都会把端到端 P99 推向 ${p99Ms.toFixed(0)} ms 的长尾。`
+              : util >= 0.85
+                ? `负载率 ${(util * 100).toFixed(0)}% 已逼近 100% 拐点，本地队列瞬时积压约 ${backlog} 条，尚未触顶反压。`
+                : '有界队列未满，未触发反压阻塞。',
       };
     }
 

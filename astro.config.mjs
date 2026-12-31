@@ -6,7 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   site: 'https://wsafight.github.io',
   base: process.env.SITE_BASE || '/',
-  trailingSlash: 'ignore',
+  trailingSlash: 'always',
   integrations: [mdx(), react()],
   markdown: {
     shikiConfig: {

@@ -1,0 +1,35 @@
+---
+interface Props {
+  headings: Array<{ depth: number; slug: string; text: string }>;
+  accent?: 'emerald' | 'amber';
+}
+
+const { headings, accent = 'emerald' } = Astro.props;
+const hover =
+  accent === 'amber'
+    ? 'hover:text-amber-600 dark:hover:text-amber-300'
+    : 'hover:text-emerald-600 dark:hover:text-emerald-300';
+---
+
+{headings.length > 0 && (
+  <aside class="lesson-toc hidden xl:block" aria-label="本页目录">
+    <div class="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pl-2 space-y-2.5">
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+        本页小节
+      </div>
+      <nav class="space-y-1 border-l border-slate-200 dark:border-slate-800">
+        {headings.map((h) => (
+          <a
+            href={`#${h.slug}`}
+            data-toc-link={h.slug}
+            class={`block border-l-2 -ml-px border-transparent py-1 text-xs leading-snug text-slate-500 dark:text-slate-400 ${hover} transition-colors ${
+              h.depth === 3 ? 'pl-5 text-[11px]' : 'pl-3'
+            }`}
+          >
+            {h.text}
+          </a>
+        ))}
+      </nav>
+    </div>
+  </aside>
+)}

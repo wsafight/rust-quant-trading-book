@@ -1,0 +1,59 @@
+---
+import { withBase } from '../../lib/url';
+import { CURRICULUM } from '../../data/curriculum';
+import { RUST_CURRICULUM, RUST_PARTS } from '../../data/rustCurriculum';
+import ReaderNavList from './ReaderNavList.astro';
+
+interface Props {
+  book: 'quant' | 'rust';
+  slug: string;
+  drawerId: string;
+  backdropId: string;
+  closeId: string;
+  orderedRustParts?: typeof RUST_PARTS;
+}
+
+const { book, slug, drawerId, backdropId, closeId, orderedRustParts } = Astro.props;
+const isRust = book === 'rust';
+const idleBookLink =
+  'flex-1 text-center rounded-lg border border-slate-200 dark:border-slate-800 py-1.5 font-medium text-slate-600 dark:text-slate-300';
+---
+
+<div
+  id={drawerId}
+  role="dialog"
+  aria-modal="true"
+  aria-label={isRust ? 'Rust 实战书目录' : '课程目录'}
+  class="fixed inset-0 z-50 hidden lg:hidden"
+>
+  <div id={backdropId} class="absolute inset-0 bg-slate-950/60 backdrop-blur-xs"></div>
+  <div class="relative z-10 h-full w-80 max-w-[85vw] overflow-y-auto border-r border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1017] p-4 shadow-2xl">
+    <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200 dark:border-slate-800">
+      <span class="text-sm font-bold text-slate-900 dark:text-white">
+        {isRust ? `Rust 实战书 · ${RUST_CURRICULUM.length} 章` : `全书 ${CURRICULUM.length} 篇目录`}
+      </span>
+      <button
+        id={closeId}
+        type="button"
+        class="rounded-lg border border-slate-200 dark:border-slate-700 px-2 py-1 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+      >
+        关闭
+      </button>
+    </div>
+    <div class="mb-4 flex gap-1.5 text-xs">
+      <a
+        href={withBase('/')}
+        class={isRust ? idleBookLink : 'flex-1 text-center rounded-lg bg-emerald-500/15 py-1.5 font-semibold text-emerald-700 dark:text-emerald-300'}
+      >
+        交易主书
+      </a>
+      <a
+        href={withBase('/rust/')}
+        class={isRust ? 'flex-1 text-center rounded-lg bg-amber-500/15 py-1.5 font-semibold text-amber-700 dark:text-amber-300' : idleBookLink}
+      >
+        Rust 实战书
+      </a>
+    </div>
+    <ReaderNavList book={book} slug={slug} orderedRustParts={orderedRustParts} />
+  </div>
+</div>

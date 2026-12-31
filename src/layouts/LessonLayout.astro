@@ -4,13 +4,15 @@ import { GLOSSARY } from '../data/glossary';
 import Term from '../components/ui/Term';
 import ReadingNotes from '../components/ui/ReadingNotes.astro';
 import BaseLayout from './BaseLayout.astro';
-import BrandIcon from '../components/ui/BrandIcon.astro';
-import { CURRICULUM, STAGES, formatLessonOrder } from '../data/curriculum';
+import ReaderHeader from '../components/ui/ReaderHeader.astro';
+import ReaderMobileDrawer from '../components/ui/ReaderMobileDrawer.astro';
+import ReaderSidebar from '../components/ui/ReaderSidebar.astro';
+import ReaderToc from '../components/ui/ReaderToc.astro';
+import { CURRICULUM, formatLessonOrder } from '../data/curriculum';
 import { withBase } from '../lib/url';
 
 interface Props {
   slug: string;
-  lessonNumber: number;
   lessonCode: string;
   stage: number;
   stageName: string;
@@ -40,6 +42,13 @@ const nextLesson =
 ---
 
 <BaseLayout title={`${props.lessonCode}：${props.title}`} description={props.subtitle}>
+  <a
+    href="#lesson-main"
+    class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-emerald-600 focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+  >
+    跳到正文
+  </a>
+
   <!-- Top Reading Progress Bar -->
   <div class="fixed top-0 left-0 right-0 z-50 h-0.5 bg-transparent">
     <div
@@ -49,230 +58,35 @@ const nextLesson =
     </div>
   </div>
 
-  <!-- Minimal Sticky Header -->
-  <header class="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/85 dark:bg-[#0b1017]/85 backdrop-blur-md">
-    <div class="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 gap-2">
-      <div class="flex items-center gap-3 min-w-0">
-        <a
-          href={withBase('/')}
-          class="flex items-center gap-2 font-bold tracking-tight text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors shrink-0"
-        >
-          <BrandIcon class="h-7 w-7 shrink-0" />
-          <span class="hidden sm:inline">QuantLab</span>
-        </a>
-        <span class="text-slate-300 dark:text-slate-700">/</span>
-        <span class="truncate text-sm text-slate-600 dark:text-slate-400">
-          第 {currentOrder}/{liveLessons.length} 课 · {props.lessonCode} · {props.title}
-        </span>
-      </div>
+  <ReaderHeader
+    book="quant"
+    homeHref={withBase('/')}
+    homeLabel="QuantLab"
+    crumb={`第 ${currentOrder}/${liveLessons.length} 课 · ${props.lessonCode} · ${props.title}`}
+    mobileBtnId="mobile-toc-btn"
+    paletteTab="glossary"
+    paletteLabel="术语词典"
+  />
 
-      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <!-- Dual-book Switcher -->
-        <div class="hidden xl:flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-0.5 text-xs">
-          <a
-            href={withBase('/')}
-            class="rounded-md bg-emerald-500/15 px-2.5 py-1 font-semibold text-emerald-700 dark:text-emerald-300"
-          >
-            交易主书
-          </a>
-          <a
-            href={withBase('/rust')}
-            class="rounded-md px-2.5 py-1 font-medium text-slate-500 hover:text-amber-600 dark:hover:text-amber-300 transition-colors"
-          >
-            Rust 实战书
-          </a>
-        </div>
-
-        <button
-          id="mobile-toc-btn"
-          type="button"
-          class="lg:hidden inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-emerald-500/40 transition-colors cursor-pointer"
-          aria-label="打开课程目录"
-        >
-          <span>目录</span>
-        </button>
-        <button
-          type="button"
-          onclick="window.__openQuantPalette('search')"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-emerald-500/40 transition-colors cursor-pointer"
-          title="快捷键 Cmd+K / Ctrl+K 搜索课程与术语"
-        >
-          <span>搜索</span>
-          <kbd class="hidden sm:inline rounded bg-slate-200/70 dark:bg-slate-800 px-1 py-0.5 font-mono text-[10px]">⌘K</kbd>
-        </button>
-        <button
-          type="button"
-          onclick="window.__openQuantPalette('glossary')"
-          class="hidden md:inline-flex items-center rounded-lg border border-teal-500/30 bg-teal-500/10 px-2.5 py-1.5 text-xs font-medium text-teal-700 dark:text-teal-300 hover:border-teal-500/60 transition-colors cursor-pointer"
-          title="随时查阅白话交易术语词典"
-        >
-          术语词典
-        </button>
-        <button
-          id="focus-mode-btn"
-          type="button"
-          class="hidden lg:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-emerald-500/40 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer"
-          title="切换专注阅读模式"
-        >
-          <span>专注模式</span>
-        </button>
-        <button
-          type="button"
-          onclick="window.__toggleQuantTheme()"
-          class="inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-emerald-500/40 transition-colors cursor-pointer"
-          title="切换浅色 / 深色主题"
-        >
-          <span class="dark:hidden">深色</span>
-          <span class="hidden dark:inline">浅色</span>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- Mobile Slide-Over TOC Drawer -->
-  <div id="mobile-toc-drawer" role="dialog" aria-modal="true" aria-label="课程目录" class="fixed inset-0 z-50 hidden lg:hidden">
-    <div id="mobile-toc-backdrop" class="absolute inset-0 bg-slate-950/60 backdrop-blur-xs"></div>
-    <div class="relative z-10 h-full w-80 max-w-[85vw] overflow-y-auto border-r border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1017] p-4 shadow-2xl">
-      <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200 dark:border-slate-800">
-        <span class="text-sm font-bold text-slate-900 dark:text-white">全书 {liveLessons.length} 篇目录</span>
-        <button
-          id="mobile-toc-close"
-          type="button"
-          class="rounded-lg border border-slate-200 dark:border-slate-700 px-2 py-1 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
-        >
-          关闭
-        </button>
-      </div>
-      <div class="mb-4 flex gap-1.5 text-xs">
-        <a href={withBase('/')} class="flex-1 text-center rounded-lg bg-emerald-500/15 py-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
-          交易主书
-        </a>
-        <a href={withBase('/rust')} class="flex-1 text-center rounded-lg border border-slate-200 dark:border-slate-800 py-1.5 font-medium text-slate-600 dark:text-slate-300">
-          Rust 实战书
-        </a>
-      </div>
-      <nav class="space-y-4">
-        {STAGES.map((stageMeta) => {
-          const stageLessons = CURRICULUM.filter((l) => l.stage === stageMeta.stage);
-          return (
-            <div>
-              <div class="px-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1.5">
-                阶段 {stageMeta.stage} · {stageMeta.name}
-              </div>
-              <ul class="space-y-0.5">
-                {stageLessons.map((item) => {
-                  const isActive = item.slug === props.slug;
-                  return (
-                    <li>
-                      <a
-                        href={withBase(`/lessons/${item.slug}`)}
-                        aria-current={isActive ? 'page' : undefined}
-                        class={`flex items-start gap-2 rounded-lg px-2.5 py-2 text-[13px] leading-snug transition-colors ${
-                          isActive
-                            ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-semibold border border-emerald-500/25'
-                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'
-                        }`}
-                      >
-                        <span
-                          data-lesson-dot={item.slug}
-                          class="mt-1 inline-block h-2 w-2 shrink-0 rounded-full bg-slate-300 dark:bg-slate-700"
-                        />
-                        <span class="flex-1">
-                          <span class="font-mono text-[11px] font-semibold text-emerald-600/80 dark:text-emerald-400/80 mr-1">
-                            {formatLessonOrder(item.slug)}
-                          </span>
-                          <span class="font-mono text-[10px] opacity-45 mr-1">
-                            ({item.lessonCode})
-                          </span>
-                          {item.optional && (
-                            <span class="rounded bg-violet-500/15 text-violet-700 dark:text-violet-300 px-1 py-0.2 text-[9px] font-semibold mr-1">
-                              选修
-                            </span>
-                          )}
-                          {item.title}
-                        </span>
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          );
-        })}
-      </nav>
-    </div>
-  </div>
+  <ReaderMobileDrawer
+    book="quant"
+    slug={props.slug}
+    drawerId="mobile-toc-drawer"
+    backdropId="mobile-toc-backdrop"
+    closeId="mobile-toc-close"
+  />
 
   <div class={`lesson-grid mx-auto grid max-w-7xl grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] ${tocHeadings.length > 0 ? 'xl:grid-cols-[260px_minmax(0,1fr)_200px]' : ''} gap-8 px-4 sm:px-6 py-8`}>
-    <!-- Left Sidebar: Beginner Curriculum -->
-    <aside class="lesson-sidebar hidden lg:block">
-      <div id="lesson-sidebar-scroll" class="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-2 space-y-5">
-        <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40 p-3.5">
-          <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1.5">
-            <span>全书进度</span>
-            <span id="sidebar-progress-text" class="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
-              0 / {liveLessons.length}
-            </span>
-          </div>
-          <div class="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-            <div id="sidebar-progress-fill" class="h-full w-0 bg-emerald-500 transition-all duration-300"></div>
-          </div>
-        </div>
-
-        <nav class="space-y-4">
-          {STAGES.map((stageMeta) => {
-            const stageLessons = CURRICULUM.filter((l) => l.stage === stageMeta.stage);
-            return (
-              <div>
-                <div class="px-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1.5">
-                  阶段 {stageMeta.stage} · {stageMeta.name}
-                </div>
-                <ul class="space-y-0.5">
-                  {stageLessons.map((item) => {
-                    const isActive = item.slug === props.slug;
-                    return (
-                      <li>
-                        <a
-                          href={withBase(`/lessons/${item.slug}`)}
-                          aria-current={isActive ? 'page' : undefined}
-                          class={`group flex items-start gap-2 rounded-lg px-2.5 py-2 text-[13px] leading-snug transition-colors ${
-                            isActive
-                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-semibold border border-emerald-500/25'
-                              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100'
-                          }`}
-                        >
-                          <span
-                            data-lesson-dot={item.slug}
-                            class="mt-1 inline-block h-2 w-2 shrink-0 rounded-full bg-slate-300 dark:bg-slate-700"
-                          />
-                          <span class="flex-1">
-                            <span class="font-mono text-[11px] font-semibold text-emerald-600/80 dark:text-emerald-400/80 mr-1">
-                              {formatLessonOrder(item.slug)}
-                            </span>
-                            <span class="font-mono text-[10px] opacity-45 mr-1">
-                              ({item.lessonCode})
-                            </span>
-                            {item.optional && (
-                              <span class="rounded bg-violet-500/15 text-violet-700 dark:text-violet-300 px-1 py-0.2 text-[9px] font-semibold mr-1">
-                                选修
-                              </span>
-                            )}
-                            {item.title}
-                          </span>
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            );
-          })}
-        </nav>
-      </div>
-    </aside>
+    <ReaderSidebar
+      book="quant"
+      slug={props.slug}
+      scrollId="lesson-sidebar-scroll"
+      progressTextId="sidebar-progress-text"
+      progressFillId="sidebar-progress-fill"
+    />
 
     <!-- Main Lesson Content -->
-    <main class="min-w-0 max-w-3xl">
+    <main id="lesson-main" tabindex="-1" class="min-w-0 max-w-3xl">
       <!-- Lesson Hero Header -->
       <header class="mb-10 pb-8 border-b border-slate-200 dark:border-slate-800/90">
         <div class="flex flex-wrap items-center gap-2 text-xs font-medium mb-4">
@@ -422,28 +236,7 @@ const nextLesson =
       </footer>
     </main>
 
-    {tocHeadings.length > 0 && (
-      <aside class="lesson-toc hidden xl:block" aria-label="本页目录">
-        <div class="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pl-2 space-y-2.5">
-          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-            本页小节
-          </div>
-          <nav class="space-y-1 border-l border-slate-200 dark:border-slate-800">
-            {tocHeadings.map((h) => (
-              <a
-                href={`#${h.slug}`}
-                data-toc-link={h.slug}
-                class={`block border-l-2 -ml-px border-transparent py-1 text-xs leading-snug text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-300 transition-colors ${
-                  h.depth === 3 ? 'pl-5 text-[11px]' : 'pl-3'
-                }`}
-              >
-                {h.text}
-              </a>
-            ))}
-          </nav>
-        </div>
-      </aside>
-    )}
+    <ReaderToc headings={tocHeadings} accent="emerald" />
   </div>
 
   <script>
