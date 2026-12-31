@@ -90,20 +90,33 @@ export default function BehavioralBiasLab() {
             为什么手动交易“胜率高达 70%+”，净值却输给胜率 55% 的冷血程序？
           </h3>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setMartingaleOn((v) => !v);
-            touch();
-          }}
-          className={`rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer border transition-colors ${
-            martingaleOn
-              ? 'bg-rose-600 text-white border-rose-600'
-              : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-          }`}
-        >
-          {martingaleOn ? '已开启：连亏递增补仓（1.45^n，封顶 2.8x）' : '+ 开启：连亏递增补仓（赌徒谬误）'}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setEarlyTakeProfit(60);
+              setHoldLoserBias(65);
+              setMartingaleOn(false);
+            }}
+            className="rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-violet-500/40"
+          >
+            恢复默认 (60%/65%)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMartingaleOn((v) => !v);
+              touch();
+            }}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer border transition-colors ${
+              martingaleOn
+                ? 'bg-rose-600 text-white border-rose-600'
+                : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            {martingaleOn ? '已开启：连亏递增补仓（1.45^n，封顶 2.8x）' : '+ 开启：连亏递增补仓（赌徒谬误）'}
+          </button>
+        </div>
       </div>
       <p className="text-[11px] text-slate-500 dark:text-slate-400 m-0!">
         注：本台为参数化教学演示——现实中仅改变止盈/止损宽度在无摩擦随机游走里并不会直接把正期望变负，真正击穿账户的是交易摩擦、单边跳空厚尾、趋势延续与逆势加仓叠加导致的净期望转负。
@@ -117,7 +130,7 @@ export default function BehavioralBiasLab() {
               怕利润飞走：赚一点就急着落袋（处置效应）
             </span>
             <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-              +{sim.hWinGainPct.toFixed(1)}% 就跑
+              {earlyTakeProfit}% · +{sim.hWinGainPct.toFixed(1)}% 就跑
             </span>
           </div>
           <input
@@ -141,10 +154,10 @@ export default function BehavioralBiasLab() {
         <label className="block space-y-1.5">
           <div className="flex justify-between text-xs">
             <span className="text-slate-600 dark:text-slate-300 font-medium">
-              不甘心割肉：亏钱死扛盼回本（损失厌恶）
+              不甘心割肉：亏钱死扛盼回本（亏损区风险寻求）
             </span>
             <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
-              拖到 -{sim.hLossCutPct.toFixed(1)}% 才割
+              {holdLoserBias}% · 拖到 -{sim.hLossCutPct.toFixed(1)}% 才割
             </span>
           </div>
           <input

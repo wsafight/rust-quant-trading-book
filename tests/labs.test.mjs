@@ -298,6 +298,100 @@ test('regression guards for second-pass audit and lab upgrades', () => {
   assert.equal(formatLessonOrder(CURRICULUM[CURRICULUM.length - 1].slug), String(CURRICULUM.length).padStart(2, '0'));
 });
 
+test('regression guards for third-pass audit lab fixes', () => {
+  // 1) PerformanceRatiosLab: default +2%/-12% does not recover within year (needs ~7 months) and renders SVG
+  mount('labs/PerformanceRatiosLab');
+  assert.match(text(), /年内未回本（需约 7 个月）/);
+  assert.ok(document.querySelectorAll('svg').length >= 1);
+  setInput(1, 0);
+  assert.match(text(), /无回撤/);
+  assert.match(text(), /下行偏差与最大回撤为 0/);
+
+  // 2) CostReplayLab: displays cash, position, and equity SVG
+  mount('labs/CostReplayLab');
+  assert.match(text(), /现金 892\.893/);
+  assert.match(text(), /持仓 1 手/);
+  assert.ok(document.querySelectorAll('svg').length >= 1);
+
+  // 3) LedgerReconcileLab: displays cumulative Fees KPI
+  mount('labs/LedgerReconcileLab');
+  assert.match(text(), /累计费用 Fees = 0\.00/);
+  click('买 10 @ 100');
+  assert.match(text(), /¥2\.0/);
+  click('买 10 @ 102');
+  assert.match(text(), /¥4\.0/);
+  click('卖 15');
+  assert.match(text(), /¥7\.0/);
+
+  // 4) BackpressureLatencyLab: consistent end-to-end bounded-block P50, monotonic 96%-100%, drop-oldest conservation
+  mount('labs/BackpressureLatencyLab');
+  click('有界阻塞');
+  assert.match(text(), /端到端 P50 约 \d{3,} ms/);
+  click('丢旧保新');
+  assert.match(text(), /保留最新 16 条、丢弃 4484 条陈旧帧（严格守恒）/);
+  click('无界队列');
+  setInput(1, 2500);
+  setInput(0, 2400);
+  const p99At2400 = Number(text().match(/P99 顶到 (\d+\.\d+) ms/)?.[1]);
+  setInput(0, 2450);
+  const p99At2450 = Number(text().match(/P99 顶到 (\d+\.\d+) ms/)?.[1]);
+  setInput(0, 2500);
+  const p99At2500 = Number(text().match(/P99 已冲至 (\d+\.\d+) ms/)?.[1]);
+  assert.ok(p99At2400 < p99At2450 && p99At2450 < p99At2500, `Expected monotonic P99: ${p99At2400} < ${p99At2450} < ${p99At2500}`);
+
+  // 5) OmsStateMachineLab: DupFill is disabled before any fill and enabled after a fill
+  mount('labs/OmsStateMachineLab');
+  const dupBtnBefore = [...document.querySelectorAll('button')].find((b) => b.textContent.includes('DupFill'));
+  assert.ok(dupBtnBefore?.disabled, 'DupFill should be disabled before any fill occurs');
+  click('+ PartialFill');
+  const dupBtnAfter = [...document.querySelectorAll('button')].find((b) => b.textContent.includes('DupFill'));
+  assert.equal(dupBtnAfter?.disabled, false);
+
+  // 6) E2eFaultRecoveryLab: probing before fault injection must not unlock or complete the lab
+  window.localStorage.clear();
+  mount('labs/E2eFaultRecoveryLab');
+  click('发送探测单');
+  assert.match(text(), /系统尚未注入故障/);
+  assert.deepEqual(progress.loadProgress().completedLabs, []);
+
+  // 7) WorstCaseRiskLab: Kill Switch + stale book + risk-increasing buy returns TradingDisabled (matches code/src/risk.rs)
+  mount('labs/WorstCaseRiskLab');
+  click('行情: 新鲜');
+  click('Kill Switch: 正常');
+  assert.match(text(), /TradingDisabled/);
+  assert.doesNotMatch(text(), /StaleMarketData/);
+
+  // 8) MarketRulesLab: dropPct === stopLossPct has zero contradiction in slip narration
+  mount('labs/MarketRulesLab');
+  setInput(0, 5);
+  setInput(1, 5);
+  assert.match(text(), /当日最大跌幅恰好触及 -5% 止损线/);
+  assert.doesNotMatch(text(), /加上约 0\.2% 瞬时滑点，实际亏 -5\.0%/);
+
+  // 9) InventorySkewLab: default inventory +2 starts non-crossing and uses 元 (no $)
+  mount('labs/InventorySkewLab');
+  assert.doesNotMatch(text(), /穿价提示/);
+  assert.doesNotMatch(text(), /\$/);
+  setInput(0, 8);
+  assert.match(text(), /穿价提示/);
+
+  // 10) PairsArbLab: enforces exitZ < entryZ invariant
+  mount('labs/PairsArbLab');
+  setInput(1, 1.4);
+  setInput(0, 1.2);
+  const exitSlider = document.querySelectorAll('input[type="range"]')[1];
+  assert.ok(Number(exitSlider.value) < 1.2, `Expected exitZ (${exitSlider.value}) < entryZ (1.2)`);
+
+  // 11) AlphaDecayMonitorLab: Scenario 2 at 0 bps extra slippage matches Scenario 1 at 0 bps
+  mount('labs/AlphaDecayMonitorLab');
+  setInput(0, 0);
+  const eq1 = text().match(/(\d+\.\d+) vs 警报下沿/)?.[1];
+  click('情景 2');
+  setInput(0, 0);
+  const eq2 = text().match(/(\d+\.\d+) vs 警报下沿/)?.[1];
+  assert.equal(eq2, eq1, `Scenario 2 at 0 bps (${eq2}) should match Scenario 1 at 0 bps (${eq1})`);
+});
+
 test('graduation report and dated CSV agree with independent reference numbers', () => {
   const { study, parseCloses } = load('src/lib/trend.ts');
   for (const line of ['2,100', '1,0', '1,2,3', '1,1\n1,2']) assert.throws(() => parseCloses(`day,close\n${line}`));

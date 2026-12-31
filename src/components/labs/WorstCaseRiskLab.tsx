@@ -25,30 +25,40 @@ export default function WorstCaseRiskLab() {
       (position > 0 && newSide === 'sell' && worstShort - newQty >= 0) ||
       (position < 0 && newSide === 'buy' && worstLong + newQty <= 0);
 
-    // Check market data freshness BEFORE Kill Switch reduce-only allowance so tripping Kill Switch
-    // can never relax a StaleMarketData rejection.
-    if (!bookFresh) {
-      return {
-        status: 'REJECT',
-        reason: 'RiskRejectReason::StaleMarketData（行情已过期：拒绝所有新单，仅放行撤单）',
-        worstLong,
-        worstShort,
-        projected,
-      };
-    }
+    // Follow the 5-gate order from Lesson 12 & code/src/risk.rs:
+    // Gate 1: Kill Switch blocks all risk-increasing/flipping orders immediately (TradingDisabled);
+    // only a strictly reducing order may request the teaching reduce-only lane, which still requires fresh market data.
     if (!enabled) {
-      if (strictlyReducing) {
+      if (!strictlyReducing) {
         return {
-          status: 'ALLOW',
-          reason: `RiskDecision::AllowReduceOnly（教学演示独立减仓通道：Kill Switch 熔断中且行情新鲜，仅放行不反手减仓单，最坏敞口 ${projected} 仍在零轴内；注：最小 Rust 引擎 code/src/risk.rs 在熔断时默认全量拒单）`,
+          status: 'REJECT',
+          reason: 'RiskRejectReason::TradingDisabled（Kill Switch 熔断中：禁止新增或可能反手敞口，仅放行严格减仓/撤单）',
+          worstLong,
+          worstShort,
+          projected,
+        };
+      }
+      if (!bookFresh) {
+        return {
+          status: 'REJECT',
+          reason: 'RiskRejectReason::StaleMarketData（行情已过期：即使在熔断减仓通道下也不允许凭陈旧行情发新单，仅放行撤单）',
           worstLong,
           worstShort,
           projected,
         };
       }
       return {
+        status: 'ALLOW',
+        reason: `RiskDecision::AllowReduceOnly（教学演示独立减仓通道：Kill Switch 熔断中且行情新鲜，仅放行不反手减仓单，最坏敞口 ${projected} 仍在零轴内；注：最小 Rust 引擎 code/src/risk.rs 在熔断时默认全量拒单）`,
+        worstLong,
+        worstShort,
+        projected,
+      };
+    }
+    if (!bookFresh) {
+      return {
         status: 'REJECT',
-        reason: 'RiskRejectReason::TradingDisabled（Kill Switch 熔断中：禁止新增或可能反手敞口，仅放行严格减仓/撤单）',
+        reason: 'RiskRejectReason::StaleMarketData（行情已过期：拒绝所有新单，仅放行撤单）',
         worstLong,
         worstShort,
         projected,
@@ -164,7 +174,7 @@ export default function WorstCaseRiskLab() {
             <div className="mt-1 text-lg font-bold text-slate-900 dark:text-white">{verdict.worstLong} / +{MAX_ABS_POS}</div>
           </div>
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">
-            <div className="text-[11px] font-sans text-slate-500">worst_short = pos - actS - uncS</div>
+            <div className="text-[11px] font-sans text-slate-500">worst_short = pos - actS - uncS（本台 uncS=0）</div>
             <div className="mt-1 text-lg font-bold text-slate-900 dark:text-white">{verdict.worstShort} / -{MAX_ABS_POS}</div>
           </div>
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">

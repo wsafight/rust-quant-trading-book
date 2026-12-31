@@ -131,15 +131,41 @@ export default function PairsArbLab() {
             <span className="text-slate-600 dark:text-slate-300">开仓阈值 (|Z| ≥ Entry)</span>
             <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">±{entryZ.toFixed(1)} σ</span>
           </div>
-          <input type="range" min={1.0} max={3.0} step={0.1} value={entryZ} onChange={(e) => { setEntryZ(Number(e.target.value)); touch(); }} className="w-full accent-emerald-500" />
+          <input
+            type="range"
+            min={1.0}
+            max={3.0}
+            step={0.1}
+            value={entryZ}
+            onChange={(e) => {
+              const next = Number(e.target.value);
+              setEntryZ(next);
+              if (exitZ >= next - 0.19) {
+                setExitZ(Math.max(0, Number((next - 0.2).toFixed(1))));
+              }
+              touch();
+            }}
+            className="w-full accent-emerald-500"
+          />
         </label>
 
         <label className="block rounded-xl border border-slate-200/80 dark:border-slate-800 p-3">
           <div className="flex justify-between text-xs mb-1">
-            <span className="text-slate-600 dark:text-slate-300">平仓阈值 (|Z| ≤ Exit)</span>
+            <span className="text-slate-600 dark:text-slate-300">平仓阈值 (|Z| ≤ Exit，约束严格小于 Entry)</span>
             <span className="font-mono font-bold text-sky-600 dark:text-sky-400">±{exitZ.toFixed(1)} σ</span>
           </div>
-          <input type="range" min={0.0} max={1.2} step={0.1} value={exitZ} onChange={(e) => { setExitZ(Number(e.target.value)); touch(); }} className="w-full accent-sky-500" />
+          <input
+            type="range"
+            min={0.0}
+            max={Math.min(1.2, Number((entryZ - 0.2).toFixed(1)))}
+            step={0.1}
+            value={Math.min(exitZ, Number((entryZ - 0.2).toFixed(1)))}
+            onChange={(e) => {
+              setExitZ(Math.min(Number(e.target.value), Number((entryZ - 0.2).toFixed(1))));
+              touch();
+            }}
+            className="w-full accent-sky-500"
+          />
         </label>
       </div>
 

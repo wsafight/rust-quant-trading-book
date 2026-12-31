@@ -66,6 +66,8 @@ export function study(fast = 2, slow = 5, bps = 10, lag = 1, path: PathName = 't
       day: i + 1,
       close,
       change,
+      held,
+      cash: cash / 10000,
       fee: fee / 10000,
       equity: equity / 10000,
       drawdown: 1 - equity / peak,

@@ -80,6 +80,8 @@ export default function ExecutionSplitLab() {
       singleTimingBps,
       singleTotalBps,
       twapPerSliceImpact,
+      baseTimingBps,
+      makerChasePenaltyBps,
       twapTimingBps,
       twapTotalBps,
       vwapImpactBps,
@@ -199,21 +201,24 @@ export default function ExecutionSplitLab() {
             {
               name: '一次性市价扫单',
               impact: result.singleImpactBps,
-              timing: result.singleTimingBps,
+              drift: result.singleTimingBps,
+              chase: 0,
               total: result.singleTotalBps,
               tag: result.best === '一次性扫单',
             },
             {
               name: `TWAP（等量 ${slices} 批）`,
               impact: result.twapPerSliceImpact,
-              timing: result.twapTimingBps,
+              drift: result.baseTimingBps,
+              chase: result.makerChasePenaltyBps,
               total: result.twapTotalBps,
               tag: result.best === 'TWAP 均匀拆单',
             },
             {
               name: `VWAP（按流动性加权）`,
               impact: result.vwapImpactBps,
-              timing: result.vwapTimingBps,
+              drift: result.baseTimingBps,
+              chase: result.makerChasePenaltyBps,
               total: result.vwapTotalBps,
               tag: result.best === 'VWAP 跟量拆单',
             },
@@ -245,13 +250,19 @@ export default function ExecutionSplitLab() {
                 />
                 <div
                   className="bg-rose-500 h-full transition-all"
-                  style={{ width: `${(item.timing / maxBar) * 100}%` }}
-                  title="时间漂移风险"
+                  style={{ width: `${(item.drift / maxBar) * 100}%` }}
+                  title="价格时间漂移风险"
+                />
+                <div
+                  className="bg-violet-500 h-full transition-all"
+                  style={{ width: `${(item.chase / maxBar) * 100}%` }}
+                  title="挂单踏空/逆向惩罚"
                 />
               </div>
-              <div className="mt-2 flex justify-between text-[11px] font-mono text-slate-500">
+              <div className="mt-2 flex flex-wrap justify-between gap-1 text-[11px] font-mono text-slate-500">
                 <span>冲击 {item.impact.toFixed(1)}</span>
-                <span>漂移 {item.timing.toFixed(1)}</span>
+                <span>漂移 {item.drift.toFixed(1)}</span>
+                {item.chase > 0 && <span>挂单惩罚 {item.chase.toFixed(1)}</span>}
               </div>
             </div>
           ))}

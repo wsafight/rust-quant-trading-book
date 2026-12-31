@@ -62,10 +62,10 @@ export default function BacktestModelsLab() {
         <div className="flex items-center gap-2.5">
           <span className="inline-flex h-2.5 w-2.5 rounded-full bg-violet-500" />
           <span className="font-bold text-sm text-slate-900 dark:text-white">
-            交互实验室 · 25 步情景模拟（非逐笔回测）（Touch vs TradeThrough vs L2Queue）
+            交互实验室 · 25 个交易周期情景模拟（Touch vs TradeThrough vs L2Queue）
           </span>
         </div>
-        <span className="font-mono text-[11px] text-slate-500">合成曲线 · 预设系数</span>
+        <span className="font-mono text-[11px] text-slate-500">合成多周期示意 · 含漏单追价成本</span>
       </div>
 
       <div className="p-5 space-y-4">
@@ -107,7 +107,7 @@ export default function BacktestModelsLab() {
             </div>
           </div>
           <div className="rounded-xl border border-rose-500/30 bg-rose-500/8 p-3">
-            <div className="text-[11px] font-sans text-rose-700 dark:text-rose-300">③ L2Queue（模拟排队 + 延迟）</div>
+            <div className="text-[11px] font-sans text-rose-700 dark:text-rose-300">③ L2Queue（排队 + 延迟 + 漏单转吃单）</div>
             <div className={`mt-1 text-lg font-bold ${sim.returnL2 >= 0 ? 'text-sky-500' : 'text-rose-500'}`}>
               {sim.returnL2 >= 0 ? '+' : ''}{sim.returnL2.toFixed(0)}% 区间
             </div>

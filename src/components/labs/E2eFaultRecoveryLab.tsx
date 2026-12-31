@@ -17,6 +17,7 @@ export default function E2eFaultRecoveryLab() {
   const [position, setPosition] = useState(2);
   const [ordersSynced, setOrdersSynced] = useState(true);
   const [ledgerClosed, setLedgerClosed] = useState(true);
+  const [hasFaulted, setHasFaulted] = useState(false);
   const [sawReject, setSawReject] = useState(false);
   const [sawUnlockFail, setSawUnlockFail] = useState(false);
   const [recoveredProbeOk, setRecoveredProbeOk] = useState(false);
@@ -31,6 +32,7 @@ export default function E2eFaultRecoveryLab() {
   };
 
   const injectOutage = () => {
+    setHasFaulted(true);
     setMode('LOCKED');
     setBookValid(false);
     setUncertainQty(2);
@@ -45,6 +47,10 @@ export default function E2eFaultRecoveryLab() {
   };
 
   const trySendOrder = () => {
+    if (!hasFaulted) {
+      append('风控预检（+1 手）', true, '系统尚未注入故障：请先点击「⚡ 注入断网与撤单超时」，再验证锁定期间的拒单与三步恢复流程。');
+      return;
+    }
     if (mode !== 'LIVE' || !bookValid || uncertainQty > 0) {
       setSawReject(true);
       const reasons = [
@@ -52,14 +58,14 @@ export default function E2eFaultRecoveryLab() {
         !bookValid ? '行情盘口已作废' : null,
         uncertainQty > 0 ? `存在 ${uncertainQty} 手 Uncertain 未知单占位` : null,
       ].filter(Boolean);
-      append('探测下单（+1 手）', false, `已拦截拒单：${reasons.join('；')}。保护账户不发生双倍开仓！`);
+      append('探测下单（+1 手预检）', false, `已拦截拒单：${reasons.join('；')}。保护账户不发生双倍开仓！`);
       return;
     }
     setRecoveredProbeOk(true);
     if (sawReject) {
       markLabComplete('lab-e2e-fault-recovery');
     }
-    append('探测下单（+1 手）', true, '三项核验全部通过且系统已解锁，最小探测单顺利放行！');
+    append('探测下单（+1 手预检）', true, '三项核验全部通过且系统已解锁，最小探测单顺利放行（风控预检通过，不改变演练持仓）！');
   };
 
   const reconcileOrders = () => {
@@ -84,11 +90,19 @@ export default function E2eFaultRecoveryLab() {
   };
 
   const resyncBook = () => {
+    if (!hasFaulted || mode === 'LIVE') {
+      append('③ 重建盘口快照', true, '当前盘口已是健康状态，请先注入故障后再演练快照重建。');
+      return;
+    }
     setBookValid(true);
     append('③ 重建盘口快照', true, '已拉取最新全量 Snapshot 并校验买卖价差正常，行情新鲜度恢复绿灯。');
   };
 
   const unlockLive = () => {
+    if (!hasFaulted || mode === 'LIVE') {
+      append('申请解锁恢复', true, '当前系统本就处于正常 LIVE 态，请先注入故障并完成三步核对后再演练解锁。');
+      return;
+    }
     if (!ordersSynced || !ledgerClosed || !bookValid) {
       setSawUnlockFail(true);
       const missing = [
@@ -104,6 +118,7 @@ export default function E2eFaultRecoveryLab() {
   };
 
   const resetAll = () => {
+    setHasFaulted(false);
     setMode('LIVE');
     setBookValid(true);
     setUncertainQty(0);

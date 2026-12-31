@@ -379,17 +379,24 @@ export default function OmsStateMachineLab() {
       {/* SVG State Machine Diagram */}
       <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-950/[0.02] dark:bg-slate-950/40 overflow-x-auto">
         <svg viewBox="0 0 650 230" className="w-full h-auto min-w-[520px] select-none">
-          {/* Connectors */}
-          <g className="stroke-slate-300 dark:stroke-slate-700" strokeWidth={1.5} fill="none">
-            <line x1="140" y1="65" x2="190" y2="65" />
-            <line x1="300" y1="65" x2="352" y2="65" />
-            <line x1="478" y1="65" x2="515" y2="65" />
-            <line x1="85" y1="90" x2="85" y2="150" />
-            <line x1="245" y1="90" x2="245" y2="150" />
-            <line x1="415" y1="90" x2="415" y2="150" />
-            <line x1="478" y1="175" x2="515" y2="175" />
-            <path d="M 135 85 Q 190 130 210 152" strokeDasharray="3 3" />
-            <path d="M 295 175 L 352 175" strokeDasharray="3 3" />
+          <defs>
+            <marker id="oms-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 7 4 L 0 7 z" className="fill-slate-400 dark:fill-slate-500" />
+            </marker>
+          </defs>
+          {/* Directed Connectors */}
+          <g className="stroke-slate-300 dark:stroke-slate-700" strokeWidth={1.5} fill="none" markerEnd="url(#oms-arrow)">
+            <line x1="143" y1="65" x2="185" y2="65" />
+            <line x1="303" y1="65" x2="355" y2="65" />
+            <line x1="473" y1="65" x2="505" y2="65" />
+            <path d="M 285 41 Q 405 14 530 41" />
+            <line x1="85" y1="89" x2="85" y2="149" />
+            <line x1="245" y1="89" x2="245" y2="149" />
+            <path d="M 288 89 L 368 151" />
+            <line x1="415" y1="89" x2="415" y2="149" />
+            <line x1="473" y1="175" x2="505" y2="175" />
+            <path d="M 135 88 Q 182 126 205 149" strokeDasharray="3 3" />
+            <line x1="357" y1="175" x2="305" y2="175" strokeDasharray="3 3" />
           </g>
 
           {(Object.keys(NODE_POS) as OrderStatus[]).map((st) => {
@@ -511,11 +518,13 @@ export default function OmsStateMachineLab() {
             <button
               type="button"
               onClick={() => {
-                const dupKey = Object.keys(order.executions).at(-1) ?? 'f-dup';
-                const quantity = order.executions[dupKey] ?? 4;
+                const dupKey = Object.keys(order.executions).at(-1);
+                if (!dupKey) return;
+                const quantity = order.executions[dupKey];
                 dispatch({ type: 'Fill', key: dupKey, qty: quantity }, `Fill(${dupKey}, +${quantity}) [重放]`);
               }}
-              className="rounded-lg bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/30 px-3 py-1.5 text-violet-700 dark:text-violet-300 cursor-pointer"
+              disabled={Object.keys(order.executions).length === 0}
+              className="rounded-lg bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/30 px-3 py-1.5 text-violet-700 dark:text-violet-300 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               + DupFill(重放)
             </button>

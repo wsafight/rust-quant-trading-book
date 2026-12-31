@@ -160,14 +160,17 @@ export default function FactorCrowdingLab() {
         <div className="grid grid-cols-5 gap-2 sm:gap-3 pt-2">
           {buckets.map((b, idx) => {
             const halfPct = Math.min(100, Math.abs(b.value) * 4.2);
+            const isZero = Math.abs(b.value) < 0.05;
             const pos = b.value >= 0;
             return (
               <div key={b.label} className="flex flex-col items-center gap-1.5">
                 <span
                   className={`font-mono text-[11px] font-bold ${
-                    pos
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-rose-600 dark:text-rose-400'
+                    isZero
+                      ? 'text-slate-500 dark:text-slate-400'
+                      : pos
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-rose-600 dark:text-rose-400'
                   }`}
                 >
                   {b.value >= 0 ? '+' : ''}
@@ -176,7 +179,7 @@ export default function FactorCrowdingLab() {
                 {/* Bidirectional zero-centered bar track: positive grows up, negative drops down */}
                 <div className="w-full max-w-14 h-36 flex flex-col bg-slate-200/40 dark:bg-slate-800/40 rounded-lg overflow-hidden p-1">
                   <div className="flex-1 flex items-end justify-center border-b border-slate-400/70 dark:border-slate-500/70">
-                    {pos && (
+                    {!isZero && pos && (
                       <div
                         className={`w-full rounded-t-md transition-all duration-300 ${
                           idx === 4
@@ -190,7 +193,7 @@ export default function FactorCrowdingLab() {
                     )}
                   </div>
                   <div className="flex-1 flex items-start justify-center">
-                    {!pos && (
+                    {!isZero && !pos && (
                       <div
                         className="w-full rounded-b-md transition-all duration-300 bg-rose-500"
                         style={{ height: `${Math.max(8, halfPct)}%` }}

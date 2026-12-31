@@ -11,8 +11,9 @@ export default function MovingAverageLab() {
       {([a, b]) => {
         const fast = (101 + a) / 2;
         const slow = (398 + a) / 5;
-        const delta = Number(fast > slow) - b;
-        return <>快线 {fast.toFixed(2)} · 慢线 {slow.toFixed(2)} · 次日{delta === 0 ? '不交易' : delta > 0 ? '买入一手' : '卖出一手'}</>;
+        const target = Number(fast > slow);
+        const delta = target - b;
+        return <>快线 {fast.toFixed(2)} · 慢线 {slow.toFixed(2)} · 目标仓位 {target} 手 · 次日{delta === 0 ? '不交易' : delta > 0 ? '买入一手' : '卖出一手'}</>;
       }}
     </StudyLab>
   );

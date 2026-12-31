@@ -2,7 +2,7 @@ import { useMemo, useState, useEffect } from 'react';
 import { markLabComplete } from '../../lib/progress';
 
 export default function InventorySkewLab() {
-  const [inventory, setInventory] = useState(8); // -20 .. +20
+  const [inventory, setInventory] = useState(2); // -20 .. +20 (starts non-crossing; drag >= +6 to observe crossing)
   const [sigma, setSigma] = useState(0.6); // volatility
   const [gamma, setGamma] = useState(0.35); // risk aversion
   const [baseHalfSpread, setBaseHalfSpread] = useState(0.15);
@@ -79,7 +79,7 @@ export default function InventorySkewLab() {
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
               <span className="text-slate-500">基础半价差</span>
-              <span className="font-mono font-bold text-sky-500">${baseHalfSpread.toFixed(2)}</span>
+              <span className="font-mono font-bold text-sky-500">{baseHalfSpread.toFixed(2)} 元</span>
             </div>
             <input type="range" min={0.05} max={0.5} step={0.05} value={baseHalfSpread} onChange={(e) => { setBaseHalfSpread(Number(e.target.value)); setTouched(true); }} className="w-full accent-sky-500" />
           </label>
@@ -124,7 +124,7 @@ export default function InventorySkewLab() {
           )}
           {(quote.askCrossesBid || quote.bidCrossesAsk) && (
             <div className="text-amber-700 dark:text-amber-300 font-medium">
-              ⚠️ 穿价提示：当前理论{quote.askCrossesBid ? `卖价 ${quote.ask.toFixed(2)} 已低于市场买一 ${marketBid.toFixed(2)}` : `买价 ${quote.bid.toFixed(2)} 已高于市场卖一 ${marketAsk.toFixed(2)}`}——若直接发普通限价单会瞬间变主动吃单（Taker）并付高费率；若想继续做被动挂单（Post-Only），须将报价夹紧在对手盘外一跳（如 {quote.askCrossesBid ? '100.00' : '100.00'}），或明确转为主动清仓单。
+              ⚠️ 穿价提示：当前理论{quote.askCrossesBid ? `卖价 ${quote.ask.toFixed(2)} 已触及或低于市场买一 ${marketBid.toFixed(2)}` : `买价 ${quote.bid.toFixed(2)} 已触及或高于市场卖一 ${marketAsk.toFixed(2)}`}——若直接发普通限价单会瞬间变主动吃单（Taker）并付高费率；若想继续做被动挂单（Post-Only），须将报价夹紧在对手盘外一跳（{quote.askCrossesBid ? '卖价不低于 100.00' : '买价不高于 100.00'}），或明确转为主动清仓单。
             </div>
           )}
         </div>

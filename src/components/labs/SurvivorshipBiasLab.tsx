@@ -24,7 +24,7 @@ export default function SurvivorshipBiasLab() {
       let boost = 0;
       if (hideDelisted) boost += i >= 2 ? 7.8 : 4.2; // removing bankrupt/delisted losers
       if (lookaheadConstituents) boost += 8.6; // cherry-picking future index winners
-      if (noForwardAdj) boost += i % 2 === 1 ? 6.5 : 3.2; // false "dip-buy" rebound after unadjusted splits
+      if (noForwardAdj) boost += i % 2 === 1 ? 6.5 : 3.2; // look-ahead low-price screen & split-denominator distortion from forward-adjusted prices
 
       fakeNav.push(fakeNav[i] * (1 + (baseRet + boost) / 100));
     }
@@ -117,11 +117,11 @@ export default function SurvivorshipBiasLab() {
           }`}
         >
           <div className="flex items-center justify-between text-xs font-bold">
-            <span>③ 复权处理错误（缺后复权/错用前复权）</span>
+            <span>③ 复权口径误用（前复权低价筛选 / 等额前复权失真）</span>
             <span>{noForwardAdj ? '已开启' : '已关闭'}</span>
           </div>
           <p className="text-[11px] opacity-85 mt-1 m-0!">
-            未用等比后复权/公司行动对齐，把除权送股缺口误当成暴跌抄底点（注意：前复权含未来因子，同样不适合直接回测）。
+            拿前复权历史价筛“低价股”等于提前押中未来多年高送转牛股，等额前复权甚至会出现近零/负分母放大涨幅；回测应按等比后复权算收益、不复权原价+公司行动做撮合。
           </p>
         </button>
       </div>

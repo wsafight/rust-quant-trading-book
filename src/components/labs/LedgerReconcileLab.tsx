@@ -167,7 +167,7 @@ export default function LedgerReconcileLab() {
             </div>
           </div>
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">
-            <div className="text-[11px] font-sans text-slate-500">已实现 / 未实现 PnL</div>
+            <div className="text-[11px] font-sans text-slate-500">已实现 / 未实现 / 累计费</div>
             <div className="mt-1 text-sm font-bold">
               <span className={state.realizedPnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
                 {state.realizedPnl.toFixed(1)}
@@ -175,6 +175,10 @@ export default function LedgerReconcileLab() {
               <span className="text-slate-400"> / </span>
               <span className={unrealized >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
                 {unrealized.toFixed(1)}
+              </span>
+              <span className="text-slate-400"> / </span>
+              <span className="text-amber-600 dark:text-amber-400">
+                ¥{state.feesPaid.toFixed(1)}
               </span>
             </div>
           </div>
@@ -187,7 +191,7 @@ export default function LedgerReconcileLab() {
         </div>
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0b1017] px-4 py-3 text-xs font-mono text-slate-700 dark:text-slate-300 space-y-1">
-          <div>权益恒等校验：Cash + Pos × Mark = <strong>{equityByBook.toFixed(2)}</strong> == Init + Realized + Unrealized − Fees = <strong>{equityByPnl.toFixed(2)}</strong></div>
+          <div>权益恒等校验：Cash + Pos × Mark = <strong>{equityByBook.toFixed(2)}</strong> == Init + Realized + Unrealized − Fees = <strong>{equityByPnl.toFixed(2)}</strong>（累计费用 Fees = {state.feesPaid.toFixed(2)}）</div>
           <div className="text-slate-500 font-sans">{lastNote}</div>
         </div>
       </div>

@@ -112,11 +112,11 @@ export default function CallSpreadLab() {
               </text>
             </g>
           ))}
-          {/* Key strike & breakeven vertical markers */}
+          {/* Key strike & breakeven vertical markers (stagger breakeven label above chart when close to K1/K2) */}
           {[
-            { s: K1, label: 'K₁=100' },
-            { s: breakeven, label: `打平 ${breakeven}` },
-            { s: K2, label: 'K₂=110' },
+            { s: K1, label: 'K₁=100', top: false },
+            { s: breakeven, label: `打平 ${breakeven}`, top: netDebit <= 2.5 || netDebit >= 7.5 },
+            { s: K2, label: 'K₂=110', top: false },
           ].map((m) => (
             <g key={m.label}>
               <line
@@ -128,7 +128,12 @@ export default function CallSpreadLab() {
                 className="text-slate-300 dark:text-slate-700"
                 strokeDasharray="2 3"
               />
-              <text x={toX(m.s)} y={height - 10} textAnchor="middle" className="fill-slate-500 text-[9px] font-mono">
+              <text
+                x={toX(m.s)}
+                y={m.top ? padT - 5 : height - 10}
+                textAnchor="middle"
+                className={`text-[9px] font-mono ${m.top ? 'fill-amber-600 dark:fill-amber-400 font-semibold' : 'fill-slate-500'}`}
+              >
                 {m.label}
               </text>
             </g>

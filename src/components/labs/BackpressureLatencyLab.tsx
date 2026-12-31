@@ -17,16 +17,18 @@ export default function BackpressureLatencyLab() {
     const serviceMs = 1000 / consumerRate;
     const overload = Math.max(0, burstRate - consumerRate);
 
-    // M/M/1-style hockey-stick queueing delay when utilization approaches 100%
-    const subCritUtil = Math.min(0.96, util);
-    const hockeyStickMs = util < 1 ? serviceMs * (subCritUtil / Math.max(0.04, 1 - subCritUtil)) : serviceMs * 24;
+    // Continuous M/M/1-style hockey-stick queueing delay without a flat plateau between 96% and 100%
+    // Bounded at BOUNDED_CAP service times at exact saturation (util = 1.0) so utilization -> overload transitions monotonically.
+    const rawQueueItems = util < 1 ? util / Math.max(1 / (BOUNDED_CAP + 1), 1 - util) : BOUNDED_CAP;
+    const subCritQueueItems = Math.min(BOUNDED_CAP, rawQueueItems);
+    const hockeyStickMs = subCritQueueItems * serviceMs;
 
     if (policy === 'unbounded') {
-      const subCritBacklog = util >= 0.5 ? Math.round(hockeyStickMs / serviceMs) : 0;
+      const subCritBacklog = util >= 0.5 ? Math.max(1, Math.round(subCritQueueItems)) : 0;
       const backlog = overload > 0 ? overload * 3 : subCritBacklog;
       const drainMs = overload > 0 ? (backlog / consumerRate) * 1000 : 0;
-      const p50Ms = serviceMs + hockeyStickMs * 0.45 + drainMs * 0.35;
-      const p99Ms = serviceMs * 2 + hockeyStickMs * 3.2 + drainMs * 0.95;
+      const p50Ms = serviceMs + hockeyStickMs * 0.45 + drainMs * 0.45;
+      const p99Ms = serviceMs * 2 + hockeyStickMs * 2.2 + drainMs * 0.95;
       return {
         util,
         backlog,
@@ -37,19 +39,22 @@ export default function BackpressureLatencyLab() {
         note:
           overload > 0
             ? `无界队列积压 ${backlog} 条（持续洪峰将引发内存飙升/OOM），P99 飙升至 ${p99Ms.toFixed(0)} ms，策略正用过期盘口报价！`
-            : util >= 0.85
-              ? `当前负载率 ${(util * 100).toFixed(0)}% 已逼近 100% 拐点：队列瞬时积压约 ${backlog} 条，排队论「冰球杆效应」已把 P99 顶到 ${p99Ms.toFixed(1)} ms！`
-              : '负载尚在安全裕度内，P50 与 P99 均保持在个位数毫秒。',
+            : util >= 0.999
+              ? `当前负载率达到 100% 饱和临界点：瞬时排队约 ${backlog} 条，任何微小抖动都会引发队列无界积压，P99 已冲至 ${p99Ms.toFixed(1)} ms！`
+              : util >= 0.85
+                ? `当前负载率 ${(util * 100).toFixed(0)}% 已逼近 100% 拐点：队列瞬时积压约 ${backlog} 条，排队论「冰球杆效应」已把 P99 顶到 ${p99Ms.toFixed(1)} ms！`
+                : '负载尚在安全裕度内，P50 与 P99 均保持在个位数毫秒。',
       };
     }
 
     if (policy === 'bounded-block') {
-      const backlog = overload > 0 ? BOUNDED_CAP : Math.min(BOUNDED_CAP, Math.round(hockeyStickMs / serviceMs));
-      const localQueueMs = overload > 0 ? BOUNDED_CAP * serviceMs : hockeyStickMs * 3.2;
+      const backlog = overload > 0 ? BOUNDED_CAP : Math.min(BOUNDED_CAP, Math.round(subCritQueueItems));
+      const localQueueMs = overload > 0 ? BOUNDED_CAP * serviceMs : hockeyStickMs;
       const upstreamQueue = overload > 0 ? Math.max(0, overload * 3 - BOUNDED_CAP) : 0;
       const upstreamDrainMs = (upstreamQueue / consumerRate) * 1000;
-      const p50Ms = serviceMs + Math.min(BOUNDED_CAP * serviceMs * 0.5, hockeyStickMs * 0.45 + (overload > 0 ? BOUNDED_CAP * serviceMs * 0.45 : 0));
-      const p99Ms = serviceMs * 2 + localQueueMs + upstreamDrainMs * 0.9;
+      // Use the same end-to-end observation boundary (local bounded queue + blocked upstream socket buffer) for both P50 and P99.
+      const p50Ms = serviceMs + localQueueMs * 0.5 + upstreamDrainMs * 0.45;
+      const p99Ms = serviceMs * 2 + localQueueMs * (overload > 0 ? 1.0 : 2.2) + upstreamDrainMs * 0.95;
       return {
         util,
         backlog,
@@ -59,14 +64,17 @@ export default function BackpressureLatencyLab() {
         staleAlert: overload > 0 || p99Ms > 50,
         note:
           overload > 0
-            ? `进程内队列在 ${BOUNDED_CAP} 条处封顶（本地排空约 ${localQueueMs.toFixed(0)} ms）并反压阻塞上游读线程，内存不会 OOM 也不会丢消息（适合成交回报）；但被挡在上游 Socket 缓冲区的约 ${upstreamQueue} 条消息仍会把端到端延迟推高到 ${p99Ms.toFixed(0)} ms，行情源可能踢掉慢消费者。`
-            : '有界队列未满，未触发反压阻塞。',
+            ? `进程内队列在 ${BOUNDED_CAP} 条处封顶（本地排空约 ${localQueueMs.toFixed(0)} ms）并反压阻塞上游读线程，内存不会 OOM 也不会丢消息（适合成交回报）；但按端到端边界计入被挡在上游 Socket 缓冲区的 ${upstreamQueue} 条积压后，端到端 P50 约 ${p50Ms.toFixed(0)} ms、P99 达 ${p99Ms.toFixed(0)} ms，行情源可能踢掉慢消费者。`
+            : util >= 0.85
+              ? `负载率 ${(util * 100).toFixed(0)}% 已逼近 100% 拐点，本地队列瞬时积压约 ${backlog} 条，尚未触顶反压。`
+              : '有界队列未满，未触发反压阻塞。',
       };
     }
 
-    // Bounded drop-oldest (Latest-Only): physical lower bound includes draining up to LATEST_CAP items at consumerRate
-    const dropped = overload * 3;
-    const backlog = overload > 0 ? LATEST_CAP : Math.min(LATEST_CAP, Math.max(1, Math.round(util * 6)));
+    // Bounded drop-oldest (Latest-Only): strictly conserve netExcess = backlog + dropped under overload
+    const netExcess = overload * 3;
+    const backlog = overload > 0 ? Math.min(LATEST_CAP, netExcess) : Math.min(LATEST_CAP, Math.max(1, Math.round(util * 6)));
+    const dropped = Math.max(0, netExcess - backlog);
     const drainCapMs = (backlog / consumerRate) * 1000;
     const p50Ms = serviceMs + drainCapMs * 0.35;
     const p99Ms = serviceMs * 1.5 + drainCapMs;
@@ -79,7 +87,7 @@ export default function BackpressureLatencyLab() {
       staleAlert: false,
       note:
         dropped > 0
-          ? `丢弃 ${dropped} 条陈旧帧，P99 稳在 ${p99Ms.toFixed(1)} ms（物理下界 = ${backlog} 条队列 / ${consumerRate} msg/s）。注意：仅 L1 顶档快照可直接覆盖；若为 L2 增量深度流，丢包后必须作废盘口、暂停报价并重拉全量快照（Resync）。`
+          ? `3 秒净超载 ${netExcess} 条：保留最新 ${backlog} 条、丢弃 ${dropped} 条陈旧帧（严格守恒），P99 稳在 ${p99Ms.toFixed(1)} ms（物理下界 = ${backlog} 条队列 / ${consumerRate} msg/s）。注意：仅 L1 顶档快照可直接覆盖（实盘 L1 conflation 常压至 1 槽）；若为 L2 增量深度流，丢包后必须作废盘口、暂停报价并重拉全量快照（Resync）。`
           : '当前无积压丢帧；丢旧保新策略会在洪峰来临时将队列封顶在 16 条内。',
     };
   }, [burstRate, consumerRate, policy]);

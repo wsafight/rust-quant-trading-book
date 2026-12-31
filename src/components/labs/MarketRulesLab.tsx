@@ -26,14 +26,16 @@ export default function MarketRulesLab() {
   const outcomes = useMemo<MarketOutcome[]>(() => {
     if (scenario === 'crash') {
       const aStockNextDayDrop = Math.min(20, dropPct + (dropPct >= 10 ? 3.5 : 1.0));
-      const aStockLoss = PRINCIPAL * (aStockNextDayDrop / 100) + PRINCIPAL * 0.0007;
+      const aStockLoss = PRINCIPAL * (aStockNextDayDrop / 100) + PRINCIPAL * 0.00082; // comm 3bps + stamp 5bps + transfer 0.2bps
       const etfNextDayDrop = Math.min(18, dropPct + (dropPct >= 10 ? 2.5 : 0.8));
       const etfLoss = PRINCIPAL * (etfNextDayDrop / 100) + PRINCIPAL * 0.0002;
       const usSlippage = dropPct >= 15 ? 0.6 : 0.2;
       const usEffective = Math.min(dropPct, stopLossPct + usSlippage);
+      const usActualSlip = Math.max(0, usEffective - stopLossPct);
       const usLoss = PRINCIPAL * (usEffective / 100) + PRINCIPAL * 0.0002;
       const cryptoSlippage = dropPct >= 15 ? 1.1 : 0.45;
       const cryptoEffective = Math.min(dropPct, stopLossPct + cryptoSlippage);
+      const cryptoActualSlip = Math.max(0, cryptoEffective - stopLossPct);
       const cryptoLoss = PRINCIPAL * (cryptoEffective / 100) + PRINCIPAL * 0.0016;
 
       return [
@@ -75,7 +77,12 @@ export default function MarketRulesLab() {
           canExitSameDay: true,
           headline: `假设按模拟退出价结算，亏约 ¥${Math.round(usLoss).toLocaleString()}`,
           lossOrCostYuan: usLoss,
-          detail: dropPct < stopLossPct ? '未触发止损，按期末价模拟卖出。' : `假设在交易时段内跌到 -${stopLossPct}% 时即可立刻卖出（加上约 ${usSlippage.toFixed(1)}% 瞬时滑点，实际亏 -${usEffective.toFixed(1)}%），成功避开后续跌幅。`,
+          detail:
+            dropPct < stopLossPct
+              ? '未触发止损，按期末价模拟卖出。'
+              : usActualSlip <= 0
+                ? `当日最大跌幅恰好触及 -${stopLossPct}% 止损线，按模拟退出价 -${usEffective.toFixed(1)}% 结算（若行情继续下穿仍需承受瞬时滑点）。`
+                : `假设在交易时段内跌到 -${stopLossPct}% 时立刻触发卖出（叠加约 ${usActualSlip.toFixed(1)}% 有效滑点，实际亏 -${usEffective.toFixed(1)}%），避开后续跌幅。`,
           frictionNote: '隐藏坑点：若利空发生在盘后/休市，次日开盘可能直接跳空低开跳过你的止损价；日内权限还要查券商账户规则。',
         },
         {
@@ -86,7 +93,12 @@ export default function MarketRulesLab() {
           canExitSameDay: true,
           headline: `模拟退出（含滑点），亏约 ¥${Math.round(cryptoLoss).toLocaleString()}`,
           lossOrCostYuan: cryptoLoss,
-          detail: dropPct < stopLossPct ? '未触发止损，按期末价模拟卖出。' : `假设全年无休不存在“隔夜停盘”，触发 -${stopLossPct}% 止损后可立即平仓；但暴跌瞬间盘口变薄会产生约 ${cryptoSlippage.toFixed(2)}% 滑点与约 16 bps 来回吃单费（8 bps/边）。`,
+          detail:
+            dropPct < stopLossPct
+              ? '未触发止损，按期末价模拟卖出。'
+              : cryptoActualSlip <= 0
+                ? `当日最大跌幅恰好触及 -${stopLossPct}% 止损线，按 -${cryptoEffective.toFixed(1)}% 结算并另扣约 16 bps 来回吃单费（8 bps/边）。`
+                : `假设全年无休不存在“隔夜停盘”，触发 -${stopLossPct}% 止损后立即平仓（叠加约 ${cryptoActualSlip.toFixed(2)}% 有效滑点至 -${cryptoEffective.toFixed(2)}%，另计约 16 bps 来回吃单费）。`,
           frictionNote: '隐藏坑点：极端插针常发生在凌晨 3 点，不挂自动止损单或程序风控根本来不及反应。',
         },
       ];
@@ -101,7 +113,7 @@ export default function MarketRulesLab() {
     // Over 20 trading days, one pool of capital can buy Day 1, sell+rebuy Day 2..19, and sell Day 20 => at most days - 1 = 19 round trips.
     const aShareMaxTrips = days - 1;
     const aShareFeasibleTrips = Math.min(totalRoundTrips, aShareMaxTrips);
-    const aShareFeeRate = 0.00015 * 2 + 0.0005 + 0.0008; // comm*2 + stamp duty(5bps sell) + spread/slippage
+    const aShareFeeRate = 0.00015 * 2 + 0.0005 + 0.00002 + 0.0008; // comm*2 + stamp duty(5bps sell) + transfer(0.2bps) + spread/slippage
     const aShareCost = PRINCIPAL * aShareFeasibleTrips * aShareFeeRate;
 
     // CN T+0 ETF (bond/cross-border ETF): commission ~1bp each side + spread 3bps
@@ -267,7 +279,7 @@ export default function MarketRulesLab() {
           <label className="block space-y-1.5">
             <div className="flex justify-between text-xs">
               <span className="text-slate-600 dark:text-slate-300 font-medium">
-                10 万本金每天来回买卖次数（连续交易 20 个交易日）
+                每笔固定 10 万名义金额、每天来回买卖次数（连续 20 个交易日，线性累加摩擦）
               </span>
               <span className="font-mono font-bold text-sky-600 dark:text-sky-400">
                 每天 {dailyRoundTrips} 个来回（共 {dailyRoundTrips * 20} 次）

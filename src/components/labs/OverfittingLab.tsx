@@ -17,10 +17,16 @@ export default function OverfittingLab() {
         ? Math.min(0.32, noiseBoost * 0.14)
         : trueEdge * 1.12 + noiseBoost * 0.18;
     const isBestSharpe = regime === 'plateau' ? plateauPeak : trueEdge + noiseBoost;
-    // Out-of-sample suffers shrinkage & transaction/regime decay:
-    // island mode represents a brittle overfit peak (sharp decay even if raw signal has some edge),
-    // while plateau mode retains most of trueEdge.
-    const oosSharpe = regime === 'plateau' ? trueEdge * 0.85 : trueEdge * 0.25 - 0.15;
+    // Out-of-sample suffers shrinkage & selection-bias decay that grows with trial count N:
+    // with trials = 1 (no multiple testing), no spurious negative selection penalty is injected;
+    // as trials grow in island mode, the brittle overfit peak collapses sharply out-of-sample.
+    const overfitPenalty = trials <= 1 ? 0 : Math.min(0.24, noiseBoost * 0.11);
+    const oosSharpe =
+      regime === 'plateau'
+        ? trueEdge * 0.85
+        : trials <= 1
+          ? trueEdge * 0.85
+          : trueEdge * 0.25 - overfitPenalty;
     const falseDiscoveryRisk = (1 - Math.pow(0.95, trials)) * 100;
 
     // 5x5 parameter grid (peak cell always matches isBestSharpe; zero trueEdge never paints a fake green >=0.4)
@@ -108,7 +114,7 @@ export default function OverfittingLab() {
           </div>
 
           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed m-0!">
-            本台用极值分布与示意衰减系数演示原理（非历史估计）：<strong>参数孤岛</strong>模拟的是脆弱窄峰（邻域普遍亏损，样本外大幅回落），<strong>参数高原</strong>模拟的是邻域稳定盈利。把「真实 Alpha」拖到 <strong>0.00</strong>、调参次数拉到 <strong>200 组</strong>，哪怕策略纯属抛硬币，挑出来的“最优参数”样本内夏普也会飙到 <strong>2.3+</strong>！
+            本台用极值分布与示意衰减系数演示原理（非历史估计）：<strong>参数孤岛</strong>模拟的是脆弱窄峰（邻域普遍亏损，随试参次数增多样本外大幅回落），<strong>参数高原</strong>模拟的是邻域稳定盈利。在<strong>参数孤岛模式</strong>下，把「真实 Alpha」拖到 <strong>0.00</strong>、调参次数拉到 <strong>200 组</strong>，哪怕策略纯属抛硬币，挑出来的“最优参数”样本内夏普也会飙到 <strong>2.3+</strong>！
           </p>
         </div>
 

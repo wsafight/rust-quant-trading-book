@@ -141,7 +141,7 @@ export default function OptionsGreeksLab() {
           <div className="mt-1 font-mono text-lg font-bold text-slate-800 dark:text-slate-100">${bs.callPrice.toFixed(2)}</div>
         </div>
         <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-3">
-          <div className="text-[11px] text-slate-500">Delta (Δ)</div>
+          <div className="text-[11px] text-slate-500">单腿期权 Delta (Δ)</div>
           <div className="mt-1 font-mono text-lg font-bold text-sky-600 dark:text-sky-400">{bs.delta.toFixed(3)}</div>
         </div>
         <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-3">

@@ -26,9 +26,9 @@ const CASES: Array<{
     label: '情景 2：执行滑点悄悄恶化',
     verdict: '黄灯：假设执行成本增加',
     verdictClass: 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200',
-    action: '对比「零成本理论收益」和「扣费真实收益」发现差距暴增！问题不在预测模型，而在盘口变薄或大单冲击——应降低换手或改用拆单。',
-    dailyDrift: -0.02,
-    signalIc: '正常（IC = 0.06，但滑点超标 3 倍）',
+    action: '对比「零成本理论收益」和「扣费真实收益」发现差距暴增！本情景模型信号本身与情景 1 完全相同（IC = 0.06），请拉高滑点观察纯执行成本如何吞噬净值——应降低换手或改用拆单。',
+    dailyDrift: 0.05,
+    signalIc: '正常（IC = 0.06，滑点拖累演示）',
   },
   {
     id: 'regime-shift',

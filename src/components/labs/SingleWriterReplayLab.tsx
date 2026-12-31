@@ -77,7 +77,7 @@ export default function SingleWriterReplayLab() {
                   if (next.rwlock && next.single) markLabComplete('lab-single-writer-replay');
                 }
               }}
-              className="rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1 text-xs font-semibold cursor-pointer"
+              className="rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1 text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               单步执行 →
             </button>
