@@ -38,6 +38,7 @@ pnpm dev                         # http://localhost:4321
 ```bash
 pnpm run check                   # Astro 类型、内容校验、Web 回归
 pnpm run check:snippets          # 另需 Rust；编译 MDX 代码卡并验证关键边界
+pnpm run check:study             # 浏览器与 Rust 逐行交叉核对，检查截断和内容变化
 pnpm build && pnpm run check:site
 # 按 GitHub Pages 子路径构建、校验（POSIX shell）
 (export SITE_BASE=/rust-quant-trading-book; pnpm build && pnpm run check:site)
