@@ -293,7 +293,7 @@ test('dashboard counts attempted questions only and targets the actual weak item
   assert.equal(byGroup.reduce((s,g)=>s+g.total,0),200);
   assert.deepEqual(pending.map(t=>t.id),['practice-01']);
   mount('ui/Dashboard',{base:'/book/'});
-  assert.ok(document.querySelector('a[href="/book/review/?group=s1&question=practice-01"]'));
+  assert.ok([...document.querySelectorAll('a')].some(a => a.getAttribute('href') === '/book/review/?group=s1&question=practice-01'));
   assert.match(text(), /已通过/);
   const rows=document.querySelectorAll('tbody tr');
   assert.equal(rows.length,12);

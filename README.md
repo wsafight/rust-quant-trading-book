@@ -36,7 +36,7 @@
 
 ## 本地阅读与验证
 
-从仓库根目录执行。前端使用 Astro、React、MDX 和 Tailwind CSS。Node.js 需满足锁定版本的 Astro 要求（当前 `>=22.23.4`，本地测试使用 Node 24），CI 使用 pnpm 10。Rust 可通过 [rustup](https://rustup.rs/) 安装，根目录工具链为 1.98.0；配套 crate 的最低版本为 1.85.0。首次安装依赖需要网络。
+从仓库根目录执行。前端使用 Astro、React、MDX 和 Tailwind CSS。Node.js 需满足锁定版本的 Astro 要求（当前 `>=22.23.4`，本地测试使用 Node 24），CI 使用 pnpm 10。Rust 可通过 [rustup](https://rustup.rs/) 安装，根目录工具链为 1.101.0；配套 crate 的最低版本为 1.85.0。首次安装依赖需要网络。
 
 ```bash
 pnpm install --frozen-lockfile

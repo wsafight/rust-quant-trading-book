@@ -10,12 +10,18 @@ try {
     'build', '--locked', '--manifest-path', 'code/Cargo.toml', '--message-format=json',
   ], { encoding: 'utf8' });
   const flags = [];
+  const searchDirs = new Set();
   for (const line of output.trim().split('\n')) {
     const { reason, target, filenames } = JSON.parse(line);
-    if (reason !== 'compiler-artifact' || !['serde', 'serde_json', 'tokio'].includes(target.name)) continue;
+    if (reason !== 'compiler-artifact') continue;
+    if (target.name !== 'quant_engine' && (target.kind.includes('lib') || target.kind.includes('proc-macro'))) {
+      for (const file of filenames) searchDirs.add(path.dirname(file));
+    }
+    if (!['serde', 'serde_json', 'tokio'].includes(target.name)) continue;
     const lib = filenames.find((name) => name.endsWith('.rlib'));
-    if (lib) flags.push('-L', `dependency=${path.dirname(lib)}`, '--extern', `${target.name}=${lib}`);
+    if (lib) flags.push('--extern', `${target.name}=${lib}`);
   }
+  for (const depDir of searchDirs) flags.push('-L', `dependency=${depDir}`);
   const source = 'src/content/rust-chapters';
   const modules = fs.readdirSync(source).filter(f => f.endsWith('.mdx')).sort().map(file => {
     const text = fs.readFileSync(path.join(source, file), 'utf8');
