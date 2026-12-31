@@ -8,8 +8,8 @@ subtitle: "用五只股票的排名手算 Rank IC，检查执行滞后"
 readMinutes: 8
 quantFocus: ["Rank IC", "预测标签", "时间对齐"]
 labName: "排名相关实验"
-rustChapterSlug: "r12-ofi-and-pairs"
-rustChapterTitle: "R12：微观结构 OFI 特征与配对单腿状态机"
+rustChapterSlug: "r11-research-fdr"
+rustChapterTitle: "R11：多重检验 FDR 与数值稳定性边界"
 ---
 
 import Term from '../../components/ui/Term';
@@ -51,9 +51,9 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
   client:visible
   question="在 5 只无并列股票的截面测试中，信号排名与下期收益排名仅交换了相邻的两个名次（其余 3 只名次完全一致）。此时五项名次差平方和 Σd² 是多少？"
   options={[
-    { label: "A", text: "2（两位名次各差 1，平方和 1² + (−1)² = 2，Rank IC = +0.9）" },
-    { label: "B", text: "1（只发生了一次交换）" },
-    { label: "C", text: "4（相邻交换产生 2² = 4）" }
+    { label: "A", text: "Σd² = 2（Rank IC = +0.90）" },
+    { label: "B", text: "Σd² = 1（Rank IC = +0.95）" },
+    { label: "C", text: "Σd² = 4（Rank IC = +0.80）" }
   ]}
   correctIndex={0}
   explanation="交换相邻两个名次时，这两只股票的名次差分别为 +1 和 −1，其余为 0，故 Σd² = 1² + (−1)² = 2，代入通式得 Rank IC = 1 − 6×2 / 120 = +0.90。"

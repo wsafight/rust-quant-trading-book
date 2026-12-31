@@ -4,7 +4,7 @@ lessonCode: "07B"
 stage: 3
 stageName: "策略研发与回测防骗"
 title: "为什么必须用程序代替人手？交易心理学与行为偏差量化"
-subtitle: "处置效应与赌徒谬误：为什么你 75% 的单子都赚了钱，最终账户却输给胜率 52% 的冷血规则？"
+subtitle: "处置效应与赌徒谬误：为什么你 70% 以上的单子都赚了钱，最终账户却输给胜率 55% 的冷血规则？"
 readMinutes: 12
 quantFocus:
   - "处置效应：人类天生“赚一点就慌着跑、亏大钱死扛盼回本”"
@@ -37,7 +37,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 在下面的对决台里，面对**完全相同的 60 次交易机会**，试着做这 3 步实验：
 1. 先把两个滑块都拖到 **0%**——此时你的操作完全守纪，比较两条路径的差异是否消失。
 2. 把 **「赚一点就跑」** 和 **「亏钱死扛」** 都拉到 **60% 以上**——盯着下方卡片里的数字：在默认 60%/65% 设置下，你的**表面胜率竟然从冷血程序的 55% 飙升到了 70%**（让你产生“我挺会炒股”的爽感），但最终净值却一路往下掉！
-3. 点右上角开启 **「连亏加倍补仓（赌徒谬误）」**——亲眼看看一轮正常连亏是怎么瞬间把账户砸穿的。
+3. 点右上角开启 **「连亏加倍补仓（赌徒谬误）」**——亲眼看看一轮正常连亏（哪怕只有 4 连亏）是如何把账户净值额外再砸下一截的（实盘若无仓位封顶，更会在单边行情中直接归零）。
 
 <BehavioralBiasLab client:visible />
 
@@ -49,7 +49,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 - **截断盈利、放任亏损**：手动下单前发誓“涨 6% 止盈、跌 4% 止损”，真到盘中涨 2% 手就痒、跌 4% 就手软撤掉止损单。程序没有心跳，到了止损价一毫秒都不会犹豫。
 - **报复性交易（上头）**：刚亏了一笔大钱，情绪上头立刻加大仓位想“一把回本”，结果撞上连亏彻底出局（回想 <LessonLink slug="06c-expectancy">06C 课</LessonLink> 的期望值与 <LessonLink slug="06-quant-math-drawdown-kelly">第 06 课</LessonLink> 的仓位数学）。
-- **事后改剧本**：没有提前写死规则时，每次复盘都能给自己找到借口；只有把条件写成冰冷明确的规则，你才能在接下来的 <LessonLink slug="08-event-driven-backtest-models">第 08 课</LessonLink> 里对策略做严谨的历史回测与统计检验。
+- **事后改剧本**：没有提前写死规则时，每次复盘都能给自己找到借口；只有先在接下来的 <LessonLink slug="08c-moving-average-signal">08C 课</LessonLink> 把想法写成冰冷明确的规则、算清 <LessonLink slug="08d-execution-costs">08D 课</LessonLink> 的换手成本，你才能在 <LessonLink slug="08-event-driven-backtest-models">第 08 课</LessonLink> 与 <LessonLink slug="09-multiple-testing-overfitting">第 09 课</LessonLink> 里做严谨的历史回测与统计检验。
 
 <PredictQuiz
   quizId="07B"

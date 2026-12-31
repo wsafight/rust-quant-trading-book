@@ -16,6 +16,7 @@ rustChapterTitle: "R14：全链路离线闭环与极端故障边界设计"
 ---
 
 import Term from '../../components/ui/Term';
+import LessonLink from '../../components/ui/LessonLink.astro';
 import E2eFaultRecoveryLab from '../../components/labs/E2eFaultRecoveryLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
@@ -73,3 +74,11 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 序号 49 未知，先记录“拒绝：行情断档”。用本轮恢复编号匹配回调，旧轮次的成功不能推进当前状态。重新抓取快照并续接增量，检查时效；等待期间若有新成交或账户变化，再核对账本。最后人工解除急停并记录探测结果。任一步未知就维持锁定。项目采用固定顺序；真实系统还须按场所协议处理并发回调与撤单权限。
 
 </details>
+
+---
+
+## 5. 新手实盘避坑清单
+
+- **断线重连后先查“交易所真实持仓与挂单”，再启动策略**：永远不要用本地崩溃前的缓存状态继续决策（结合 <LessonLink slug="11-oms-state-machine">第 11 课 OMS</LessonLink> 与 <LessonLink slug="12-hard-risk-kill-switch">第 12 课硬风控</LessonLink>）。
+- **平时定期做离线故障演练**：在模拟环境里提前演练断网、漏包和撤单超时，比暴跌夜里临时手忙脚乱可靠一百倍。
+- **区分策略挂单与保护性止损单**：紧急撤单前先确认账户里有哪些用于封顶风险的保护单，避免盲目一键全撤把仓位裸露在极端波动中。

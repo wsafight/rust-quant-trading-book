@@ -81,7 +81,9 @@ export default function Factors() {
       <p>各组下期等权毛收益（%）。对比第二期和第一期：高分组有没有反而落后？</p>
       <Table {...groups} />
       <h2>三、拆开超额收益</h2>
-      <p>{costRule} 各股票贡献（bps）= 偏离百分点 × 下期收益百分数。低配下跌的股票也会贡献正超额。</p>
+      <p>
+        {costRule} 表中各股贡献按简化口径「主动偏离 × 个股收益」拆算（因 Q5 超配与 Q1 低配之和为零，各股相加严格等于总毛超额；若要单独衡量单组相对基准的选股贡献，实务常用 Brinson-Fachler 口径 <code>主动偏离 × (个股收益 − 指数收益)</code>）。
+      </p>
       <Table {...performance} />
       <Delivery
         project="factors"

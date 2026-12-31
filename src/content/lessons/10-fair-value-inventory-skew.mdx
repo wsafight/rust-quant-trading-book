@@ -16,6 +16,7 @@ rustChapterTitle: "R12：微观结构 OFI 特征与配对单腿状态机"
 ---
 
 import Term from '../../components/ui/Term';
+import LessonLink from '../../components/ui/LessonLink.astro';
 import InventorySkewLab from '../../components/labs/InventorySkewLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
@@ -36,8 +37,8 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 这套根据手里压货多少来主动歪斜报价的自救手法，在量化里叫做 <Term client:visible id="inventory-skew">库存偏斜（Inventory Skew）</Term>。
 
 在经典 **Avellaneda-Stoikov** 做市模型里，这套直觉被写成两行极其简洁的公式：
-- **公允价 / 保留价（Reservation Price）**：`r = Mid − q · γ · σ² · (T − t)`。其中 `Mid` 是市场中间价，`q` 是当前库存（正为多头、负为空头），`γ` 是你的风险厌恶系数，`σ` 是市场波动率，`T − t` 是剩余做市时长。手里多头压货越多（`q > 0`），你心里愿意成交的保留价 `r` 就比市场中间价压得越低；
-- **动态半价差**：在基础半价差之上再叠加 `0.5 · γ · σ² · (T − t)`——市场波动 `σ` 越剧烈，自动把买一和卖一拉开得越宽。
+- **公允价 / 保留价（Reservation Price）**：`r = Mid − q · γ · σ² · (T − t)`。其中 `Mid` 是市场中间价，`q` 是当前库存（正为多头、负为空头），`γ` 是你的风险厌恶系数，`σ` 是**算术布朗运动下的绝对价格波动率**（单位为 `元/√时间`，区别于后文百分比年化波动率），`T − t` 是剩余做市时长。手里多头压货越多（`q > 0`），你心里愿意成交的保留价 `r` 就比市场中间价压得越低；
+- **动态半价差（教学简化版）**：在固定的基础半价差之上再叠加 `0.5 · γ · σ² · (T − t)`（原论文流动性项 `(1/γ)ln(1+γ/k)` 也与 `γ` 有关，这里固定为基础半价差以突出波动率效应）——市场波动 `σ` 越剧烈，自动把买一和卖一拉开得越宽。
 
 ## 2. 动手体验：做市商动态报价参数台
 
@@ -71,4 +72,4 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 - **普通交易者也能看懂盘口信号**：当你发现大资金的挂单价整体快速下移，往往说明大户手里货太多急着出清。
 - **永远给库存设硬上限**：不管差价多诱人，一旦压货达到警戒线，必须停止同方向进货。
-- **把做市直觉带进策略与实盘**：理解“用报价引导库存归零”后，你可以结合 <Term client:visible id="adverse-selection">逆向选择</Term> 与后续的实盘系统风控一起看——任何策略光有报价模型还不够，还必须有防重复下单、防断网错账的底座。
+- **把做市直觉与系统风控连成闭环**：理解“用报价引导库存归零”后，回顾前文 <LessonLink slug="02-adverse-selection-markout">第 02 课逆向选择</LessonLink> 以及 Stage 4（<LessonLink slug="11-oms-state-machine">第 11</LessonLink>–<LessonLink slug="16-e2e-fault-recovery">16 课</LessonLink>）学过的实盘系统风控——任何策略光有报价模型还不够，还必须有防重复下单、防断网错账的底座。

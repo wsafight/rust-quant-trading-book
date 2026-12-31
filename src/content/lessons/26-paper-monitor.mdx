@@ -27,7 +27,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 2. 动手体验：盯住「首次触线日」，不要只看期末净值
 
-把纸面账户的 <Term client:visible id="drawdown">回撤</Term> 告警阈值写在看结果之前，逐日拿当日收盘权益对比**此前历史峰值**。拖动下方阈值与模拟费率，找出首次触发告警的日期（注意：实验为便于对照仍展示触线后的原始路径，并未模拟真正停单后改写的净值曲线）：
+把纸面账户的 <Term client:visible id="drawdown">回撤</Term> 告警阈值写在看结果之前，逐日拿当日收盘权益对比**此前历史峰值**。拖动下方阈值与模拟费率，找出首次触发告警的日期；再试着把回撤阈值调高到 `4%` 以上对比“未触线”情形（注意：实验为便于对照仍展示触线后的原始路径，并未模拟真正停单后改写的净值曲线）：
 
 <PaperMonitorLab client:visible />
 
@@ -42,9 +42,9 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
   client:visible
   question="在模拟运行期，基准账本按每边 8 bps 计费，实盘账本因滑点扩大实际每边损耗 20 bps。两者信号与成交量完全一致，累计成交额合计 800 元。单由费率滑点恶化导致的期末权益差额是多少？"
   options={[
-    { label: "A", text: "9.60 元（误把 12 bps 当成 1.2% 计算）" },
-    { label: "B", text: "0.96 元（差额 12 bps × 累计成交额 800 元 = 800 × 0.0012 = 0.96 元）" },
-    { label: "C", text: "1.60 元（按 20 bps 全部计入，未减去基准 8 bps）" }
+    { label: "A", text: "9.60 元（按 1.2% 成本差计算）" },
+    { label: "B", text: "0.96 元（按 12 bps 成本差计算）" },
+    { label: "C", text: "1.60 元（按 20 bps 实盘总费率计算）" }
   ]}
   correctIndex={1}
   explanation="两本账的每边成本差为 20 − 8 = 12 bps（0.0012），乘以相同累计成交额 800 元，差额正好是 0.96 元。若实际缺口明显大于 0.96 元，就必须排查是否发生了漏单、错价或数据断档。"
