@@ -21,7 +21,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 先确认没有改变结果
 
-改动窗口算法前记录测试结果和基准分布，再在相同工具链、输入长度、编译选项下对比。24 行不能代表百万行，放大样本时要控制输入分布、缓存预热和分配次数。Criterion 的耗时估计不能直接解释成线上 P99；后者需要真实负载下带时间戳的端到端样本。
+改动窗口算法前记录测试结果和基准分布，再在相同工具链、输入长度、编译选项下对比。写微基准时要同时防住两类编译器过度优化：用 `std::hint::black_box` 包住输入防止常量折叠；同时确保返回值被消费（Criterion 的 `b.iter(|| ...)` 会自动对闭包返回值再套一层 `black_box`，防止整段计算被死代码消除 DCE 直接删掉）。24 行不能代表百万行，放大样本时要控制输入分布、缓存预热和分配次数。Criterion 的耗时估计不能直接解释成线上 P99；后者需要真实负载下带时间戳的端到端样本。
 
 ## 代码点读：black_box
 
@@ -36,18 +36,25 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
     id: "r21-practice",
     match: 'std::hint::black_box(prices)',
     label: "black_box",
-    plain: "让优化器尽量把输入视为运行时才能知道的值。",
+    plain: "让优化器尽量把输入视为运行时才能知道的值；配合 Criterion 的 b.iter 返回值黑盒保护，防止基准循环被常量折叠或死代码消除。",
     guard: "这只是优化提示，不能代替真实负载或正确性测试。",
-    firstAppearance: false,
+    firstAppearance: true,
   }]}
 />
 
+## 工程检查清单
+
+- **先正确、后加速**：任何性能优化提交都必须先通过全部单元与回归测试，确保输出按位不变。
+- **把解析、计算与堆分配拆开计时**：在循环外准备好固定输入，必要时分别测量“首次分配版”与“复用缓冲区版”。
+- **不把微基准数字当线上 P99**：微基准不覆盖网络抖动、内核调度、锁竞争与 GC/缺页中断，只能用于定位纯 CPU/内存热点。
+
 ## 本地实践
 
-在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)、[code/benches/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/benches/trend.rs)。
+在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)、[code/benches/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/benches/trend.rs)、[code/benches/parse_level.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/benches/parse_level.rs)（单档 `"price,qty"` 解析微基准示例）。
 
 ```bash
 cargo bench --locked --manifest-path code/Cargo.toml --bench trend
+cargo bench --locked --manifest-path code/Cargo.toml --bench parse_level
 ```
 
 分别记录解析和回放的时间区间。尝试复用输出缓冲区，检查前缀一致性后再比较；不要用一次最小值作结论。

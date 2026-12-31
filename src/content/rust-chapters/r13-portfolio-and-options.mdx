@@ -133,13 +133,15 @@ pub fn call_greeks(spot: f64, strike: f64, rate: f64, vol: f64, time_yr: f64) ->
     valid.then_some(())?;
 
     let sqrt_t = time_yr.sqrt();
-    let d1 = ((spot / strike).ln() + (rate + 0.5 * vol * vol) * time_yr) / (vol * sqrt_t);
-    if !d1.is_finite() || !(vol * sqrt_t).is_finite() { return None; }
+    let vol_sqrt_t = vol * sqrt_t;
+    if !vol_sqrt_t.is_finite() || vol_sqrt_t <= 0.0 { return None; }
+    let d1 = ((spot / strike).ln() + (rate + 0.5 * vol * vol) * time_yr) / vol_sqrt_t;
+    if !d1.is_finite() { return None; }
     let pdf = std_norm_pdf(d1);
 
     let greeks = OptionGreeks {
         delta: std_norm_cdf(d1),
-        gamma: pdf / (spot * vol * sqrt_t),
+        gamma: pdf / (spot * vol_sqrt_t),
         vega: spot * pdf * sqrt_t,
     };
     [greeks.delta, greeks.gamma, greeks.vega].into_iter().all(f64::is_finite).then_some(greeks)
@@ -172,13 +174,15 @@ pub fn call_greeks(spot: f64, strike: f64, rate: f64, vol: f64, time_yr: f64) ->
   ]}
 />
 
-核对口径：取现价与执行价 100、年化利率 5%、波动率 20%、剩余一年、无分红，`d1 = 0.35`，Delta 约 0.63683。这里 Vega 对应波动率变化 1.0；除以 100 才对应 1 个百分点。配套引擎假设零利率，比较前应把本例利率也设为零。
-
-## 3. 找 Bug / 架构设计小测验
+核对口径与数值边界：
+- 取现价与执行价 100、年化利率 5%、波动率 20%、剩余一年、无分红，`d1 = 0.35`，Delta 约 0.63683。这里 Vega 对应波动率变化 1.0；除以 100 才对应 1 个百分点。配套引擎假设零利率，比较前应把本例利率也设为零。
+- `std_norm_cdf` 采用 Abramowitz & Stegun 7.1.26 多项式近似，最大绝对误差低于 `1.5e-7`；但在极深虚值尾部（`x <= -8.5`）受双精度下溢影响会直接截断为 `0.0`，极端尾部风控应改用高精度误差函数库（如 `erfc`）。
+- `<const N: usize>` 适合资产篮子规模在编译期固定且不大的场景（如 3–16 类大类资产）；若组合标的数每天动态增减或高达上千只股票，强行用定长数组会导致单态化代码膨胀与栈帧过大，此时应改用切片与带长度校验的动态容器。
+- 同样提醒：`inverse_vol_weights` 是简化版逆波动率加权（仅在各资产两两相关性相等时等价于严格风险平价）；当我们要在给定统一相关系数 `corr` 下衡量组合真实波动率时，配套源码 `code/src/portfolio.rs` 提供了 `portfolio_vol_uniform_corr`，并且会自动拦截破坏半正定性的非法相关系数（`corr < -1.0 / (N - 1)`）。
 
 ## 工程作业：etf_grid_minimizes_volatility_under_cap
 
-给定三种 ETF 的波动率 `[0.20, 0.06, 0.15]`，共同相关 0.15。只允许 5 个百分点的整数步长，单项上限 60%，写两层循环寻找最低波动方案。
+给定三种 ETF 的波动率 `[0.20, 0.06, 0.15]`，共同相关 0.15（满足 3 资产半正定下界 `-0.5`）。只允许 5 个百分点的整数步长，单项上限 60%，写两层循环调用 `portfolio_vol_uniform_corr` 寻找最低波动方案。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml --test project_workbook etf_grid_minimizes_volatility_under_cap -- --exact
@@ -190,6 +194,8 @@ cargo test --locked --manifest-path code/Cargo.toml --test project_workbook etf_
 在 [code/tests/project_workbook.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/tests/project_workbook.rs) 中查找同名函数。第三项由 `100−股票−债券` 决定，用有符号整数先检查是否在 0–60 内，再除以 100 转为权重。逐组调用 `portfolio_vol_uniform_corr`，按波动率比较，得到 `[15, 60, 25]`。逆波动率归一化不是同一个优化目标。 检查输出中的 `1 passed`，不是仅看进程是否成功。
 
 </details>
+
+## 3. 找 Bug / 架构设计小测验
 
 <PredictQuiz
   quizId="R13"

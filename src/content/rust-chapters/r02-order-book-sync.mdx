@@ -187,16 +187,16 @@ impl OrderBook {
 
 ## 4. 工程检查清单
 
-- **用 `BTreeMap` 替代无序哈希表维护价位档**：`last_key_value()` 取买一、`first_key_value()` 取卖一，兼顾有序性与深度扫描效率。
+- **用 `BTreeMap` 替代无序哈希表维护价位档**：`last_key_value()` 取买一、`first_key_value()` 取卖一，兼顾有序性与深度扫描效率；若进入超低延迟高频场景且价格网格稠密，可进一步演化为固定步长连续数组 + 缓存最优买卖价索引，减少树节点堆分配并提升 CPU 缓存局部性。
 - **数量归零必须彻底 `remove` 档位**：绝不能在盘口中保留 `qty == 0` 的空价位，否则买一/卖一会被空档位污染。
 - **断档与倒挂一律触发不可逆作废**：把 `valid = false` 作为硬闸门，只有完整快照（Snapshot）才能重新激活盘口。
 
 ## 5. 本地实践：断档恢复
 
-配套源码：[code/src/order_book.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/order_book.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+配套源码：[code/src/order_book.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/order_book.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。完整工程在此基础上使用强类型 `PriceTicks` 作为键、支持批量区间 `Delta { first_sequence, last_sequence }`，并区分了结构有效（`is_valid()`）与双边可交易（`is_tradable()`）。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml --test trading_boundaries sequence_gap
 ```
 
-练习：把期望序号 102 改为 103，记录失效后哪些查询仍安全，再用新快照恢复。
+练习：阅读 `code/tests/trading_boundaries.rs` 中的 `sequence_gap_invalidates_book_until_snapshot`（快照序号为 10，增量直接跳到 12，期望序号为 11），记录盘口失效后 `is_valid()`、`best_bid()` 与后续增量的返回结果，再尝试追加一份更高序号的新快照将其恢复。

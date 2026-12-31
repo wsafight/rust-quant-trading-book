@@ -23,26 +23,58 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 移入 107、移出 100 后，窗口和从 502 变为 509。滑动和每次只需一次加减；EMA 用 `新值 = α × 观测 + (1 − α) × 旧值`，没有硬截断，必须约定初始值。标准差描述离散度，样本估计分母用 n−1。大数相减易丢精度，可用两遍计算作为参考。配套信号直接比较整数和的交叉乘积，不需要浮点除法。
 
-## 代码点读：切片窗口
+## 代码点读：切片窗口、EMA 与两遍标准差
 
 <AnnotatedCode
   client:visible
-  title="明确预热期与窗口边界"
+  title="明确预热期与窗口边界：SMA / EMA / 样本标准差"
   filePath="独立教学示例 · R16"
   code={`pub fn sma(last: &[i64], n: usize) -> Option<f64> {
     if n == 0 || last.len() < n { return None; }
     let window = &last[last.len() - n..];
     Some(window.iter().map(|&p| p as f64).sum::<f64>() / n as f64)
+}
+
+pub fn ema(prices: &[i64], alpha: f64) -> Option<f64> {
+    if prices.is_empty() || !alpha.is_finite() || alpha <= 0.0 || alpha > 1.0 {
+        return None;
+    }
+    let mut acc = prices[0] as f64;
+    for &p in &prices[1..] {
+        acc = alpha * (p as f64) + (1.0 - alpha) * acc;
+    }
+    acc.is_finite().then_some(acc)
+}
+
+pub fn sample_std(last: &[i64], n: usize) -> Option<f64> {
+    if n < 2 || last.len() < n { return None; }
+    let mean = sma(last, n)?;
+    let window = &last[last.len() - n..];
+    let var = window
+        .iter()
+        .map(|&p| {
+            let d = p as f64 - mean;
+            d * d
+        })
+        .sum::<f64>()
+        / (n - 1) as f64;
+    (var.is_finite() && var >= 0.0).then(|| var.sqrt())
 }`}
   annotations={[{
     id: "r16-practice",
     match: '&last[last.len() - n..]',
     label: "切片窗口",
-    plain: "借用最近 n 项，右端包含最后一个已知收盘。",
-    guard: "长度检查先于减法，避免短历史下的下溢。",
+    plain: "借用最近 n 项，右端包含最后一个已知收盘；sma、ema 与两遍 sample_std 都在入口校验预热期与平滑系数边界。",
+    guard: "长度检查先于减法，避免短历史下的下溢；两遍标准差先减均值再平方，避免 ∑x² - n·mean² 的大数相消误差。",
     firstAppearance: false,
   }]}
 />
+
+## 工程检查清单
+
+- **预热期一律返回 `None`**：绝不用 `0` 或局部短窗口凑数，避免在样本不足时发出虚假信号。
+- **EMA 必须写明初始值与平滑系数口径**：`alpha = 2 / (N + 1)` 且以首日收盘初始化，还是以首段 SMA 初始化，必须在研究文档中固化。
+- **先写切片参考实现，再做 O(1) 增量优化**：用简单无状态切片版作为测试基准，对拍增量滑动窗口，杜绝浮点漂移累积。
 
 ## 本地实践
 

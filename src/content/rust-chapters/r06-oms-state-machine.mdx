@@ -33,7 +33,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 Rust 的带数据枚举（Algebraic Data Types）加上编译器强制的 `match` 穷尽检查，加上按值转移所有权（Move），天生就是写 OMS 状态机的神器。
 
-下方是独立讲解枚举与所有权的简化示例，不是完整 OMS：它省略成交键、撤单在途和错误返回，也不处理撤单后的迟到成交。完整状态机只忽略相同成交键且数量相同的重传；同键不同数量必须报告冲突，不能当作合法重传。撤单后的新成交仍须补记数量，超额成交必须报错，不能用饱和加法掩盖。
+下方是独立讲解枚举与所有权的简化示例，不是完整 OMS：它省略成交键、撤单在途状态，也不处理撤单后的迟到成交；完整工程 `code/src/oms.rs` 为了方便统一读取字段与执行键去重，采用扁平 `struct Order` + `OrderStatus` + `reduce()` 写法。完整状态机只忽略相同成交键且数量相同的重传；同键不同数量必须报告冲突，不能当作合法重传。撤单后的新成交仍须补记数量，而任何超额成交或零数量成交都必须返回 `Err` 拒绝，绝不能用饱和加法掩盖。
 
 <AnnotatedCode
   client:visible
@@ -56,45 +56,66 @@ pub enum OrderEvent {
 }
 
 impl OrderState {
-    pub fn apply(self, event: OrderEvent) -> Self {
+    pub fn apply(self, event: OrderEvent) -> Result<Self, &'static str> {
         match (self, event) {
-            // 终态单调不回退：忽略任何迟到事件
-            (s @ OrderState::Filled { .. }, _) | (s @ OrderState::Canceled { .. }, _) => s,
+            // 终态单调不回退：忽略任何迟到事件（本简化模型不处理撤单后补记新成交）
+            (s @ OrderState::Filled { .. }, _) | (s @ OrderState::Canceled { .. }, _) => Ok(s),
 
-            // 正常 Ack：待确认 -> 活跃
+            // PendingNew 的全部 4 种事件显式穷尽
             (OrderState::PendingNew { orig_qty }, OrderEvent::Ack) => {
-                OrderState::Live { orig_qty, filled_qty: 0 }
+                Ok(OrderState::Live { orig_qty, filled_qty: 0 })
             }
-            // 乱序吸收：成交比 Ack 先到，直接推进进度
+            // 乱序吸收：成交比 Ack 先到，直接推进并拦截超额成交
             (OrderState::PendingNew { orig_qty }, OrderEvent::Fill { qty }) => {
-                if qty >= orig_qty {
-                    OrderState::Filled { orig_qty }
+                if qty == 0 {
+                    return Err("zero fill");
+                }
+                if qty > orig_qty {
+                    return Err("overfill");
+                }
+                if qty == orig_qty {
+                    Ok(OrderState::Filled { orig_qty })
                 } else {
-                    OrderState::Live { orig_qty, filled_qty: qty }
+                    Ok(OrderState::Live { orig_qty, filled_qty: qty })
                 }
             }
             // 超时锁死为 Uncertain，绝不当成 Canceled
             (OrderState::PendingNew { orig_qty }, OrderEvent::Timeout) => {
-                OrderState::Uncertain { orig_qty, filled_qty: 0 }
+                Ok(OrderState::Uncertain { orig_qty, filled_qty: 0 })
+            }
+            // 乱序吸收：撤单确认先于新单确认到达
+            (OrderState::PendingNew { .. }, OrderEvent::Canceled) => {
+                Ok(OrderState::Canceled { filled_qty: 0 })
+            }
+
+            // Live / Uncertain 的全部 4 种事件显式穷尽（不写兜底通配符，保持编译器穷尽检查）
+            (OrderState::Live { orig_qty, filled_qty }, OrderEvent::Ack)
+            | (OrderState::Uncertain { orig_qty, filled_qty }, OrderEvent::Ack) => {
+                Ok(OrderState::Live { orig_qty, filled_qty })
             }
             (OrderState::Live { orig_qty, filled_qty }, OrderEvent::Fill { qty })
             | (OrderState::Uncertain { orig_qty, filled_qty }, OrderEvent::Fill { qty }) => {
-                let total = filled_qty.saturating_add(qty);
-                if total >= orig_qty {
-                    OrderState::Filled { orig_qty }
+                if qty == 0 {
+                    return Err("zero fill");
+                }
+                let total = filled_qty.checked_add(qty).ok_or("overfill")?;
+                if total > orig_qty {
+                    return Err("overfill");
+                }
+                if total == orig_qty {
+                    Ok(OrderState::Filled { orig_qty })
                 } else {
-                    OrderState::Live { orig_qty, filled_qty: total }
+                    Ok(OrderState::Live { orig_qty, filled_qty: total })
                 }
             }
-            (OrderState::Live { orig_qty, filled_qty }, OrderEvent::Timeout) => {
-                OrderState::Uncertain { orig_qty, filled_qty }
+            (OrderState::Live { orig_qty, filled_qty }, OrderEvent::Timeout)
+            | (OrderState::Uncertain { orig_qty, filled_qty }, OrderEvent::Timeout) => {
+                Ok(OrderState::Uncertain { orig_qty, filled_qty })
             }
             (OrderState::Live { filled_qty, .. }, OrderEvent::Canceled)
             | (OrderState::Uncertain { filled_qty, .. }, OrderEvent::Canceled) => {
-                OrderState::Canceled { filled_qty }
+                Ok(OrderState::Canceled { filled_qty })
             }
-            // 重复 Ack 或无影响事件：保持原状态
-            (state, OrderEvent::Ack | OrderEvent::Timeout | OrderEvent::Canceled) => state,
         }
     }
 }`}
@@ -109,15 +130,15 @@ impl OrderState {
     },
     {
       id: 'r06-move-self',
-      match: 'pub fn apply(self, event: OrderEvent) -> Self',
+      match: "pub fn apply(self, event: OrderEvent) -> Result<Self, &'static str>",
       label: '所有权 Move 防误用',
-      plain: '方法签名吃掉旧状态 self（按值转移所有权），再返回新状态 Self。调用完之后，旧状态变量在编译期直接失效。',
-      guard: '防止代码里不小心同时保留着一份旧状态副本和一份新状态，避免拿过期状态去做风控或重复触发转移。',
+      plain: '方法签名吃掉旧状态 self（按值转移所有权），合法转移返回 Ok(Self)，检测到超额成交或零成交返回 Err。调用完之后，旧状态变量在编译期直接失效。',
+      guard: '防止代码里同时保留旧状态副本和新状态，并在超额成交等脏回报到达时立刻报错，绝不用 saturating_add 静默吞掉多出的成交量。',
       firstAppearance: true,
     },
     {
       id: 'r06-terminal-mono',
-      match: '(s @ OrderState::Filled { .. }, _) | (s @ OrderState::Canceled { .. }, _) => s,',
+      match: '(s @ OrderState::Filled { .. }, _) | (s @ OrderState::Canceled { .. }, _) => Ok(s),',
       label: '单调终态不变量',
       plain: '只要订单进入 Filled 或 Canceled，无论后面再收到什么迟到的 Ack 或 Timeout，都原样返回自身，绝不回退。',
       guard: '彻底免疫网络乱序导致的“已成交订单被迟到回报复活成 Live 状态”的幽灵单故障。',
@@ -127,7 +148,7 @@ impl OrderState {
       id: 'r06-exhaustive-match',
       match: 'match (self, event)',
       label: 'match 穷尽检查',
-      plain: '把（当前状态, 输入事件）组成元组做模式匹配。今后只要新增一种状态（如 PendingCancel）或新事件，编译器会列出所有漏处理分支。',
+      plain: '把（当前状态, 输入事件）组成元组做显式模式匹配，非终态不写兜底通配符。今后只要新增一种状态（如 PendingCancel）或新事件，编译器就会列出所有漏处理分支。',
       guard: '把“忘了写某个状态分支”这种只有实盘极端乱序才踩中的隐蔽 Bug，提前变成编译报错。',
       firstAppearance: true,
     },
@@ -158,7 +179,7 @@ impl OrderState {
 
 - **超时绝不等价于撤单或失败**：任何未收到终态回执的超时单必须标为 `Uncertain`，禁止策略自动重试补单。
 - **允许乱序推进，严禁终态回退**：`PendingNew` 可直接吸收 `Fill`；一旦进入 `Filled` 或 `Canceled`，对一切迟到事件免疫。
-- **用所有权消费旧状态**：`apply(self, event) -> Self` 配合穷尽 `match`，把状态机遗漏留在编译期。
+- **用所有权消费旧状态**：`apply(self, event) -> Result<Self, _>` 配合无兜底通配符的穷尽 `match`，把状态机分支遗漏留在编译期，并把超额成交在运行时显式拒收。
 
 ## 5. 本地实践：乱序回报
 

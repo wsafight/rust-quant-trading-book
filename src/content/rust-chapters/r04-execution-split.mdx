@@ -55,19 +55,21 @@ pub fn build_schedule(total_qty: u64, strategy: SplitStrategy<'_>) -> Option<Vec
             Some(plan)
         }
         SplitStrategy::Vwap { volume_weights } if !volume_weights.is_empty() => {
-            let weight_sum: u64 = volume_weights.iter().sum();
+            let weight_sum: u128 = volume_weights
+                .iter()
+                .try_fold(0u128, |acc, &w| acc.checked_add(u128::from(w)))?;
             if weight_sum == 0 {
                 return None;
             }
             let mut plan = Vec::with_capacity(volume_weights.len());
+            let mut cum_weight = 0u128;
             let mut allocated = 0u64;
-            for (idx, &w) in volume_weights.iter().enumerate() {
-                let qty = if idx + 1 == volume_weights.len() {
-                    total_qty - allocated
-                } else {
-                    (total_qty * w) / weight_sum
-                };
-                allocated += qty;
+            for &w in volume_weights {
+                cum_weight += u128::from(w);
+                let target = u128::from(total_qty).checked_mul(cum_weight)? / weight_sum;
+                let target = u64::try_from(target).ok()?;
+                let qty = target - allocated;
+                allocated = target;
                 plan.push(qty);
             }
             Some(plan)
@@ -88,15 +90,15 @@ pub fn build_schedule(total_qty: u64, strategy: SplitStrategy<'_>) -> Option<Vec
       id: 'r04-rem-dist',
       match: 'for slot in plan.iter_mut().take(rem)',
       label: '整数拆单防余数丢失',
-      plain: '先把 total_qty 整除后的余数 rem 逐个 +1 分摊给前 rem 个时间片，VWAP 则把尾差全量收口到最后一片。',
-      guard: '数学上严格保证 plan.iter().sum() == total_qty，既不会少买留尾巴，也不会四舍五入买超。',
+      plain: 'TWAP 把整除后的余数 rem 逐个 +1 分摊给前 rem 个时间片；VWAP 则在 u128 受检算术下按累计目标量 target = (total_qty * cum_weight) / weight_sum 差分分配，避免把全部取整误差堆到最后一片造成尾部畸变。',
+      guard: '数学上严格保证 plan.iter().sum() == total_qty，既不会少买、买超或 u64 乘法溢出，也不会在尾盘突然甩出百倍异常大单。',
       firstAppearance: true,
     },
     {
       id: 'r04-slice-iter',
-      match: 'volume_weights.iter().enumerate()',
+      match: 'for &w in volume_weights',
       label: '切片窗口迭代',
-      plain: '直接零拷贝遍历借用的权重切片 &[u64]，enumerate() 同时提供索引 idx 和元素引用，无需手写易越界的下标循环。',
+      plain: '直接零拷贝遍历借用的权重切片 &[u64]，无需手写易越界的下标循环，配合 try_fold 受检求和防止大权重溢出。',
       guard: '消除数组越界 panic 风险，且在热路径上不额外拷贝历史成交量曲线数组。',
       firstAppearance: true,
     },
@@ -130,19 +132,19 @@ pub struct ParentOrder {
 
 impl ParentOrder {
     pub fn available_to_release(&self) -> u64 {
-        let committed: u64 = self.children.iter().map(|c| match c.status {
-            ChildStatus::Working | ChildStatus::PendingCancel => c.orig_qty,
-            ChildStatus::Filled | ChildStatus::Canceled => c.filled_qty,
+        let committed: u128 = self.children.iter().map(|c| match c.status {
+            ChildStatus::Working | ChildStatus::PendingCancel => u128::from(c.orig_qty),
+            ChildStatus::Filled | ChildStatus::Canceled => u128::from(c.filled_qty),
         }).sum();
-        self.target_qty.saturating_sub(committed)
+        u128::from(self.target_qty).saturating_sub(committed) as u64
     }
 }`}
   annotations={[
     {
       id: 'r04-capacity-invariant',
-      match: 'ChildStatus::Working | ChildStatus::PendingCancel => c.orig_qty,',
+      match: 'ChildStatus::Working | ChildStatus::PendingCancel => u128::from(c.orig_qty),',
       label: '容量不变量',
-      plain: '用 match 模式把 Working 和 PendingCancel 归为同一类：只要撤单还没被交易所终态确认，该子单就按原始委托量 orig_qty 全额占坑。',
+      plain: '用 match 模式把 Working 和 PendingCancel 归为同一类：只要撤单还没被交易所终态确认，该子单就按原始委托量 orig_qty 全额占坑，并升维到 u128 求和防止累计溢出。',
       guard: '彻底封死“撤单在途期间重发补单，结果原单与补单双双成交导致父单超买”的经典实盘事故。',
       firstAppearance: true,
     },
@@ -177,7 +179,7 @@ impl ParentOrder {
 
 ## 5. 本地实践：撤单竞态
 
-配套源码：[code/src/execution.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/execution.rs)、[code/examples/parent_execution.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/parent_execution.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+配套源码：[code/src/execution.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/execution.rs)、[code/examples/parent_execution.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/parent_execution.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。注意 `code/src/execution.rs` 聚焦于父单在途容量守恒与子单状态生命周期，不包含上方的 TWAP/VWAP 静态拆单表生成函数。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml pending_cancel_still_consumes

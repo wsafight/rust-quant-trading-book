@@ -41,8 +41,9 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
   filePath="交易所协议适配层"
   code={`use serde::Deserialize;
 
+// 线上解析默认容忍交易所向后兼容新增字段（如 "e": "depthUpdate"），不加 #[serde(deny_unknown_fields)]；
+// 严格字段漂移检测应放在离线样本 schema 审计脚本中，避免交易所加一个统计字段就导致线上断流。
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct VenueDepthFrame {
     #[serde(rename = "u")]
     pub update_id: u64,
@@ -59,9 +60,9 @@ pub fn decode_depth_frame(raw_json: &str) -> Result<VenueDepthFrame, serde_json:
     {
       id: "r08-deny-unknown",
       match: "#[serde(deny_unknown_fields)]",
-      label: "deny_unknown_fields",
-      plain: "告诉 serde：只要 JSON 里出现结构体未声明的多余字段，反序列化就直接报错，而不是默默忽略。",
-      guard: "当交易所悄悄新增影响语义的字段（如盘口重置标记、快照版本号）时，离线固定样本回归会第一时间报警，防止旧解析器带病上线。",
+      label: "慎重使用 deny_unknown_fields",
+      plain: "在协议结构体上开启 #[serde(deny_unknown_fields)] 会让任何未声明的 JSON 字段直接导致反序列化失败。交易所常会向后兼容地新增辅助字段（如 Binance 的 \"e\": \"depthUpdate\"）。",
+      guard: "线上实时解码器应默认容忍未知附加字段以防行情中断，把“是否出现新字段”的严格告警放在离线固定样本回归测试中完成。",
       firstAppearance: true,
     },
     {
@@ -101,7 +102,15 @@ pub fn parse_fixed_ticks(raw: &str, scale: u8) -> Result<i64, ParseTickError> {
     if s.is_empty() || s.starts_with('-') {
         return Err(ParseTickError::EmptyOrInvalidChar);
     }
-    let (int_part, frac_part) = s.split_once('.').unwrap_or((s, ""));
+    let (int_part, frac_part) = match s.split_once('.') {
+        Some((i, f)) => {
+            if i.is_empty() || f.is_empty() {
+                return Err(ParseTickError::EmptyOrInvalidChar);
+            }
+            (i, f)
+        }
+        None => (s, ""),
+    };
     let mut acc: i64 = 0;
 
     for b in int_part.bytes() {
@@ -144,7 +153,7 @@ pub fn parse_fixed_ticks(raw: &str, scale: u8) -> Result<i64, ParseTickError> {
       id: "r08-split-once",
       match: "s.split_once('.')",
       label: "split_once('.')",
-      plain: "按第一个小数点把字符串拆成整数段和小数段；若没有小数点，unwrap_or 返回原串与空小数段。",
+      plain: "按第一个小数点把字符串拆成整数段和小数段；一旦出现小数点，整数段和小数段都必须非空，直接拒收 \".\"、\".5\" 或 \"10.\" 这类畸形串。",
       guard: "如果字符串里有多个小数点（如 \"10.2.3\"），第二个点会落进 frac_part，随后立刻被 is_ascii_digit() 拦截，零额外正则开销。",
       firstAppearance: true,
     },
@@ -195,8 +204,8 @@ pub fn parse_fixed_ticks(raw: &str, scale: u8) -> Result<i64, ParseTickError> {
 
 ## 4. 工程检查清单
 
-- **协议层绝不泄漏到核心引擎**：用 `#[serde(rename)]` 和 `#[serde(deny_unknown_fields)]` 把交易所字段命名差异与协议变更拦截在最外层。
-- **解析全程零 `f64`**：价格与数量字符串直接按字节流转成定点整数刻度，配合 `checked_mul` / `checked_add` 防止溢出回绕。
+- **协议层绝不泄漏到核心引擎**：用 `#[serde(rename)]` 和 `[String; 2]` 定长数组把交易所字段差异与畸形档位拦截在最外层；线上解码容忍向后兼容新增字段，离线回归审计新字段变更。
+- **解析全程零 `f64`**：价格与数量字符串直接按字节流转成定点整数刻度，拒收 `"."`、`".5"`、`"10."` 等残缺数字格式，并配合 `checked_mul` / `checked_add` 防止溢出回绕。
 - **尾随零宽容、非零超精度零容忍**：把各类真实与畸形报文沉淀为离线固定样本回归集，避免依赖实盘环境肉眼排错。
 
 ## 5. 本地实践：小数精度

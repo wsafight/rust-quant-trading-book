@@ -9,7 +9,7 @@ readMinutes: 14
 rustConcepts:
   - "BinaryHeap<Reverse>"
   - "元组 Ord 全序"
-  - "所有权独占无锁"
+  - "所有权独占（单写者）"
   - "时钟单调校验"
 engineeringGoal: "设计按全序键排序的事件回放器，拒绝时钟倒退与重复事件键"
 quantLessonSlug: "14-single-writer-replay"
@@ -26,7 +26,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 1. **竞态与不可复现（Heisenbug）**：同一微秒内，“一笔撤单回报”和“一笔新盘口快照”到达的线程调度顺序完全随机。昨天实盘亏了一笔钱，今天把同样的日志再跑一遍，因为锁竞争顺序变了，Bug 竟然复现不出来。
 2. **回放堆排序失真**：离线回放多路事件（行情、回报、定时器）时，如果只按 `ts_ns` 排序，两个时间戳完全相同的事件出队顺序是不确定的；更糟的是，如果上游日志出现时钟倒退（新事件比已处理事件还早）或者重复写入了同一条事件键，普通循环会默默重复记账。
 
-专业量化引擎的解法反直觉却极其优雅：**放弃多线程共享状态锁，采用单写者（Single-Writer）独占所有权**。所有外部 I/O 线程只负责把事件推进有界队列，唯一的主循环按**严格全序键（Total Order Key）**从最小堆依次取出事件并驱动状态机——没有锁竞争，且给定同一份事件流，跑一万次的结果按位完全一致。
+专业量化引擎的解法反直觉却极其优雅：**放弃多线程共享状态锁，采用单写者（Single-Writer）线程封闭与所有权独占**。所有外部 I/O 线程只负责把事件推进有界通道（跨线程入队仍通过通道完成），唯一的主循环独占状态机并按**严格全序键（Total Order Key）**从最小堆依次取出事件驱动状态转移——核心状态内部彻底消除共享可变状态与锁竞争（注意这是线程封闭，而非基于原子指令的 lock-free 并发），且给定同一份事件流，跑一万次的结果按位完全一致。
 
 ## 2. 核心 Rust 设计与在线语法点读
 
@@ -36,7 +36,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
   client:visible
   title="单写者全序回放引擎：最小堆 + 单调性防线"
   filePath="单写者回放范式"
-  code={`use std::cmp::Reverse;
+  code={`use std::cmp::{Ordering, Reverse};
 use std::collections::BinaryHeap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -52,12 +52,34 @@ pub enum ReplayError {
     DuplicateEventKey(EventKey),
 }
 
+struct QueuedEvent<E> {
+    key: EventKey,
+    event: E,
+}
+
+impl<E> PartialEq for QueuedEvent<E> {
+    fn eq(&self, other: &Self) -> bool {
+        self.key == other.key
+    }
+}
+impl<E> Eq for QueuedEvent<E> {}
+impl<E> PartialOrd for QueuedEvent<E> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+impl<E> Ord for QueuedEvent<E> {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.key.cmp(&other.key)
+    }
+}
+
 pub struct SingleWriterReplayer<E> {
-    queue: BinaryHeap<Reverse<(EventKey, E)>>,
+    queue: BinaryHeap<Reverse<QueuedEvent<E>>>,
     last_dispatched: Option<EventKey>,
 }
 
-impl<E: Ord> SingleWriterReplayer<E> {
+impl<E> SingleWriterReplayer<E> {
     pub fn push(&mut self, key: EventKey, event: E) -> Result<(), ReplayError> {
         if let Some(last) = self.last_dispatched {
             if key < last {
@@ -67,12 +89,12 @@ impl<E: Ord> SingleWriterReplayer<E> {
                 return Err(ReplayError::DuplicateEventKey(key));
             }
         }
-        self.queue.push(Reverse((key, event)));
+        self.queue.push(Reverse(QueuedEvent { key, event }));
         Ok(())
     }
 
     pub fn next_event(&mut self) -> Result<Option<(EventKey, E)>, ReplayError> {
-        let Some(Reverse((key, event))) = self.queue.pop() else {
+        let Some(Reverse(QueuedEvent { key, event })) = self.queue.pop() else {
             return Ok(None);
         };
         if let Some(last) = self.last_dispatched {
@@ -92,13 +114,13 @@ impl<E: Ord> SingleWriterReplayer<E> {
       id: "r09-tuple-ord",
       match: "#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]",
       label: "派生全序 Ord",
-      plain: "Rust 自动按字段声明顺序生成字典序比较：先比 ts_ns，再比 source_rank（如回报优先于行情），最后比 seq 序号。",
+      plain: "Rust 自动按字段声明顺序生成字典序比较：先比 ts_ns，再比 source_rank（如回报优先于行情），最后比 seq 序号；再通过 QueuedEvent<E> 仅按 key 比较，让事件负载 E 无需实现 Ord（即便包含 f64 也能入堆）。",
       guard: "消灭“同一纳秒两条事件谁先执行”的随机性，把多路并发事件压平成一条数学上唯一的全序时间线。",
       firstAppearance: true,
     },
     {
       id: "r09-binary-heap-reverse",
-      match: "BinaryHeap<Reverse<(EventKey, E)>>",
+      match: "BinaryHeap<Reverse<QueuedEvent<E>>>",
       label: "BinaryHeap<Reverse>",
       plain: "标准库 BinaryHeap 默认是大顶堆；套一层 Reverse 包装后，比较方向反转，自动变成每次弹出最小 EventKey 的小顶堆。",
       guard: "以 O(log N) 复杂度按时间先后归并多路事件流，无需每插入一条就全量排序。",
@@ -107,9 +129,9 @@ impl<E: Ord> SingleWriterReplayer<E> {
     {
       id: "r09-mut-self-owner",
       match: "&mut self",
-      label: "所有权独占无锁",
-      plain: "在 Rust 借用规则下，持有 &mut self 意味着此刻全程序只有当前循环能读写队列与账本状态，编译器静态禁止其他线程并发修改。",
-      guard: "彻底移除 Mutex / RwLock 的锁竞争与死锁风险，既提升微秒级吞吐，又让单写者不变量由编译器担保。",
+      label: "所有权独占（单写者）",
+      plain: "在 Rust 借用规则下，持有 &mut self 意味着此刻全程序只有当前循环能读写队列与账本状态，编译器静态禁止其他线程并发修改（线程封闭，而非原子无锁并发）。",
+      guard: "把核心状态机的锁竞争与死锁风险彻底移出业务热路径，由编译器担保单写者不变量。",
       firstAppearance: false,
     },
     {
@@ -123,7 +145,7 @@ impl<E: Ord> SingleWriterReplayer<E> {
   ]}
 />
 
-注意 `push` 和 `next_event` 两处都检查了 `key == last`：前者拦住“已经处理完后再迟到/重复塞入”的事件，后者拦住“同时塞进堆里的两条完全相同键”的事件。单写者主循环拿到 `Ok(Some((key, event)))` 后，直接把 `&mut Ledger`、`&mut OrderBook` 传给处理函数即可，全程零锁、零竞态。
+注意 `push` 和 `next_event` 两处都检查了 `key == last`：前者拦住“已经处理完后再迟到/重复塞入”的事件，后者拦住“同时塞进堆里的两条完全相同键”的事件。配套源码 `code/src/replay.rs` 还额外维护了已见键集合 `seen_keys` 并直接检查 `at_ns < now_ns`。需要特别留意内存规模边界：对于亿级逐笔历史回放，把所有事件一次性装进无界内存堆和无界去重集合会直接耗尽内存；生产级长周期回放应改为对磁盘已排序分区文件做**流式 K 路归并（Streaming K-way Merge）**，只在内存中保留各流头部缓冲。单写者主循环拿到 `Ok(Some((key, event)))` 后，直接把 `&mut Ledger`、`&mut OrderBook` 传给处理函数即可，全程零状态锁竞争。
 
 ## 3. 找 Bug / 架构设计小测验
 

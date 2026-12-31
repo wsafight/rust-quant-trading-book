@@ -23,6 +23,8 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 接口只接收截至昨日的历史切片，不让策略持有完整数据。R18 的调用者负责切片。类型系统不会替你辨认未来数据，所以还要比较截短历史前后的共同前缀。
 
+从 Rust 抽象角度看，`&impl Target` 属于编译期静态分发（单态化），零虚表开销且便于内联，适合单一核心回测循环；若同一引擎要在运行时动态加载多种策略组合（如 `Vec<Box<dyn Target>>`），则改用 Trait Object 动态分发，两者共享同一份 `Target` 契约。
+
 ## 代码点读：trait
 
 <AnnotatedCode
@@ -38,11 +40,17 @@ pub fn change(s: &impl Target, history: &[i64], held: bool) -> i8 {
     id: "r17-practice",
     match: '&impl Target',
     label: "trait",
-    plain: "调用者可替换规则，执行逻辑只关心目标。",
+    plain: "调用者可替换规则，执行逻辑只关心目标仓位；静态分发不引入虚表调用开销。",
     guard: "连续相同目标的差额为零，避免逐日重复买入。",
-    firstAppearance: false,
+    firstAppearance: true,
   }]}
 />
+
+## 工程检查清单
+
+- **策略只表达“想要持有多少”**：把“如何调仓、何时撤单、扣除在途量”交给执行层，防止信号连发酿成仓位叠加。
+- **通过 trait 把策略与回测器解耦**：纯现金基准（始终返回 `false`）、延迟一日包装器、真实策略共用同一套回放与计费引擎，确保横向对比口径完全一致。
+- **用行为测试补足类型边界**：即使输入切片只给到 `T-1`，也要通过前缀不变性测试核查策略内部没有缓存全局状态或未来索引。
 
 ## 本地实践
 

@@ -31,3 +31,28 @@ fn invalid_exposure_fails_closed() {
         RiskDecision::Reject(_)
     ));
 }
+
+#[test]
+fn risk_reducing_order_is_allowed_when_opposite_side_already_breached() {
+    let breached_short = RiskSnapshot {
+        kill_switch_armed: false,
+        now_ms: 10,
+        last_quote_ms: 9,
+        net_position: -120,
+        open_buy_qty: 0,
+        open_sell_qty: 0,
+    };
+    let limits = RiskLimits {
+        max_abs_position: 100,
+        max_quote_age_ms: 5,
+    };
+    assert_eq!(pre_trade_check(breached_short, limits, 30), RiskDecision::Allow);
+    assert_eq!(
+        pre_trade_check(breached_short, limits, 250),
+        RiskDecision::Reject(RejectReason::PositionLimitExceeded)
+    );
+    assert_eq!(
+        pre_trade_check(breached_short, limits, -10),
+        RiskDecision::Reject(RejectReason::PositionLimitExceeded)
+    );
+}

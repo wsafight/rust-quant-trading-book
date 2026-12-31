@@ -27,11 +27,11 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 2. **把本地超时当成“交易所没收到”**：用 `tokio::time::timeout` 等下单回报超时后，很多代码直接认为“订单失败了，赶紧再下一单”。但 `timeout` 只表示**本地等待窗口到期**，请求可能已经在交易所撮合成交，盲目重发就是双倍开仓事故。
 3. **跨任务借用编译不过或数据共享失控**：在 `tokio::spawn` 中试图借用栈上局部变量，或者把整本大状态用锁到处传，导致异步调度器被阻塞，P99 延迟直线飙升。
 
-高可靠异步管线的核心纪律是：**通道必须有界（显式背压策略）**、**超时必须转为 Uncertain 风险态**、**跨任务只传递拥有所有权的轻量消息**。
+高可靠异步管线的核心纪律是：**通道必须有界（显式背压策略）**、**超时必须转为 Uncertain 风险态**、**跨任务只传递拥有所有权的轻量消息**。同时也要认清 Tokio 的工程适用边界：工作窃取（work-stealing）异步运行时非常适合 I/O 密集的交易所网关、风控/对账控制面以及中低频策略管线；但在微秒/纳秒级超低延迟撮合热路径上，业界通常会避开通用异步调度器，改用绑核忙轮询（pinned busy-poll）线程、无锁 SPSC 环形缓冲区与内核旁路网络栈。
 
 ## 2. 核心 Rust 设计与在线语法点读
 
-下面这段 Tokio 管线代码展示了：**有界通道 `try_send` 非阻塞背压**，以及**显式区分“通道满载”与“本地等待超时”的下单网关封装**。点击高亮语法标签即可展开解析。
+下面这段 Tokio 管线代码展示了：**有界通道 `try_send` 非阻塞背压**，以及**显式区分“通道满载”、“网关已关闭”与“本地等待超时”的下单网关封装**。点击高亮语法标签即可展开解析。
 
 <AnnotatedCode
   client:visible
@@ -52,6 +52,7 @@ pub enum GatewayOutcome {
     Acked(u64),
     Rejected(String),
     BackpressureFull,
+    GatewayClosed,
     LocalWaitTimedOut,
 }
 
@@ -63,14 +64,17 @@ pub async fn submit_with_boundary(
     let (reply_tx, reply_rx) = oneshot::channel();
     let req = OrderReq { cl_ord_id, reply_tx };
 
-    if tx.try_send(req).is_err() {
-        return GatewayOutcome::BackpressureFull;
+    if let Err(err) = tx.try_send(req) {
+        return match err {
+            mpsc::error::TrySendError::Full(_) => GatewayOutcome::BackpressureFull,
+            mpsc::error::TrySendError::Closed(_) => GatewayOutcome::GatewayClosed,
+        };
     }
 
     match timeout(wait_limit, reply_rx).await {
         Ok(Ok(Ok(venue_id))) => GatewayOutcome::Acked(venue_id),
         Ok(Ok(Err(reason))) => GatewayOutcome::Rejected(reason),
-        Ok(Err(_closed)) => GatewayOutcome::LocalWaitTimedOut,
+        Ok(Err(_closed)) => GatewayOutcome::GatewayClosed,
         Err(_elapsed) => GatewayOutcome::LocalWaitTimedOut,
     }
 }`}
@@ -87,15 +91,15 @@ pub async fn submit_with_boundary(
       id: "r10-try-send-backpressure",
       match: "tx.try_send(req)",
       label: "非阻塞背压 try_send",
-      plain: "立即尝试入队：若通道已满不会无限挂起等待，而是立刻返回 Err(TrySendError::Full)。",
-      guard: "防止下游网络卡顿时反向把上游策略主循环拖死，调用方可以立刻感知拥塞并触发降级或熔断。",
+      plain: "立即尝试入队并区分两种失败：TrySendError::Full 表示队列满载触发背压，TrySendError::Closed 表示下游网关任务已经退出（此时请求尚未发往交易所）。",
+      guard: "防止下游网络卡顿时反向把上游策略主循环拖死，同时区分“拥塞限流”与“网关宕机”两类完全不同的运维故障。",
       firstAppearance: true,
     },
     {
       id: "r10-timeout-local",
       match: "timeout(wait_limit, reply_rx).await",
       label: "tokio::time::timeout",
-      plain: "给任意异步 Future 套上一层本地倒计时；若在 wait_limit 内未完成，外层返回 Err(Elapsed) 并丢弃等待句柄。",
+      plain: "给任意异步 Future 套上一层本地倒计时；若在 wait_limit 内未完成，外层返回 Err(Elapsed) 并丢弃本地等待句柄；若返回 Ok(Err(_closed))，说明请求已入队后网关才崩溃退出，OMS 同样必须按 Uncertain 处理。",
       guard: "给网络 I/O 划出硬延迟上界，同时通过返回 LocalWaitTimedOut 提醒 OMS：订单去向未知，必须转入 Uncertain 锁仓，绝不能当成失败重发。",
       firstAppearance: true,
     },
@@ -110,7 +114,7 @@ pub async fn submit_with_boundary(
   ]}
 />
 
-再看网关工作协程如何用 `tokio::spawn` 启动，并确保所有跨任务数据都是拥有所有权的 `Send + 'static` 类型：
+再看网关工作协程如何用 `tokio::spawn` 启动，并确保所有跨任务数据都是拥有所有权的 `Send + 'static` 类型。需要注意的是，如果在下面的 `while let Some(req) = rx.recv().await` 循环里串行 `.await` 慢速网络请求，会发生**队头阻塞（Head-of-Line Blocking）**——一笔卡住的 HTTP/TCP 请求会挡住后面的撤单与发单；生产网关要么复用单条异步 WebSocket/FIX 长连接按序号异步多路复用，要么配合有界信号量（`Semaphore`）控制并发在途请求数：
 
 <AnnotatedCode
   client:visible
@@ -173,10 +177,10 @@ pub async fn submit_with_boundary(
 
 ## 5. 本地实践：超时语义
 
-配套源码：[code/tests/tokio_examples.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/tests/tokio_examples.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+配套源码：[code/tests/tokio_examples.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/tests/tokio_examples.rs)（验证有界通道背压与超时取消语义的最小测试模块，而非完整实盘网关）。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml --test tokio_examples
 ```
 
-练习：把通道容量改成 1，记录第二次发送何时阻塞。超时后核对是否仍可能收到业务回报。
+练习：把通道容量改成 1，观察第二次 `try_send` 立刻触发 `Full` 背压。注意在本地测试里，`tokio::time::timeout` 会直接取消并丢弃内层的 `sleep` Future；而实盘里之所以仍可能收到迟到成交回报，是因为下单报文已由独立网关发出到达外部交易所，并非被丢弃的本地 Future 继续执行。

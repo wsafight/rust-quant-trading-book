@@ -47,19 +47,29 @@ pub struct TopOfBook {
 }
 
 pub fn compute_normalized_ofi(prev: TopOfBook, curr: TopOfBook) -> Option<f64> {
-    let bid_flow = match curr.bid_px.cmp(&prev.bid_px) {
-        Ordering::Greater => curr.bid_qty,
-        Ordering::Equal => curr.bid_qty - prev.bid_qty,
-        Ordering::Less => -prev.bid_qty,
+    if prev.bid_px >= prev.ask_px
+        || curr.bid_px >= curr.ask_px
+        || prev.bid_qty < 0
+        || prev.ask_qty < 0
+        || curr.bid_qty < 0
+        || curr.ask_qty < 0
+    {
+        return None;
+    }
+
+    let bid_flow: i128 = match curr.bid_px.cmp(&prev.bid_px) {
+        Ordering::Greater => i128::from(curr.bid_qty),
+        Ordering::Equal => i128::from(curr.bid_qty) - i128::from(prev.bid_qty),
+        Ordering::Less => -i128::from(prev.bid_qty),
     };
 
-    let ask_flow = match curr.ask_px.cmp(&prev.ask_px) {
-        Ordering::Less => curr.ask_qty,
-        Ordering::Equal => curr.ask_qty - prev.ask_qty,
-        Ordering::Greater => -prev.ask_qty,
+    let ask_flow: i128 = match curr.ask_px.cmp(&prev.ask_px) {
+        Ordering::Less => i128::from(curr.ask_qty),
+        Ordering::Equal => i128::from(curr.ask_qty) - i128::from(prev.ask_qty),
+        Ordering::Greater => -i128::from(prev.ask_qty),
     };
 
-    let depth = curr.bid_qty + curr.ask_qty;
+    let depth: i128 = i128::from(curr.bid_qty) + i128::from(curr.ask_qty);
     if depth <= 0 {
         return None;
     }
@@ -71,14 +81,14 @@ pub fn compute_normalized_ofi(prev: TopOfBook, curr: TopOfBook) -> Option<f64> {
       match: "#[derive(Debug, Clone, Copy)]",
       label: "栈上 Copy 零分配",
       plain: "TopOfBook 仅含 4 个 i64（共 32 字节），实现 Copy 后直接按值在 CPU 寄存器/栈上传递，不触发任何堆内存分配。",
-      guard: "在每秒十万次盘口更新的热路径上保持恒定纳秒级延迟，杜绝垃圾回收或堆碎片引发的 P99 尖刺。",
+      guard: "在每秒十万次盘口更新的热路径上保持恒定纳秒级延迟，避免堆分配器锁竞争与内存碎片引发的 P99 尖刺。",
       firstAppearance: false,
     },
     {
       id: "r12-ordering-match",
       match: "match curr.bid_px.cmp(&prev.bid_px)",
       label: "Ordering 三路匹配",
-      plain: "用 cmp() 一次比较产出 Ordering::{Greater, Equal, Less} 三种互斥结果，match 强制穷尽所有价格变动方向。",
+      plain: "先拦截交叉盘口（bid_px >= ask_px）与负挂单量，再用 cmp() 一次比较产出 Ordering::{Greater, Equal, Less} 三种互斥结果并在 i128 下计算流量避免溢出。",
       guard: "精准覆盖“买一抬升（新买力涌入）”、“买一不变（挂单增减）”、“买一被砸穿（原买单撤离或吃光）”三种微观结构语义，绝不漏分支。",
       firstAppearance: true,
     },
@@ -123,12 +133,15 @@ pub fn on_pair_tick(
 ) -> (PairState, PairAction) {
     match state {
         PairState::SingleLegPending { entered_ms, .. }
-            if now_ms.saturating_sub(entered_ms) >= leg_timeout_ms =>
+            if now_ms < entered_ms || now_ms - entered_ms >= leg_timeout_ms =>
         {
             (PairState::ForcedUnwind, PairAction::UnwindSingleLegTimeout)
         }
         PairState::Hedged { .. }
-            if !z_score.is_finite() || z_score.abs() >= z_stop_limit =>
+            if !z_stop_limit.is_finite()
+                || z_stop_limit <= 0.0
+                || !z_score.is_finite()
+                || z_score.abs() >= z_stop_limit =>
         {
             (PairState::ForcedUnwind, PairAction::StopLossCointegrationBreak)
         }
@@ -146,18 +159,18 @@ pub fn on_pair_tick(
     },
     {
       id: "r12-match-guard-timeout",
-      match: "now_ms.saturating_sub(entered_ms) >= leg_timeout_ms",
-      label: "饱和减法超时守卫",
-      plain: "使用 saturating_sub 计算单腿滞留时长，即使时钟轻微抖动也不会下溢 panic，超时立即切换为 ForcedUnwind。",
-      guard: "一旦第二条腿在规定毫秒内未成交，果断把第一条腿市价平掉，把瘸腿风险死死锁在可控秒级窗口内。",
+      match: "now_ms < entered_ms || now_ms - entered_ms >= leg_timeout_ms",
+      label: "单调时钟与超时守卫",
+      plain: "若时钟倒退（now_ms < entered_ms）或滞留时长达到 leg_timeout_ms，均按 fail-closed 立即切入 ForcedUnwind（绝不能用 saturating_sub 把时钟倒退静音成 0 毫秒而永远不触发超时！）。",
+      guard: "与配套源码 code/src/pairs.rs 保持一致：一旦时钟异常或第二条腿超时未成，果断把第一条腿市价平掉，绝不让瘸腿敞口失控。",
       firstAppearance: false,
     },
     {
       id: "r12-coint-break",
-      match: "!z_score.is_finite() || z_score.abs() >= z_stop_limit",
+      match: "!z_stop_limit.is_finite()",
       label: "协整破裂止损守卫",
-      plain: "不仅在价差偏离超过 z_stop_limit（如 3.5 倍标准差）时触发强平，遇到 NaN 统计值也按 fail-closed 立即强平。",
-      guard: "防止两只原本相关的资产因突发基本面公告彻底脱钩时，策略继续死扛均值回归直到爆仓。",
+      plain: "同时校验止损阈值 z_stop_limit（防止配置误传 NaN 或非正数导致 >= 恒为 false 而静默失效）与实时 z_score，异常或越界均立即强平。",
+      guard: "防止两只原本相关的资产因突发基本面公告彻底脱钩或止损配置失真时，策略继续死扛均值回归直到爆仓。",
       firstAppearance: true,
     },
   ]}

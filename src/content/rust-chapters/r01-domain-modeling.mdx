@@ -26,7 +26,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 1. **参数顺序传反，却毫无报错**：调用方一时手滑写成 `submit_order(qty, price)`，把“100 股”当成“100 元”，把“10.50 元”当成“10.5 股”。因为两者都是 `f64`，编译器和运行时都会放行，直到交易所瞬间扫穿盘口才发现酿成乌龙指。
 2. **浮点精度漂移导致对账永久平不了**：在二进制 IEEE-754 浮点下，`0.1_f64 + 0.2_f64 == 0.30000000000000004`。挂单价差半个 tick 被交易所拒单，或者几万笔成交累积下来账本差了几分钱，财务对账系统直接告警锁死。
 
-在量化核心引擎里，**金额、价格与数量绝对不能用 `f64`，也不能裸奔为 `i64`**。我们必须用整数最小变动刻度（Tick / Lot）表达所有数值，并借 Rust 的类型系统把“价格”和“数量”变成两种互不兼容的独立类型。
+在量化核心引擎里，**金额、价格与数量绝对不能用 `f64`，也不能裸奔为 `i64`**。我们必须用整数最小变动刻度（Tick / Lot）表达所有数值，并借 Rust 的类型系统把“价格”和“数量”变成两种互不兼容的独立类型。需要注意的是，整数刻度消除的是二进制浮点表示漂移；涉及手续费乘除或拆单分配时的截断与余数规则，仍须由账本与执行层显式处理（详见 R03 与 R04）。
 
 ---
 
@@ -73,7 +73,7 @@ pub fn calc_notional(price: PriceTicks, qty: QtyLots) -> Option<MoneyTicks> {
       id: 'r01-newtype',
       match: 'pub struct PriceTicks(i64);',
       label: 'Newtype 包装',
-      plain: '用单字段元组结构体把普通 i64 包成新类型。编译后内存布局和裸 i64 完全一样，没有任何运行时开销。',
+      plain: '用单字段元组结构体把普通 i64 包成新类型，没有额外包装字段的运行时开销；若跨 FFI 或底层内存转换需要严格保证与裸 i64 具有完全相同的 ABI 布局，可再显式加上 #[repr(transparent)]。',
       guard: '编译器会严格区分 PriceTicks 和 QtyLots，哪怕你手滑把价格和数量传反，代码根本通不过编译，彻底消灭参数错位乌龙指。',
       firstAppearance: true,
     },
@@ -172,7 +172,7 @@ impl QtyLots {
 
 ## 5. 本地实践：单位边界
 
-配套源码：[code/src/domain.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/domain.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+配套源码：[code/src/domain.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/domain.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。与上方教学片段相比，完整工程中的构造函数返回带原因枚举的 `Result<Self, DomainError>`（而非 `Option`），取值方法为 `.get()`，并额外建模了 `ClientOrderId` 与 `ExecutionKey`。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml rejects_invalid_units
