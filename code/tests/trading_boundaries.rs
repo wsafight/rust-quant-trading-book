@@ -479,3 +479,105 @@ fn untradable_book_blocks_increasing_risk() {
         RiskDecision::Reject(RiskRejectReason::UntradableBook)
     );
 }
+
+#[test]
+fn kill_switch_blocks_all_orders_including_reducing_orders() {
+    let decision = check(
+        OrderIntent {
+            side: Side::Sell,
+            price: price(100),
+            qty: qty(2),
+        },
+        RiskSnapshot {
+            enabled: false,
+            book_fresh: true,
+            book_tradable: true,
+            position_lots: 4,
+            active_buy_lots: 0,
+            uncertain_buy_lots: 0,
+            active_sell_lots: 0,
+            uncertain_sell_lots: 0,
+            max_abs_position_lots: 10,
+            max_order_lots: 5,
+        },
+    );
+    assert_eq!(
+        decision,
+        RiskDecision::Reject(RiskRejectReason::TradingDisabled)
+    );
+}
+
+#[test]
+fn invalid_limits_fail_closed() {
+    let decision = check(
+        OrderIntent {
+            side: Side::Buy,
+            price: price(100),
+            qty: qty(1),
+        },
+        RiskSnapshot {
+            enabled: true,
+            book_fresh: true,
+            book_tradable: true,
+            position_lots: 0,
+            active_buy_lots: 0,
+            uncertain_buy_lots: 0,
+            active_sell_lots: 0,
+            uncertain_sell_lots: 0,
+            max_abs_position_lots: 10,
+            max_order_lots: 0,
+        },
+    );
+    assert_eq!(
+        decision,
+        RiskDecision::Reject(RiskRejectReason::InvalidLimits)
+    );
+}
+
+#[test]
+fn cancel_timeout_uncertain_is_not_unlocked_by_late_ack_partial_fill_or_reject() {
+    let order = reduce(order(), OrderEvent::NewAck).unwrap();
+    let order = reduce(order, OrderEvent::CancelRequested).unwrap();
+    let order = reduce(order, OrderEvent::Timeout).unwrap();
+    assert_eq!(order.status(), OrderStatus::Uncertain);
+    assert!(order.cancel_pending());
+
+    // Late/retransmitted NewAck cannot clear cancel-timeout Uncertain.
+    let order = reduce(order, OrderEvent::NewAck).unwrap();
+    assert_eq!(order.status(), OrderStatus::Uncertain);
+
+    // Reject cannot release an already-acked cancel-timeout order.
+    assert_eq!(
+        reduce(order.clone(), OrderEvent::Reject),
+        Err(ReduceError::IllegalTransition)
+    );
+
+    // Partial fill accounts quantity while keeping Uncertain lock active.
+    let order = reduce(
+        order,
+        OrderEvent::Fill {
+            key: execution("fill-during-uncertain"),
+            qty: qty(4),
+        },
+    )
+    .unwrap();
+    assert_eq!(order.status(), OrderStatus::Uncertain);
+    assert_eq!(order.filled_qty(), 4);
+
+    // Authoritative CancelAck resolves Uncertain cleanly.
+    let order = reduce(order, OrderEvent::CancelAck).unwrap();
+    assert_eq!(order.status(), OrderStatus::Cancelled);
+    assert!(!order.cancel_pending());
+}
+
+#[test]
+fn duplicate_new_ack_on_open_or_pending_cancel_is_idempotent() {
+    let open = reduce(order(), OrderEvent::NewAck).unwrap();
+    assert_eq!(reduce(open.clone(), OrderEvent::NewAck).unwrap(), open);
+
+    let pending_cancel = reduce(open, OrderEvent::CancelRequested).unwrap();
+    assert_eq!(
+        reduce(pending_cancel.clone(), OrderEvent::NewAck).unwrap(),
+        pending_cancel
+    );
+}

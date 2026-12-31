@@ -7,7 +7,7 @@ import path from 'node:path';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quant-snippets-'));
 try {
   const output = execFileSync('cargo', [
-    'build', '--locked', '--manifest-path', 'code/Cargo.toml', '--message-format=json',
+    'test', '--no-run', '--locked', '--manifest-path', 'code/Cargo.toml', '--test', 'tokio_examples', '--message-format=json',
   ], { encoding: 'utf8' });
   const flags = [];
   const searchDirs = new Set();

@@ -96,6 +96,7 @@ impl<T> PartialOrd for ScheduledEvent<T> {
 #[derive(Debug)]
 pub struct Replay<T> {
     clock: ReplayClock,
+    last_dispatched_key: Option<(u64, u8, u64)>,
     events: BinaryHeap<Reverse<ScheduledEvent<T>>>,
     seen_keys: HashSet<(u64, u8, u64)>,
 }
@@ -104,6 +105,7 @@ impl<T> Default for Replay<T> {
     fn default() -> Self {
         Self {
             clock: ReplayClock::new(),
+            last_dispatched_key: None,
             events: BinaryHeap::new(),
             seen_keys: HashSet::new(),
         }
@@ -118,13 +120,15 @@ impl<T> Replay<T> {
         local_sequence: u64,
         payload: T,
     ) -> Result<(), ReplayError> {
-        if at_ns < self.clock.now_ns {
+        let key = (at_ns, priority, local_sequence);
+        if at_ns < self.clock.now_ns
+            || self.last_dispatched_key.is_some_and(|last| key < last)
+        {
             return Err(ReplayError::EventInPast {
                 at_ns,
                 now_ns: self.clock.now_ns,
             });
         }
-        let key = (at_ns, priority, local_sequence);
         if !self.seen_keys.insert(key) {
             return Err(ReplayError::DuplicateKey {
                 at_ns,
@@ -149,6 +153,7 @@ impl<T> Replay<T> {
             "event time moved backwards"
         );
         self.clock.now_ns = event.at_ns;
+        self.last_dispatched_key = Some((event.at_ns, event.priority, event.local_sequence));
         Some(event)
     }
 
@@ -223,6 +228,21 @@ mod tests {
             replay.schedule(9, 1, 2, "past"),
             Err(ReplayError::EventInPast {
                 at_ns: 9,
+                now_ns: 10,
+            })
+        );
+    }
+
+    #[test]
+    fn rejects_same_timestamp_higher_priority_behind_last_dispatched_key() {
+        let mut replay = Replay::default();
+        replay.schedule(10, 2, 0, "lower-priority").unwrap();
+        replay.next_event().unwrap();
+
+        assert_eq!(
+            replay.schedule(10, 1, 0, "late-higher-priority"),
+            Err(ReplayError::EventInPast {
+                at_ns: 10,
                 now_ns: 10,
             })
         );

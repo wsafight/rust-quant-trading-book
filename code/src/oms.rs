@@ -27,6 +27,7 @@ pub struct Order {
     total_qty: QtyLots,
     filled_qty: i64,
     status: OrderStatus,
+    cancel_pending: bool,
     executions: HashMap<ExecutionKey, QtyLots>,
 }
 
@@ -37,8 +38,13 @@ impl Order {
             total_qty,
             filled_qty: 0,
             status: OrderStatus::PendingNew,
+            cancel_pending: false,
             executions: HashMap::new(),
         }
+    }
+
+    pub const fn cancel_pending(&self) -> bool {
+        self.cancel_pending
     }
 
     pub fn has_execution(&self, key: &ExecutionKey) -> bool {
@@ -126,7 +132,11 @@ pub fn reduce(mut order: Order, event: OrderEvent) -> Result<Order, ReduceError>
             order.executions.insert(key, qty);
             order.filled_qty = attempted as i64;
             order.status = if attempted == i128::from(order.total_qty.get()) {
+                order.cancel_pending = false;
                 OrderStatus::Filled
+            } else if previous_status == OrderStatus::Uncertain {
+                // Partial fill cannot confirm the fate of the remaining quantity while uncertain.
+                OrderStatus::Uncertain
             } else if previous_status == OrderStatus::Cancelled {
                 // Cancel ack and execution reports can arrive out of order.
                 OrderStatus::Cancelled
@@ -137,10 +147,8 @@ pub fn reduce(mut order: Order, event: OrderEvent) -> Result<Order, ReduceError>
             };
         }
         OrderEvent::NewAck
-            if matches!(
-                order.status,
-                OrderStatus::PendingNew | OrderStatus::Uncertain
-            ) =>
+            if order.status == OrderStatus::PendingNew
+                || (order.status == OrderStatus::Uncertain && !order.cancel_pending) =>
         {
             order.status = if order.filled_qty == 0 {
                 OrderStatus::Open
@@ -149,15 +157,23 @@ pub fn reduce(mut order: Order, event: OrderEvent) -> Result<Order, ReduceError>
             };
         }
         OrderEvent::NewAck
+            if order.status == OrderStatus::Uncertain && order.cancel_pending =>
+        {
+            // A late or retransmitted NewAck must never unlock a cancel-timeout Uncertain order.
+        }
+        OrderEvent::NewAck
             if matches!(
                 order.status,
-                OrderStatus::PartiallyFilled | OrderStatus::Filled | OrderStatus::Cancelled
+                OrderStatus::Open
+                    | OrderStatus::PendingCancel
+                    | OrderStatus::PartiallyFilled
+                    | OrderStatus::Filled
+                    | OrderStatus::Cancelled
             ) => {}
         OrderEvent::Reject
-            if matches!(
-                order.status,
-                OrderStatus::PendingNew | OrderStatus::Uncertain
-            ) && order.filled_qty == 0 =>
+            if (order.status == OrderStatus::PendingNew
+                || (order.status == OrderStatus::Uncertain && !order.cancel_pending))
+                && order.filled_qty == 0 =>
         {
             order.status = OrderStatus::Rejected;
         }
@@ -167,6 +183,7 @@ pub fn reduce(mut order: Order, event: OrderEvent) -> Result<Order, ReduceError>
                 OrderStatus::Open | OrderStatus::PartiallyFilled
             ) =>
         {
+            order.cancel_pending = true;
             order.status = OrderStatus::PendingCancel;
         }
         OrderEvent::CancelAck
@@ -179,6 +196,7 @@ pub fn reduce(mut order: Order, event: OrderEvent) -> Result<Order, ReduceError>
                     | OrderStatus::Uncertain
             ) =>
         {
+            order.cancel_pending = false;
             order.status = OrderStatus::Cancelled;
         }
         OrderEvent::CancelAck

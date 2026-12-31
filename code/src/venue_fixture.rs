@@ -116,7 +116,15 @@ pub fn parse_decimal(value: &str, decimals: u32) -> Result<i64, FixtureError> {
         return Err(FixtureError::NegativeValue(value.into()));
     }
     let value = value.strip_prefix('+').unwrap_or(value);
-    let (whole, fraction) = value.split_once('.').unwrap_or((value, ""));
+    let (whole, fraction) = match value.split_once('.') {
+        Some((whole, fraction)) => {
+            if fraction.is_empty() {
+                return Err(FixtureError::InvalidDecimal(value.into()));
+            }
+            (whole, fraction)
+        }
+        None => (value, ""),
+    };
     if whole.is_empty()
         || !whole.bytes().all(|byte| byte.is_ascii_digit())
         || !fraction.bytes().all(|byte| byte.is_ascii_digit())
@@ -210,5 +218,11 @@ mod tests {
                 decimals: 2,
             })
         );
+        for malformed in ["", ".", ".5", "10.", "10.1.2"] {
+            assert!(
+                matches!(parse_decimal(malformed, 2), Err(FixtureError::InvalidDecimal(_))),
+                "expected InvalidDecimal for {malformed:?}"
+            );
+        }
     }
 }

@@ -57,20 +57,25 @@ impl Rational {
     }
 
     pub fn checked_add(self, rhs: Self) -> Result<Self, LedgerError> {
+        // Reduce by gcd before multiplying denominators so equal or overlapping denominators
+        // use their least common multiple instead of squaring denominator bit-width.
+        let divisor = gcd(self.denominator as u128, rhs.denominator as u128) as i128;
+        let rhs_scale = rhs.denominator / divisor;
+        let lhs_scale = self.denominator / divisor;
         let left = self
             .numerator
-            .checked_mul(rhs.denominator)
+            .checked_mul(rhs_scale)
             .ok_or(LedgerError::ArithmeticOverflow)?;
         let right = rhs
             .numerator
-            .checked_mul(self.denominator)
+            .checked_mul(lhs_scale)
             .ok_or(LedgerError::ArithmeticOverflow)?;
         let numerator = left
             .checked_add(right)
             .ok_or(LedgerError::ArithmeticOverflow)?;
         let denominator = self
             .denominator
-            .checked_mul(rhs.denominator)
+            .checked_mul(rhs_scale)
             .ok_or(LedgerError::ArithmeticOverflow)?;
         Self::new(numerator, denominator)
     }
@@ -482,5 +487,13 @@ mod tests {
             Err(LedgerError::ConflictingExecution(_))
         ));
         assert_eq!(ledger.state_checksum(), checksum);
+    }
+
+    #[test]
+    fn rational_add_uses_lcm_for_large_shared_denominators() {
+        let denom: i128 = 10_000_000_000_000_000_003;
+        let a = Rational::new(1, denom).unwrap();
+        let b = Rational::new(2, denom).unwrap();
+        assert_eq!(a.checked_add(b).unwrap(), Rational::new(3, denom).unwrap());
     }
 }
