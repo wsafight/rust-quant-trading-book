@@ -128,6 +128,32 @@ const totalChapters = RUST_CURRICULUM.length;
     </section>
 
     <StudyNav />
+    <!-- Recommended Reading Tracks -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-5">
+        <div class="flex items-center gap-2 text-xs font-mono font-bold text-emerald-700 dark:text-emerald-300">
+          <span>入门路线 A · 推荐 Rust / 量化新手</span>
+        </div>
+        <h2 class="mt-1.5 text-base font-bold text-slate-900 dark:text-white">
+          日频研究闭环：R00 → Part 5（R15–R22）
+        </h2>
+        <p class="mt-1.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+          代码短小直接、零并发负担：先在 <a href={withBase('/rust/r00-getting-started')} class="underline hover:text-emerald-600">R00</a> 跑通 Cargo，再直奔 <a href={withBase('/rust/r15-market-data')} class="underline hover:text-emerald-600">Part 5（R15–R22）</a>，用同一份 24 日收盘数据写完 CSV 契约、均线指标、延迟回测、绩效归因、JSONL 恢复日志与微基准，直接对接交易主书毕业项目。
+        </p>
+      </div>
+      <div class="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-5">
+        <div class="flex items-center gap-2 text-xs font-mono font-bold text-amber-700 dark:text-amber-300">
+          <span>进阶路线 B · 低延迟与高可靠交易内核</span>
+        </div>
+        <h2 class="mt-1.5 text-base font-bold text-slate-900 dark:text-white">
+          生产引擎架构：Part 1–4（R01–R14）
+        </h2>
+        <p class="mt-1.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+          已有 Rust 基础或完成路线 A 后，从 <a href={withBase('/rust/r01-domain-modeling')} class="underline hover:text-amber-600">R01</a> 深入强类型整数刻度、L2 订单簿同步、分数双式账本、OMS 乱序状态机、独立硬风控、单写者全序回放、Tokio 有界背压与 21 项实盘边界回归。
+        </p>
+      </div>
+    </section>
+
     <!-- Chapter Roadmap -->
     <section class="space-y-8">
       <div>

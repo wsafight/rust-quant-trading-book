@@ -11,9 +11,10 @@
 | 目标 | 推荐路线 | 可以独立验证的结果 |
 | --- | --- | --- |
 | 第一次接触交易 | [00A 交易所](src/content/lessons/00a-exchange-market-basics.mdx) → 00B–00E → [01 盘口](src/content/lessons/01-order-book-impact.mdx) | 正常盘口 60 手均价约 100.303；薄盘口只能买到 51 手 |
-| 看懂策略报告 | 06–06D → 07 → 08–09C → 19–19D | 区分毛收益、交易成本、最大回撤、样本外净收益 |
-| 研究策略与风险 | 17–18F → 19–20C → 21 | 设计信号验证，比较组合权重与尾部损失 |
-| 学 Rust 工程 | [R00 环境](src/content/rust-chapters/r00-getting-started.mdx) → R01–R10 → R11–R14 | 对账、拒单、处理乱序、重放故障 |
+| 看懂策略报告 | 06B–06C → 06 → 06D → 07 → 08C–09C → 19–19D | 区分毛收益、交易成本、最大回撤、样本外净收益 |
+| 研究策略与风险 | 10 → 17–18F → 19–20C → 21 | 设计做市、信号验证与组合权重，比较尾部损失 |
+| 学 Rust（入门路线 A） | [R00 环境](src/content/rust-chapters/r00-getting-started.mdx) → [R15–R22](src/content/rust-chapters/r15-market-data.mdx)（日频研究闭环） | 写完 CSV 校验、回测、恢复日志与 24 日可复算报告 |
+| 学 Rust（进阶路线 B） | [R01 领域建模](src/content/rust-chapters/r01-domain-modeling.mdx) → R02–R14（交易引擎内核） | 对账、拒单、处理乱序、重放 21 项实盘故障边界 |
 | 完成毕业项目 | [22 研究方案](src/content/lessons/22-research-hypothesis.mdx) → 23–27，配合 R15–R22 | 导出 Markdown 报告，逐行核对 Rust JSONL 日志 |
 
 ## 五个综合实践项目
