@@ -1,0 +1,43 @@
+---
+lessonNumber: 20
+lessonCode: "20C"
+stage: 5
+stageName: "进阶策略直觉与期权入门"
+title: "衍生品选修：用期权价差限定到期损益"
+subtitle: "分开计算两条腿的行权价值，再扣净权利金"
+readMinutes: 10
+quantFocus: ["牛市看涨价差", "盈亏平衡", "组合到期收益"]
+labName: "双腿到期损益"
+rustChapterSlug: "r13-portfolio-and-options"
+rustChapterTitle: "R13：风险平价组合权重与 Black-Scholes Greeks"
+---
+
+import CallSpreadLab from '../../components/labs/CallSpreadLab';
+import PredictQuiz from '../../components/ui/PredictQuiz';
+
+## 收到的权利金换走了什么？
+
+同时买入执行价 100 的欧式看涨期权、卖出执行价 110 的同标的同到期看涨期权。两腿各一份，买入付 5，卖出收 2，净付 3。卖出的那条腿降低初始支出，也封住超过 110 的上涨收益。
+
+到期标的价为 S，净损益为 `max(S−100, 0) − max(S−110, 0) − 3`。价格 95，两腿都不行权，亏 3；价格 106，第一腿值 6，净赚 3；价格 125，第一腿值 25、第二腿需付 15，净赚 7。平衡点为 103。
+
+## 移动终价和净支出
+
+<CallSpreadLab client:visible />
+
+这是到期图，不是到期前市价。未到期时两腿仍有时间价值和各自的隐含波动率。例子不计融资、费用、合约乘数和交割摩擦；若只成交一条腿，风险就不再受这张组合图约束。
+
+## 检查你的判断
+
+<PredictQuiz
+  quizId="20C"
+  client:visible
+  question="到期价 108，执行价 100/110，净支出 3，组合净损益是多少？"
+  options={[
+    { label: "A", text: "8" },
+    { label: "B", text: "−3" },
+    { label: "C", text: "5" }
+  ]}
+  correctIndex={2}
+  explanation="第一腿值 8，第二腿为零，再扣 3。"
+/>
