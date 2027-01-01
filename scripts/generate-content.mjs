@@ -14,7 +14,7 @@ function write(name, binding, value) {
 }
 
 function index(dir, order) {
-  return order.map(entry => {
+  return order.map((entry) => {
     const file = `src/content/${dir}/${entry.slug}.mdx`;
     const text = fs.readFileSync(file, 'utf8');
     const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
@@ -27,11 +27,14 @@ export function generate() {
   fs.mkdirSync(out, { recursive: true });
   write('curriculum', 'entries', index('lessons', lessons));
   write('rustCurriculum', 'entries', index('rust-chapters', chapters));
-  const labs = fs.readdirSync('src/components/labs').filter(f => f.endsWith('.tsx')).sort().flatMap(file =>
-    [...labIds(fs.readFileSync(`src/components/labs/${file}`, 'utf8'))]);
+  const labs = fs
+    .readdirSync('src/components/labs')
+    .filter((f) => f.endsWith('.tsx'))
+    .sort()
+    .flatMap((file) => [...labIds(fs.readFileSync(`src/components/labs/${file}`, 'utf8'))]);
   const concepts = chapters.flatMap(({ slug }) => {
     const mdx = fs.readFileSync(`src/content/rust-chapters/${slug}.mdx`, 'utf8');
-    return [...codeCards(mdx)].flatMap(card => card.annotations.map(a => a.id));
+    return [...codeCards(mdx)].flatMap((card) => card.annotations.map((a) => a.id));
   });
   write('practiceIds', 'ids', { labs, concepts });
 }

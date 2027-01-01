@@ -18,7 +18,6 @@ export type PaletteData = {
 };
 
 type Entry = SearchResultItem & {
-  kind: 'lesson' | 'rust' | 'term' | 'tool';
   keywords: string;
   titleKey: string;
   slug?: string;
@@ -36,7 +35,6 @@ export function buildSearchIndex(data: PaletteData, base: string, rustFirst: boo
     const order = data.formatLessonOrder(slug);
     const aliases = [order, `第${order}课`, `第 ${order} 课`, `#${order}`];
     return {
-      kind: 'lesson',
       slug,
       title,
       aliases,
@@ -51,7 +49,6 @@ export function buildSearchIndex(data: PaletteData, base: string, rustFirst: boo
     };
   });
   const rust = data.rustCurriculum.map((r): Entry => ({
-    kind: 'rust',
     slug: r.slug,
     code: key(r.chapterCode),
     titleKey: key(r.title),
@@ -64,7 +61,6 @@ export function buildSearchIndex(data: PaletteData, base: string, rustFirst: boo
     subtitle: r.rustConcepts.join(' · '),
   }));
   const terms = data.glossary.map((g): Entry => ({
-    kind: 'term',
     titleKey: key(g.term),
     keywords: key(g.term, g.short, g.analogy, g.category),
     key: `term-${g.id}`,
@@ -88,7 +84,6 @@ export function buildSearchIndex(data: PaletteData, base: string, rustFirst: boo
       subtitle: `实践项目：${p.output}`,
     })),
   ].map(({ path, title, subtitle }): Entry => ({
-    kind: 'tool',
     titleKey: key(title),
     keywords: key(title, subtitle),
     key: path,

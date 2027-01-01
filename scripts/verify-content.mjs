@@ -48,13 +48,13 @@ for (const [name, slugs] of [['curriculum', curSlugs], ['rustCurriculum', rustCu
 }
 
 for (const slug of lessonFiles) {
-  if (!curSlugs.includes(slug)) errors.push(`Lesson MDX missing from curriculum.ts: ${slug}`);
+  if (!curSlugs.includes(slug)) errors.push(`Lesson MDX missing from scripts/content-order.mjs: ${slug}`);
 }
 for (const slug of curSlugs) {
   if (!lessonFiles.includes(slug)) errors.push(`curriculum.ts slug missing MDX file: ${slug}`);
 }
 for (const slug of rustFiles) {
-  if (!rustCurSlugs.includes(slug)) errors.push(`Rust chapter MDX missing from rustCurriculum.ts: ${slug}`);
+  if (!rustCurSlugs.includes(slug)) errors.push(`Rust chapter MDX missing from scripts/content-order.mjs: ${slug}`);
 }
 for (const slug of rustCurSlugs) {
   if (!rustFiles.includes(slug)) errors.push(`rustCurriculum.ts slug missing MDX file: ${slug}`);

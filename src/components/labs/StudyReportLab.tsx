@@ -7,9 +7,8 @@ import { study } from '../../lib/trend';
 export default function StudyReportLab() {
   const [note, setNote] = useState('');
   const [copied, setCopied] = useState(false);
-  const result = study();
-
   const [copyFailed, setCopyFailed] = useState(false);
+  const result = study();
   const audit = auditStudy(result);
   if ('error' in audit) return <p role="alert">逐日核账失败：{audit.error}，暂停导出。</p>;
   const { from: drawdownPeakDay, to: troughDay, loss: absDrawdown, gross: grossPnl } = audit;
@@ -31,7 +30,9 @@ export default function StudyReportLab() {
     `资金与仓位口径：最多持 1 手约占初始本金 10%（约 90% 闲置现金），账户级回撤 ${(100 * result.maxDrawdown).toFixed(2)}%（绝对额 ${absDrawdown.toFixed(2)} 元，峰值 D${drawdownPeakDay} → 谷底 D${troughDay}）。账户损失相对峰值日持仓市值 ${peakDeployed} 元的比例为 ${reference}，并非仓位收益率。`,
     `开发末值（第 12 日）${result.split.toFixed(3)}，验证段 ${oosReturnPct.toFixed(2)}%（净变动 ${oosChange.toFixed(3)} 元），现金基准 0%，${verdict(oosChange)}。`,
     `成交 ${result.fills.length} 次，毛损益 ${grossPnl.toFixed(3)}，费用 ${result.fees.toFixed(3)}，期末 ${result.end.toFixed(3)}，最大回撤 ${(100 * result.maxDrawdown).toFixed(4)}%。`,
-    '局限与下次实验：', '', literalNote(note),
+    '局限与下次实验：',
+    '',
+    literalNote(note),
     '',
     '|日|收盘|交易数量|费用|权益|期末持仓|期末现金|',
     '|---:|---:|---:|---:|---:|---:|---:|',

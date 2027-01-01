@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 // Advisory, never a publishing gate. Audit only links in the published artifact.
 const urls = new Set();
 const sourceRoot = 'https://github.com/wsafight/rust-quant-trading-book/blob/main/';
-for (const file of readdirSync('dist', { recursive: true }).filter(f => f.endsWith('.html'))) {
+for (const file of readdirSync('dist', { recursive: true }).filter((f) => f.endsWith('.html'))) {
   const html = readFileSync(`dist/${file}`, 'utf8');
   for (const [, raw] of html.matchAll(/<a\b[^>]*\shref="(https?:\/\/[^" ]+)"/gi)) {
     const url = new URL(raw.replaceAll('&amp;', '&'));
@@ -14,7 +14,7 @@ for (const file of readdirSync('dist', { recursive: true }).filter(f => f.endsWi
 if (!urls.size) throw Error('No external references found. Build the site first.');
 // Repository links are verified against this checkout by check:site, not against
 // an older main branch. Avoid requesting the same repository dozens of times.
-const external = [...urls].filter(url => !url.startsWith(sourceRoot));
+const external = [...urls].filter((url) => !url.startsWith(sourceRoot));
 const pending = external.values();
 let metadataOnly = 0;
 async function probe(url) {
@@ -50,6 +50,8 @@ async function worker() {
   }
 }
 await Promise.all(Array.from({ length: 4 }, worker));
-console.log(`${external.length} external references (${metadataOnly} checked via Crossref metadata); ${review.length} require review (timeouts and access restrictions are not proof of a broken link).`);
+console.log(
+  `${external.length} external references (${metadataOnly} checked via Crossref metadata); ${review.length} require review (timeouts and access restrictions are not proof of a broken link).`,
+);
 for (const item of review.sort()) console.log(`Review: ${item}`);
 if (review.length) process.exitCode = 1;

@@ -11,7 +11,7 @@ export function usePlayback(length: number) {
       setPlaying(false);
       return;
     }
-    const timer = window.setInterval(() => setStep(step => Math.min(length, step + 1)), 450);
+    const timer = window.setInterval(() => setStep((step) => Math.min(length, step + 1)), 450);
     return () => window.clearInterval(timer);
   }, [isPlaying, finished, length]);
   const pause = () => setPlaying(false);
