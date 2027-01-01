@@ -28,7 +28,7 @@ fn active_orders(c: &mut Criterion) {
             venue
                 .submit(
                     SimOrderRequest {
-                        client_order_id: ClientOrderId::new(&format!("order-{i}")).unwrap(),
+                        client_order_id: ClientOrderId::new(format!("order-{i}")).unwrap(),
                         side: Side::Buy,
                         price: price(100 + (i * 37) % 100),
                         qty,

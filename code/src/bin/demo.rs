@@ -199,10 +199,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         reconciled.status
     );
 
-    enum ReplayStep {
+    enum ReplayStep<'a> {
         VenueReport {
             label: &'static str,
-            report: TimedVenueReport,
+            report: &'a TimedVenueReport,
             for_first_order: bool,
         },
         CancelTimeout,
@@ -216,7 +216,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         0,
         ReplayStep::VenueReport {
             label: "fill",
-            report: fill_report.clone(),
+            report: &fill_report,
             for_first_order: true,
         },
     )?;
@@ -226,7 +226,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         0,
         ReplayStep::VenueReport {
             label: "new_ack",
-            report: late_ack.clone(),
+            report: &late_ack,
             for_first_order: true,
         },
     )?;
@@ -236,7 +236,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         0,
         ReplayStep::VenueReport {
             label: "cancel_leg_new_ack",
-            report: new_ack.clone(),
+            report: &new_ack,
             for_first_order: false,
         },
     )?;
@@ -247,7 +247,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         0,
         ReplayStep::VenueReport {
             label: "cancel_ack",
-            report: cancel_ack.clone(),
+            report: &cancel_ack,
             for_first_order: false,
         },
     )?;
