@@ -987,7 +987,7 @@ test('seventh-pass audit fixes: OMS parity, report metrics, completion guards, a
 
   // StudyReportLab uses peak-day deployment (D7 = 110) and max peak-to-trough drawdown
   mount('labs/StudyReportLab');
-  assert.match(text(), /峰值部署持仓 110 元实际亏损约 24\.1%/);
+  assert.match(text(), /峰值日持仓市值 110 元的比例为 24\.1%/);
   assert.doesNotMatch(text(), /23\.9%/);
 
   // WorstCaseRiskLab reset alone must not complete
@@ -1335,4 +1335,28 @@ test('holdout stays masked even on truncation; chart and development replay igno
   click('冻结并揭晓'); assert.match(text(), /仅作探索记录/);
   freshMount('labs/ValidationLab'); assert.match(text(), /已揭晓 2 次.*再测仅作探索/);
   progress.resetProgress(); freshMount('labs/ValidationLab'); assert.match(text(), /已揭晓 0 次/);
+});
+
+test('study audit detects first broken day and rechecks every available path and setting', () => {
+  const { paths, study } = load('src/lib/trend.ts');
+  const { auditStudy, literalNote, verdict } = load('src/lib/studyAudit.ts');
+  let rows = 0;
+  for (const [path, prices] of Object.entries(paths)) for (const fast of [1, 2, 3])
+    for (const slow of [4, 5, 6, 8, 12]) for (const lag of [1, 2, 3]) for (const bps of [0, 5, 10, 20, 50, 100]) {
+      const result = study(fast, slow, bps, lag, path);
+      assert.equal(auditStudy(result, prices, fast, slow, bps, lag).error, undefined);
+      rows += result.log.length;
+    }
+  assert.equal(rows, 38880);
+  const result = study();
+  assert.deepEqual(auditStudy(result), { from: 7, to: 23, loss: 26.51, gross: -23 });
+  result.split = 1000;
+  assert.match(auditStudy(result).error, /D12/);
+  result.log[5].fee = 0;
+  assert.match(auditStudy(result).error, /D6/);
+  assert.match(verdict(0), /未支持/); assert.match(verdict(1), /超过/);
+  const note = '手数 < 1 或 价格 > 110\n<script>0</script>\n```';
+  assert.equal(literalNote(note).replace(/^    /gm, ''), note);
+  freshMount('labs/StudyReportLab'); setInput(0, note, 'textarea');
+  assert.ok(decodeURIComponent(document.querySelector('a[download]').href).includes(literalNote(note)));
 });

@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { defineConfig } from 'astro/config';
 import mdx from '@astrojs/mdx';
 import react from '@astrojs/react';
@@ -17,6 +18,9 @@ export default defineConfig({
     },
   },
   vite: {
+    define: {
+      __QUANT_REVISION__: JSON.stringify(process.env.GITHUB_SHA || spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout?.trim() || 'unknown'),
+    },
     plugins: [tailwindcss()],
   },
 });
