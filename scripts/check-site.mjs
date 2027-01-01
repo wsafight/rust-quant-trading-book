@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
 
@@ -65,6 +65,11 @@ for (const file of readdirSync('dist', { recursive: true }).filter(file => file.
   }
   for (const element of document.querySelectorAll('a[href]')) {
     const link = new URL(element.href);
+    const sourcePrefix = 'https://github.com/wsafight/rust-quant-trading-book/blob/main/';
+    if (link.href.startsWith(sourcePrefix)) {
+      const localFile = link.href.slice(sourcePrefix.length).split(/[?#]/)[0];
+      assert.ok(statSync(localFile, { throwIfNoEntry: false })?.isFile(), `Missing source ${localFile} in ${file}`);
+    }
     if (link.origin === 'https://example.test') {
       assert.ok(
         link.pathname.endsWith('/') || isAssetPath(link.pathname),

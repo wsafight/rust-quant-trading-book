@@ -91,7 +91,7 @@ cargo bench --locked --manifest-path code/Cargo.toml --no-run
 - **安装报 `ERR_PNPM_UNEXPECTED_STORE`？** 核对 `pnpm --version`，在干净检出目录按锁文件重装，不要删除锁文件或在 workflow 再指定版本。
 - **编辑器提示找不到 `generated`？** 先执行 `pnpm generate`。开发、构建、检查与测试都会自动生成索引，编辑源文件而非生成物。
 - **预览时资源 404？** 保持构建、校验和 `pnpm preview` 的 `SITE_BASE` 一致，打开带路径前缀的地址。浏览器回归也可用 `CHROMIUM_PATH` 指向已安装的兼容 Chromium。
-- **如何检查外部资料？** 构建后执行 `pnpm run check:external`。独立工作流每周复查，非 200 和超时返回非零供人工处理，不影响发布。HTTP 可访问不等于内容仍有效。
+- **如何检查外部资料？** 构建后执行 `pnpm run check:external`。独立工作流每周复查，非 200 和超时返回非零供人工处理，不影响发布。仓库源码链接由 `check:site` 核对本地文件；DOI 优先核对 Crossref 登记与标题，不代表出版社页面可打开。HTTP 可访问不等于内容仍有效。
 
 ## 目录与维护
 
