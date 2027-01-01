@@ -12,6 +12,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "check:study": "node scripts/check-study.mjs",
+    "check:browser": "node scripts/check-browser.mjs",
     "check:site": "node scripts/check-site.mjs",
     "check:snippets": "node scripts/check-snippets.mjs",
     "verify": "node scripts/verify-content.mjs",
@@ -33,6 +34,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "jsdom": "^29.1.1",
+    "playwright": "1.62.1",
     "typescript": "^6.0.3",
     "yaml": "^2.9.1"
   }

@@ -35,6 +35,13 @@ jobs:
           SITE_BASE: /rust-quant-trading-book
         run: pnpm build && pnpm run check:site
 
+      - name: Smoke-test Pages artifact with Chromium
+        env:
+          SITE_BASE: /rust-quant-trading-book
+        run: |
+          pnpm exec playwright install --with-deps --only-shell chromium
+          pnpm run check:browser
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@1.101.0
         with:
