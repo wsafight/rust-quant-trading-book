@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::domain::{ClientOrderId, ExecutionKey, PriceTicks, QtyLots, Side};
-use crate::ledger::Fill;
-use crate::oms::OrderEvent;
+use crate::ledger::{Fill, Ledger, LedgerError};
+use crate::oms::{Order, OrderEvent, ReduceError};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FillModel {
@@ -52,6 +52,45 @@ pub enum VenueReport {
     NewAck,
     Fill(Fill),
     CancelAck,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum ReportError {
+    WrongOrder,
+    InconsistentExecution,
+    Oms(ReduceError),
+    Ledger(LedgerError),
+}
+
+impl fmt::Display for ReportError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "report rejected: {self:?}")
+    }
+}
+
+impl std::error::Error for ReportError {}
+
+impl TimedVenueReport {
+    /// In-memory commit only. On error retain this report for reconciliation.
+    pub fn apply_to(&self, order: &mut Order, ledger: &mut Ledger) -> Result<(), ReportError> {
+        if order.client_order_id() != &self.client_order_id {
+            return Err(ReportError::WrongOrder);
+        }
+        let event = self.report.to_order_event();
+        let VenueReport::Fill(fill) = &self.report else {
+            return order.apply_event(event).map_err(ReportError::Oms);
+        };
+        if order.has_execution(&fill.key) != ledger.has_execution(&fill.key) {
+            return Err(ReportError::InconsistentExecution);
+        }
+        let mut candidate = order.clone();
+        candidate.apply_event(event).map_err(ReportError::Oms)?;
+        ledger
+            .apply_fill(fill.clone())
+            .map_err(ReportError::Ledger)?;
+        *order = candidate;
+        Ok(())
+    }
 }
 
 impl VenueReport {

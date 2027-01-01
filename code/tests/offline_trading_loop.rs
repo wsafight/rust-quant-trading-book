@@ -1,9 +1,9 @@
 use quant_engine::domain::{ClientOrderId, PriceTicks, QtyLots, Side};
-use quant_engine::ledger::{ApplyOutcome, Ledger};
-use quant_engine::oms::{Order, OrderStatus, reduce};
+use quant_engine::ledger::Ledger;
+use quant_engine::oms::{Order, OrderStatus, ReduceError};
 use quant_engine::simulator::{
-    FillModel, MarketObservation, MarketTrade, SimOrderRequest, SimulatedVenue, SimulatorConfig,
-    VenueReport,
+    FillModel, MarketObservation, MarketTrade, ReportError, SimOrderRequest, SimulatedVenue,
+    SimulatorConfig, VenueReport,
 };
 
 fn price(value: i64) -> PriceTicks {
@@ -56,17 +56,38 @@ fn run_fill_before_ack() -> (OrderStatus, u64) {
     let reports = venue.drain_reports(2_000);
     assert!(matches!(reports[0].report, VenueReport::Fill(_)));
     for timed in reports {
-        if let VenueReport::Fill(fill) = &timed.report {
+        if matches!(timed.report, VenueReport::Fill(_)) {
+            let mut small = Order::pending(order.client_order_id().clone(), qty(1));
+            let before = (small.clone(), ledger.snapshot());
+            assert!(matches!(
+                timed.apply_to(&mut small, &mut ledger),
+                Err(ReportError::Oms(ReduceError::Overfill { .. }))
+            ));
+            assert_eq!((small.clone(), ledger.snapshot()), before);
+            timed.apply_to(&mut order, &mut ledger).unwrap();
+            let accepted = (order.clone(), ledger.snapshot());
             assert_eq!(
-                ledger.apply_fill(fill.clone()).unwrap(),
-                ApplyOutcome::Applied
+                timed.apply_to(&mut small, &mut ledger),
+                Err(ReportError::InconsistentExecution)
             );
-            assert_eq!(
-                ledger.apply_fill(fill.clone()).unwrap(),
-                ApplyOutcome::Duplicate
-            );
+            for change_qty in [true, false] {
+                let mut bad = timed.clone();
+                let VenueReport::Fill(fill) = &mut bad.report else {
+                    unreachable!()
+                };
+                if change_qty {
+                    fill.qty = qty(1);
+                } else {
+                    fill.price = price(9999);
+                }
+                assert!(bad.apply_to(&mut order, &mut ledger).is_err());
+                assert_eq!((order.clone(), ledger.snapshot()), accepted);
+            }
+            timed.apply_to(&mut order, &mut ledger).unwrap();
+            assert_eq!((order.clone(), ledger.snapshot()), accepted);
+            continue;
         }
-        order = reduce(order, timed.report.to_order_event()).unwrap();
+        timed.apply_to(&mut order, &mut ledger).unwrap();
     }
 
     assert_eq!(ledger.snapshot().position_lots, 2);
@@ -81,4 +102,64 @@ fn simulator_oms_and_ledger_form_an_idempotent_loop() {
     let second = run_fill_before_ack();
     assert_eq!(first.0, OrderStatus::Filled);
     assert_eq!(first, second);
+}
+
+#[test]
+fn ledger_scope_is_bound_only_by_successful_fills() {
+    use quant_engine::domain::ExecutionKey;
+    use quant_engine::ledger::{Fill, LedgerError};
+    let mut ledger = Ledger::new(1000);
+    let mut fill = Fill {
+        key: ExecutionKey::new("venue", "account", "AAA", "1"),
+        side: Side::Buy,
+        price: price(100),
+        qty: qty(1),
+        fee_quote: -1,
+    };
+    assert_eq!(
+        ledger.apply_fill(fill.clone()),
+        Err(LedgerError::NegativeFee)
+    );
+    fill.key.instrument = "BBB".into();
+    fill.fee_quote = 0;
+    ledger.apply_fill(fill.clone()).unwrap();
+    let before = ledger.snapshot();
+    for (venue, account, instrument) in [
+        ("other", "account", "BBB"),
+        ("venue", "other", "BBB"),
+        ("venue", "account", "AAA"),
+    ] {
+        fill.key = ExecutionKey::new(venue, account, instrument, "2");
+        fill.side = Side::Sell;
+        assert_eq!(
+            ledger.apply_fill(fill.clone()),
+            Err(LedgerError::ScopeMismatch)
+        );
+        assert_eq!(ledger.snapshot(), before);
+    }
+}
+
+#[test]
+fn late_fill_flags_excess_until_replacement_cancel_is_confirmed() {
+    use quant_engine::execution::{ParentExecution, ParentRisk};
+    let mut parent = ParentExecution::new(Side::Buy, qty(10));
+    let a = ClientOrderId::new("A").unwrap();
+    let b = ClientOrderId::new("B").unwrap();
+    parent.register_child(a.clone(), qty(10)).unwrap();
+    parent.request_cancel(&a).unwrap();
+    parent.confirm_cancel(&a).unwrap();
+    parent.register_child(b.clone(), qty(10)).unwrap();
+    let alert = ParentRisk::ExcessOutstanding { lots: 2 };
+    assert_eq!(parent.reconcile_late_fill(&a, qty(2)).unwrap(), alert);
+    assert_eq!(parent.confirmed_filled_lots(), 2);
+    assert!(
+        parent
+            .register_child(ClientOrderId::new("C").unwrap(), qty(1))
+            .is_err()
+    );
+    parent.request_cancel(&b).unwrap();
+    assert_eq!(parent.risk(), alert);
+    parent.confirm_cancel(&b).unwrap();
+    assert_eq!(parent.risk(), ParentRisk::WithinTarget);
+    assert_eq!(parent.new_child_capacity_lots(), 8);
 }

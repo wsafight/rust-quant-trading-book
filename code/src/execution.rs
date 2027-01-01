@@ -133,6 +133,13 @@ impl fmt::Display for ExecutionError {
 
 impl std::error::Error for ExecutionError {}
 
+#[must_use = "excess outstanding risk requires cancellation and reconciliation"]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ParentRisk {
+    WithinTarget,
+    ExcessOutstanding { lots: i64 },
+}
+
 #[derive(Debug, Clone)]
 pub struct ParentExecution {
     pub side: Side,
@@ -164,6 +171,16 @@ impl ParentExecution {
             acc + i128::from(child.potential_fill_lots())
         });
         total.min(i128::from(i64::MAX)) as i64
+    }
+
+    pub fn risk(&self) -> ParentRisk {
+        let remaining = self.target_lots - self.confirmed_filled_lots;
+        let excess = self.open_risk_lots() - remaining;
+        if excess > 0 {
+            ParentRisk::ExcessOutstanding { lots: excess }
+        } else {
+            ParentRisk::WithinTarget
+        }
     }
 
     pub fn new_child_capacity_lots(&self) -> i64 {
@@ -289,7 +306,7 @@ impl ParentExecution {
         &mut self,
         client_order_id: &ClientOrderId,
         qty: QtyLots,
-    ) -> Result<(), ExecutionError> {
+    ) -> Result<ParentRisk, ExecutionError> {
         let child = self
             .children
             .get_mut(client_order_id)
@@ -316,7 +333,7 @@ impl ParentExecution {
             child.state = ChildState::Filled;
         }
         self.confirmed_filled_lots = parent_attempted as i64;
-        Ok(())
+        Ok(self.risk())
     }
 
     /// Releases parent capacity when a working child with zero fills is rejected by the venue.
@@ -390,7 +407,10 @@ mod tests {
             Err(ExecutionError::ChildNotActive(child.clone()))
         );
         // Explicit reconciliation path accounts for the late fill and preserves parent capacity.
-        parent.reconcile_late_fill(&child, qty(2)).unwrap();
+        assert_eq!(
+            parent.reconcile_late_fill(&child, qty(2)).unwrap(),
+            ParentRisk::WithinTarget
+        );
         assert_eq!(parent.confirmed_filled_lots(), 2);
         assert_eq!(parent.new_child_capacity_lots(), 8);
     }

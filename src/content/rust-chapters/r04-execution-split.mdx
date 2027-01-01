@@ -203,4 +203,6 @@ cargo test --locked --manifest-path code/Cargo.toml pending_cancel_still_consume
 cargo run --locked --manifest-path code/Cargo.toml --example parent_execution
 ```
 
+配套工程中，若父单 10 手，A 撤单确认后 B 补挂 10 手，又核实 A 迟到成交 2 手，`reconcile_late_fill` 会记入这 2 手并返回 `ParentRisk::ExcessOutstanding { lots: 2 }`。此时可补量为零。立即处理 B，发撤单并不等于撤单成功，须等终态并再次核对。真实超成交等错误要保留原始回报并停机对账。
+
 练习：把撤单确认延迟到重发之后，检查可用手数是否仍扣除了在途量。
