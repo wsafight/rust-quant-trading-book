@@ -31,9 +31,9 @@ export const paths = {
 export type PathName = keyof typeof paths;
 
 // Money in 1/10000 units. Lag 1 executes the previous close's signal.
-export function study(fast = 2, slow = 5, bps = 10, lag = 1, path: PathName = 'trend.csv v1（24 日）') {
-  const prices = paths[path];
-  if (!Array.isArray(prices) || ![1, 2, 3].includes(lag)) throw Error('Invalid study scenario');
+export function study(fast = 2, slow = 5, bps = 10, lag = 1, path: PathName = 'trend.csv v1（24 日）', developmentOnly = false) {
+  const series = paths[path];
+  if (!Array.isArray(series) || ![1, 2, 3].includes(lag)) throw Error('Invalid study scenario');
   if (
     ![fast, slow, bps].every(Number.isInteger) ||
     fast < 1 ||
@@ -44,6 +44,8 @@ export function study(fast = 2, slow = 5, bps = 10, lag = 1, path: PathName = 't
   ) {
     throw Error('Invalid study settings');
   }
+  const splitDay = Math.floor(series.length / 2);
+  const prices = developmentOnly ? series.slice(0, splitDay) : series;
   let held = 0;
   let cash = 1000 * 10000;
   let peak = cash;
@@ -74,6 +76,6 @@ export function study(fast = 2, slow = 5, bps = 10, lag = 1, path: PathName = 't
     };
   });
   const end = log[log.length - 1].equity;
-  const split = log[Math.floor(prices.length / 2) - 1].equity;
+  const split = log[splitDay - 1].equity;
   return { log, fees: fees / 10000, fills: log.filter((row) => row.change), maxDrawdown, end, split };
 }

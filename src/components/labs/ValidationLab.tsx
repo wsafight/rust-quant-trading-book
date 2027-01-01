@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { markLabComplete } from '../../lib/progress';
+import { useReveals } from '../../lib/useReveals';
 import { study } from '../../lib/trend';
 
 export default function ValidationLab() {
   const [fast, setFast] = useState(2);
   const [slow, setSlow] = useState(5);
   const [revealed, setRevealed] = useState(false);
-  const fixed = study();
-  const cand = study(fast, slow);
-  const devPoints = cand.log.slice(0, 12);
+  const { count, reveal, scope } = useReveals('trend.csv v1（24 日）');
+  const fixed = study(2, 5, 10, 1, undefined, !revealed);
+  const cand = study(fast, slow, 10, 1, undefined, true);
+  const devPoints = cand.log;
   const allVals = [...fixed.log.map((r) => r.equity), ...devPoints.map((r) => r.equity), 1000];
   const lo = Math.min(...allVals) - 2;
   const hi = Math.max(...allVals) + 2;
@@ -48,7 +50,8 @@ export default function ValidationLab() {
       <text x={splitX} y="93" textAnchor="middle" className="fill-amber-600 text-[8px] font-mono">切分 D12</text>
     </svg>
     <button type="button" disabled={revealed} className="cursor-pointer rounded-lg bg-teal-700 hover:bg-teal-600 p-2 text-white font-semibold disabled:opacity-60"
-      onClick={() => { setRevealed(true); markLabComplete('project-25'); }}>按登记的 2/5 规则揭晓验证结果</button>
+      onClick={() => { reveal(); setRevealed(true); markLabComplete('project-25'); }}>按登记的 2/5 规则揭晓验证结果</button>
+    <p>{scope}已揭晓 {count} 次。{count > (revealed ? 1 : 0) && '已见样本，再测仅作探索。'}刷新、清除记录或更换设备不会恢复样本独立性。</p>
     {revealed && <output className="rounded-lg bg-rose-500/10 border border-rose-500/30 p-3 tabular-nums">基准末值 {fixed.end.toFixed(3)} · 验证收益 {((fixed.end / fixed.split - 1) * 100).toFixed(2)}% · 现金基准 0%</output>}
   </section>;
 }

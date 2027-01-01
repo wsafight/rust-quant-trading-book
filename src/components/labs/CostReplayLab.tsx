@@ -7,7 +7,7 @@ export default function CostReplayLab() {
   const [bps, setBps] = useState(10);
   const [touchedDay, setTouchedDay] = useState(false);
   const [touchedBps, setTouchedBps] = useState(false);
-  const devLog = study(2, 5, bps).log.slice(0, 12);
+  const devLog = study(2, 5, bps, 1, undefined, true).log;
   const row = devLog[day - 1];
   const minEq = Math.min(...devLog.map(r => r.equity), 992);
   const maxEq = Math.max(...devLog.map(r => r.equity), 1004);

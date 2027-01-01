@@ -13,6 +13,7 @@ export interface LastVisited {
   rustSlug?: string;
 }
 
+export const REVEALS_KEY = 'quant-reveals-v1';
 const STORAGE_KEY = 'quant-interactive-progress-v1';
 const LAST_VISITED_KEY = 'quant-last-visited-v1';
 export const PROGRESS_EVENT = 'quant-progress-updated';
@@ -195,6 +196,7 @@ export function clearLastVisited(): void {
 
 export function resetProgress(): LearningProgress {
   clearLastVisited();
+  try { window.localStorage.removeItem(REVEALS_KEY); } catch { /* storage unavailable */ }
   saveProgress(EMPTY_PROGRESS);
   return EMPTY_PROGRESS;
 }

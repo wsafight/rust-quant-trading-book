@@ -1317,3 +1317,22 @@ test('existing exposure breaches forbid opening the opposite side, not strict re
   setInput(0, 4);
   assert.match(text(), /已有敞口超限.*仅放行严格减仓/);
 });
+
+test('holdout stays masked even on truncation; chart and development replay ignore future closes', () => {
+  freshMount('labs/PriceAuditLab'); click('尾部截断');
+  assert.match(text(), /23,—/); assert.doesNotMatch(text(), /20,104|21,102|22,98|23,96/);
+  freshMount('labs/ValidationLab');
+  const svg = document.querySelector('svg').outerHTML;
+  const { closes } = load('src/lib/trend.ts');
+  const tail = closes.slice(12);
+  try {
+    closes.fill(99999, 12);
+    freshMount('labs/ValidationLab');
+    assert.equal(document.querySelector('svg').outerHTML, svg);
+  } finally { closes.splice(12, 12, ...tail); }
+  freshMount('labs/ValidationLab'); click('按登记的');
+  freshMount('projects/Trend'); assert.match(text(), /本路径样本外已揭晓 1 次/);
+  click('冻结并揭晓'); assert.match(text(), /仅作探索记录/);
+  freshMount('labs/ValidationLab'); assert.match(text(), /已揭晓 2 次.*再测仅作探索/);
+  progress.resetProgress(); freshMount('labs/ValidationLab'); assert.match(text(), /已揭晓 0 次/);
+});
