@@ -64,6 +64,23 @@ fn run_fill_before_ack() -> (OrderStatus, u64) {
                 Err(ReportError::Oms(ReduceError::Overfill { .. }))
             ));
             assert_eq!((small.clone(), ledger.snapshot()), before);
+            let mut bad = timed.clone();
+            let VenueReport::Fill(fill) = &mut bad.report else {
+                unreachable!()
+            };
+            fill.fee_quote = -1;
+            let before = (order.clone(), ledger.snapshot());
+            assert!(matches!(
+                bad.apply_to(&mut order, &mut ledger),
+                Err(ReportError::Ledger(_))
+            ));
+            assert_eq!((order.clone(), ledger.snapshot()), before);
+            bad.client_order_id = ClientOrderId::new("other").unwrap();
+            assert_eq!(
+                bad.apply_to(&mut order, &mut ledger),
+                Err(ReportError::WrongOrder)
+            );
+            assert_eq!((order.clone(), ledger.snapshot()), before);
             timed.apply_to(&mut order, &mut ledger).unwrap();
             let accepted = (order.clone(), ledger.snapshot());
             assert_eq!(

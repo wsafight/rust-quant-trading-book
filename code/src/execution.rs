@@ -223,14 +223,25 @@ impl ParentExecution {
         client_order_id: &ClientOrderId,
         qty: QtyLots,
     ) -> Result<(), ExecutionError> {
+        self.record_fill(client_order_id, qty, false)
+    }
+
+    fn record_fill(
+        &mut self,
+        client_order_id: &ClientOrderId,
+        qty: QtyLots,
+        late: bool,
+    ) -> Result<(), ExecutionError> {
         let child = self
             .children
             .get_mut(client_order_id)
             .ok_or_else(|| ExecutionError::UnknownChild(client_order_id.clone()))?;
-        if matches!(
-            child.state,
-            ChildState::Filled | ChildState::Cancelled | ChildState::Rejected
-        ) {
+        let eligible = if late {
+            child.state == ChildState::Cancelled
+        } else {
+            matches!(child.state, ChildState::Working | ChildState::PendingCancel)
+        };
+        if !eligible {
             return Err(ExecutionError::ChildNotActive(client_order_id.clone()));
         }
         let child_attempted = i128::from(child.filled_lots) + i128::from(qty.get());
@@ -307,32 +318,7 @@ impl ParentExecution {
         client_order_id: &ClientOrderId,
         qty: QtyLots,
     ) -> Result<ParentRisk, ExecutionError> {
-        let child = self
-            .children
-            .get_mut(client_order_id)
-            .ok_or_else(|| ExecutionError::UnknownChild(client_order_id.clone()))?;
-        if child.state != ChildState::Cancelled {
-            return Err(ExecutionError::ChildNotActive(client_order_id.clone()));
-        }
-        let child_attempted = i128::from(child.filled_lots) + i128::from(qty.get());
-        if child_attempted > i128::from(child.original_lots) {
-            return Err(ExecutionError::ChildOverfill {
-                original: child.original_lots,
-                attempted: child_attempted,
-            });
-        }
-        let parent_attempted = i128::from(self.confirmed_filled_lots) + i128::from(qty.get());
-        if parent_attempted > i128::from(self.target_lots) {
-            return Err(ExecutionError::ParentOverfill {
-                target: self.target_lots,
-                attempted: parent_attempted,
-            });
-        }
-        child.filled_lots = child_attempted as i64;
-        if child.filled_lots == child.original_lots {
-            child.state = ChildState::Filled;
-        }
-        self.confirmed_filled_lots = parent_attempted as i64;
+        self.record_fill(client_order_id, qty, true)?;
         Ok(self.risk())
     }
 
