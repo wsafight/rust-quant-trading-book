@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { markLabComplete } from '../../lib/progress';
 
 export default function CompoundReturnsLab() {
+  const id = useId();
   const [a, setA] = useState(10);
   const [b, setB] = useState(-10);
   const [changedA, setChangedA] = useState(false);
@@ -43,9 +44,9 @@ export default function CompoundReturnsLab() {
         </div>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label>
+        <div>
           <span className="flex justify-between gap-2">
-            首日收益 (%) {changedA && '✓'}<output className="font-mono">{a}</output>
+            <label htmlFor={`${id}-a`}>首日收益 (%)</label> {changedA && '✓'}<output className="font-mono">{a}</output>
           </span>
           <input
             type="range"
@@ -53,6 +54,7 @@ export default function CompoundReturnsLab() {
             min={-50}
             max={50}
             step={1}
+            id={`${id}-a`}
             value={a}
             onChange={(e) => {
               setA(e.currentTarget.valueAsNumber);
@@ -60,10 +62,10 @@ export default function CompoundReturnsLab() {
               checkDone(true, changedB);
             }}
           />
-        </label>
-        <label>
+        </div>
+        <div>
           <span className="flex justify-between gap-2">
-            次日收益 (%) {changedB && '✓'}<output className="font-mono">{b}</output>
+            <label htmlFor={`${id}-b`}>次日收益 (%)</label> {changedB && '✓'}<output className="font-mono">{b}</output>
           </span>
           <input
             type="range"
@@ -71,6 +73,7 @@ export default function CompoundReturnsLab() {
             min={-50}
             max={100}
             step={0.5}
+            id={`${id}-b`}
             value={b}
             onChange={(e) => {
               setB(e.currentTarget.valueAsNumber);
@@ -78,7 +81,7 @@ export default function CompoundReturnsLab() {
               checkDone(changedA, true);
             }}
           />
-        </label>
+        </div>
       </div>
       <div aria-live="polite" className="rounded-lg bg-teal-500/10 p-4 tabular-nums leading-7">
         算术和 {arith >= 0 ? '+' : ''}{arith.toFixed(2)}% · 期末 {(100 * x).toFixed(3)} 元 · 累计收益 {((x - 1) * 100).toFixed(3)}%

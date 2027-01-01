@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useId, useMemo, useState, useEffect } from 'react';
 import { markLabComplete } from '../../lib/progress';
 
 const HORIZONS = [
@@ -12,6 +12,7 @@ const HORIZONS = [
 ];
 
 export default function AdverseSelectionLab() {
+  const id = useId();
   // Queue position: 0 = front of queue, 100 = back of queue
   const [queuePos, setQueuePos] = useState<number>(75);
   // Toxic informed flow ratio: 10% to 90%
@@ -148,7 +149,7 @@ export default function AdverseSelectionLab() {
       <div className="p-5 grid grid-cols-1 md:grid-cols-3 gap-5 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-900/30">
         <div>
           <div className="flex justify-between text-xs mb-1.5">
-            <span className="text-slate-600 dark:text-slate-400">排队位置</span>
+            <label htmlFor={`${id}-queuePos`} className="text-slate-600 dark:text-slate-400">排队位置<span className="sr-only">（%）</span></label>
             <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
               {queuePos}% ({queuePos < 30 ? '队头' : queuePos > 70 ? '队尾' : '队中'})
             </span>
@@ -157,6 +158,7 @@ export default function AdverseSelectionLab() {
             type="range"
             min={0}
             max={100}
+            id={`${id}-queuePos`}
             value={queuePos}
             onChange={(e) => {
               setQueuePos(Number(e.target.value));
@@ -172,7 +174,7 @@ export default function AdverseSelectionLab() {
 
         <div>
           <div className="flex justify-between text-xs mb-1.5">
-            <span className="text-slate-600 dark:text-slate-400">信息流毒性</span>
+            <label htmlFor={`${id}-toxicity`} className="text-slate-600 dark:text-slate-400">信息流毒性<span className="sr-only">（%）</span></label>
             <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
               {toxicity}%
             </span>
@@ -181,6 +183,7 @@ export default function AdverseSelectionLab() {
             type="range"
             min={10}
             max={90}
+            id={`${id}-toxicity`}
             value={toxicity}
             onChange={(e) => {
               setToxicity(Number(e.target.value));
@@ -196,7 +199,7 @@ export default function AdverseSelectionLab() {
 
         <div>
           <div className="flex justify-between text-xs mb-1.5">
-            <span className="text-slate-600 dark:text-slate-400">撤单延迟</span>
+            <label htmlFor={`${id}-cancelLatency`} className="text-slate-600 dark:text-slate-400">撤单延迟<span className="sr-only">（ms）</span></label>
             <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
               {cancelLatency} ms
             </span>
@@ -206,6 +209,7 @@ export default function AdverseSelectionLab() {
             min={5}
             max={250}
             step={5}
+            id={`${id}-cancelLatency`}
             value={cancelLatency}
             onChange={(e) => {
               setCancelLatency(Number(e.target.value));

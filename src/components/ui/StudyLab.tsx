@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
 export type Control = [label: string, min: number, max: number, initial: number, step?: number];
 
@@ -11,6 +11,7 @@ interface Props {
 
 /** Keep comparisons on the same inputs until the reader changes a parameter. */
 export default function StudyLab({ title, controls, children, onComplete }: Props) {
+  const id = useId();
   const [values, setValues] = useState(() => controls.map(([, , , initial]) => initial));
   const [changed, setChanged] = useState<number[]>([]);
   const complete = changed.length === controls.length;
@@ -24,12 +25,12 @@ export default function StudyLab({ title, controls, children, onComplete }: Prop
       </div>
       <div className="my-4 grid gap-4 sm:grid-cols-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 p-4">
         {controls.map(([label, min, max, , step = 1], i) => (
-          <label key={label}>
+          <div key={label}>
             <span className="flex justify-between gap-2 text-xs">
-              <span className="text-slate-600 dark:text-slate-300">{label} {changed.includes(i) && '✓'}</span>
+              <label htmlFor={`${id}-${i}`} className="text-slate-600 dark:text-slate-300">{label} {changed.includes(i) && '✓'}</label>
               <output className="font-mono font-bold text-slate-900 dark:text-white">{values[i]}</output>
             </span>
-            <input type="range" className="mt-2 w-full accent-teal-600 cursor-pointer" min={min} max={max} step={step}
+            <input id={`${id}-${i}`} type="range" className="mt-2 w-full accent-teal-600 cursor-pointer" min={min} max={max} step={step}
               value={values[i]} onChange={e => {
                 const next = values.slice();
                 next[i] = e.currentTarget.valueAsNumber;
@@ -38,7 +39,7 @@ export default function StudyLab({ title, controls, children, onComplete }: Prop
                 setChanged([...changed, i]);
                 if (changed.length + 1 === controls.length) onComplete();
               }} />
-          </label>
+          </div>
         ))}
       </div>
       <div aria-live="polite" className="rounded-xl border border-teal-500/25 bg-teal-500/8 p-4 tabular-nums leading-7">

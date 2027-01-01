@@ -214,7 +214,7 @@ cargo test --locked --manifest-path code/Cargo.toml --test project_workbook audi
 <details>
 <summary>对照说明：教学片段 vs 配套源码 code/src/ledger.rs</summary>
 
-- **口径拆分**：教学版 `realized()` 给出**扣费后的累计已实现净盈亏**，而 `code/src/ledger.rs` 将**不含费用的价差已实现盈亏（`realized_price_pnl_quote`）**与**累计费用（`fees_quote`）**分开列账，便于独立核对毛盈亏与费率。
+- <strong>口径拆分</strong>：教学版 `realized()` 给出<strong>扣费后的累计已实现净盈亏</strong>，而 `code/src/ledger.rs` 将<strong>不含费用的价差已实现盈亏（`realized_price_pnl_quote`）</strong>与<strong>累计费用（`fees_quote`）</strong>分开列账，便于独立核对毛盈亏与费率。
 - **幂等结构与流水边界**：完整工程使用 `BTreeMap<ExecutionKey, Fill>` 存储已入账成交，用于 <Term client:visible id="execution-key">ExecutionKey</Term> 去重与确定性 `state_checksum()` 核账，内存中不另存一份 `journal` 向量；注意该 `BTreeMap` 按 `ExecutionKey` 字典序而非成交时间排序，不可遍历它重放均价，历史重放须依赖外部按时序追加的 WAL 日志。
 - **术语边界**：本模块是借鉴 <Term client:visible id="double-entry">双式记账</Term> 恒等式校验思路的单账户单品种仓位子账，不含完整会计借贷科目表。`ledger_round_trip` 为纯断言验收示例，通过后以退出码 0 静默结束。
 

@@ -24,6 +24,9 @@ for (const file of readdirSync('dist', { recursive: true }).filter(file => file.
   if (/^(lessons|rust)\/.+\/index\.html$/.test(file)) {
     assert.equal(document.querySelectorAll('[id^="quiz-"]').length, 1, file);
     assert.ok(document.querySelector('details a[href^="https://"]'), file);
+    const prose = document.querySelector('.lesson-prose').cloneNode(true);
+    prose.querySelectorAll('pre, code, script, style, astro-island').forEach(el => el.remove());
+    assert.doesNotMatch(prose.textContent, /\*\*|\$(?:O\(|2\^)/, `Unrendered MDX markup in ${file}`);
     const mainId = file.startsWith('lessons/') ? 'lesson-main' : 'rust-main';
     assert.equal(skipTarget, mainId, `Skip link should target ${mainId} in ${file}`);
   }
