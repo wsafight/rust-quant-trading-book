@@ -31,6 +31,7 @@ export function grade(item: Exercise, raw: string): boolean | null {
 }
 export default function ExerciseQuiz({ item, id }: { item: Exercise; id: string }) {
   const [raw, setRaw] = useState('');
+  const [saved, setSaved] = useState(true);
   const [invalid, setInvalid] = useState(false);
   const [result, setResult] = useState<boolean | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -53,9 +54,10 @@ export default function ExerciseQuiz({ item, id }: { item: Exercise; id: string 
           return;
         }
         setResult(correct);
-        recordAnswer(id, correct);
+        setSaved(recordAnswer(id, correct));
       }}
     >
+      {!saved && <p role="alert">本次作答未保存，请检查浏览器存储权限或可用空间。</p>}
       <strong className="text-sm text-teal-800 dark:text-teal-300">
         {numeric
           ? item.unit === '%'

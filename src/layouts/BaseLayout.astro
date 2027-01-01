@@ -65,6 +65,15 @@ const fullTitle = `${title} · QuantLab`;
         跳到正文
       </a>
     )}
+    <aside id="storage-warning" role="alert" hidden class="fixed inset-x-0 bottom-0 z-[70] bg-amber-100 p-3 text-center text-sm text-amber-950">
+      本次进度未保存，请检查浏览器存储权限或可用空间。
+      <button type="button" class="ml-3 underline">关闭提示</button>
+    </aside>
+    <script>
+      const warning = document.getElementById('storage-warning')!;
+      window.addEventListener('quant-progress-unsaved', () => { warning.hidden = false; });
+      warning.querySelector('button')!.addEventListener('click', () => { warning.hidden = true; });
+    </script>
     <slot />
     <div id="quant-palette-root"></div>
     <script>

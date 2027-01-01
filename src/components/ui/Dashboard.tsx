@@ -32,7 +32,7 @@ export default function Dashboard({ base, validLabIds }: { base: string; validLa
       : visibleTopics.find((t) => t.ids.some((id) => !progress.attempts[id]));
   const answered = byGroup.reduce((s, g) => s + g.answered, 0);
   const total = byGroup.reduce((s, g) => s + g.total, 0);
-  const corrected = byGroup.reduce((s, g) => s + g.corrected, 0);
+  const corrected = visibleGroups.reduce((s, g) => s + g.corrected, 0);
   const completedLabsCount = validLabIds?.length
     ? progress.completedLabs.filter((id) => validLabIds.includes(id)).length
     : progress.completedLabs.length;
@@ -135,6 +135,7 @@ export default function Dashboard({ base, validLabIds }: { base: string; validLa
             <button
               key={key}
               type="button"
+              aria-pressed={bookFilter === key}
               onClick={() => setBookFilter(key as 'all' | 'quant' | 'rust')}
               className={`cursor-pointer rounded-md border px-2.5 py-1 ${
                 bookFilter === key

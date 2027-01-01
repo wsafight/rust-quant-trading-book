@@ -88,14 +88,15 @@ function saveProgress(next: LearningProgress): boolean {
     window.dispatchEvent(new CustomEvent(PROGRESS_EVENT, { detail: next }));
     return true;
   } catch {
+    window.dispatchEvent(new CustomEvent('quant-progress-unsaved'));
     return false;
   }
 }
 
-export function recordAnswer(id: string, correct: boolean): void {
+export function recordAnswer(id: string, correct: boolean): boolean {
   const current = loadProgress();
   const first = current.attempts[id]?.first ?? correct;
-  saveProgress({ ...current, attempts: { ...current.attempts, [id]: { first, latest: correct } } });
+  return saveProgress({ ...current, attempts: { ...current.attempts, [id]: { first, latest: correct } } });
 }
 
 export function toggleLessonComplete(slug: string): LearningProgress {

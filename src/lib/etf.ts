@@ -70,15 +70,19 @@ export function rebalance(weights: number[], band: number, bps: number, shock: k
   const cost = (net: number) => (sum(orders(net).map(Math.abs)) * bps) / 10000;
   let net = balance;
   if (trigger) {
-    // Fixed-point contraction converges to machine precision even at elevated commission rates.
+    // net + cost(net) is nondecreasing for rates <= 100%. At 100% a whole
+    // interval can solve it; use the greatest feasible NAV (minimum turnover).
+    let low = 0, high = balance;
     for (let i = 0; i < 64; i++) {
-      const next = balance - cost(net);
-      if (Math.abs(next - net) < 1e-12) {
-        net = next;
-        break;
-      }
-      net = next;
+      const mid = (low + high) / 2;
+      if (mid === low || mid === high) break;
+      if (mid + cost(mid) <= balance) low = mid;
+      else high = mid;
     }
+    net = bps === 10_000
+      ? Math.min(...current.map((n, i) => weights[i] ? 100 * n / weights[i] : Infinity))
+      : low;
+    if (Math.abs(balance - net - cost(net)) > 1e-8) throw Error('Commission residual exceeds tolerance');
   }
   const trades = trigger ? orders(net) : current.map(() => 0);
   const pnl = current.map((n, i) => ((n + trades[i]) * shocks[shock][i]) / 100);

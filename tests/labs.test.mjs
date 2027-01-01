@@ -791,6 +791,10 @@ test('recovery cannot skip checks, reuse stale permission or re-book a fill', ()
   assert.match(text(),/拒单：故障锁定/);
   recover(); answer(6); answer(200); answer(1);
   assert.match(report(), /F2：买 2/);
+  click('查询撤单终态');
+  assert.match(text(), /验收与交付 · 0\/3/);
+  assert.equal(document.querySelector('a[download]'), null);
+  assert.ok(progress.loadProgress().completedProjects.includes('recovery'));
   click('注入'); recover();
   assert.match(text(), /缺少锁定期间/);
   assert.match(text(), /F2 已入账/);
@@ -900,6 +904,8 @@ test('dashboard counts attempted questions only and targets the actual weak item
   assert.equal(rows.length,14);
   assert.match(rows[0].textContent,/——/);
   assert.match(rows[1].textContent,/0%50%/);
+  click('仅 Rust'); assert.match(text(), /最近答错 0 道，首答错误后已订正 0 道/);
+  click('仅交易'); assert.match(text(), /最近答错 1 道，首答错误后已订正 1 道/);
   act(()=>progress.resetProgress());
   assert.doesNotMatch(text(), /已通过/);
 });
@@ -1359,4 +1365,27 @@ test('study audit detects first broken day and rechecks every available path and
   assert.equal(literalNote(note).replace(/^    /gm, ''), note);
   freshMount('labs/StudyReportLab'); setInput(0, note, 'textarea');
   assert.ok(decodeURIComponent(document.querySelector('a[download]').href).includes(literalNote(note)));
+});
+
+test('storage failure keeps quiz feedback without reporting a successful write', () => {
+  const proto = window.Storage.prototype, original = proto.setItem;
+  try {
+    proto.setItem = () => { throw Error('quota'); };
+    freshMount('ui/PredictQuiz', { quizId:'01', question:'?', options:[{ label:'A', text:'选择此项' }], correctIndex:0, explanation:'解析' });
+    click('选择此项'); assert.match(text(), /本次作答未保存.*解析/);
+    freshMount('ui/ExerciseQuiz', { id:'practice-01', item:{ answer:2, unit:'元', question:'1+1' } });
+    setInput(0, 2); click('提交答案'); assert.match(text(), /本次作答未保存/);
+    assert.deepEqual(progress.loadProgress().attempts, {});
+  } finally { proto.setItem = original; }
+});
+
+test('fees reconcile to actual ETF orders even at the commission boundary', () => {
+  const { rebalance } = load('src/lib/etf');
+  for (const weights of [[99,1,0], [1,98,1], [25,35,40], [0,0,100]]) {
+    for (const bps of [0, 50, 9900, 9999, 10000]) {
+      const r = rebalance(weights, 0, bps, '股债同跌');
+      const fee = r.trades.reduce((s,n) => s + Math.abs(n), 0) * bps / 10000;
+      assert.ok(Math.abs(r.fee - fee) < 1e-8 && r.net > 0);
+    }
+  }
 });

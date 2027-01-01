@@ -86,7 +86,7 @@ export default function Etf() {
   return (
     <>
       <h2>一、在上限内寻找低波动配置</h2>
-      <p>{settings} 下表以百分数表示权重与年化波动，最后一列把相关性固定到 0.95。最低波动不意味着最高收益。</p>
+      <p>{settings} 下表以百分数表示权重与年化波动，倒数第二列将相关性固定到 0.95，最后一列按当前相关性计算风险贡献。最低波动不意味着最高收益。</p>
       <div className="controls">
         <Choice label="共同相关系数" options={[-0.2, 0, 0.15, 0.6, 0.95]} value={rho} change={setRho} />
         <Choice label="单项上限 %" options={[40, 50, 60, 75, 100]} value={cap} change={setCap} />
