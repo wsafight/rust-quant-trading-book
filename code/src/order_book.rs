@@ -149,8 +149,8 @@ impl OrderBook {
             self.valid = false;
             return Err(BookError::NeedsSnapshot);
         };
-        // Binance Spot allows the first delta bridging a snapshot to overlap `expected`,
-        // while subsequent steady-state deltas must begin strictly at `last_sequence + 1`.
+        // Local conservative policy: allow overlap only when bridging a snapshot.
+        // Binance Spot documents U > L + 1 as a gap, not every steady-state overlap.
         let continuous = if self.synced_first_delta {
             delta.first_sequence == expected
         } else {

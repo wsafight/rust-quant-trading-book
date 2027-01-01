@@ -253,7 +253,7 @@ impl OrderBook {
 
 - **类型与读取接口**：完整工程以强类型 `BTreeMap<PriceTicks, QtyLots>` 存储买卖盘（零无效空档）、使用 `last_sequence: Option<u64>` 与批量区间 `Delta { first_sequence, last_sequence }`，并提供 `top_bids` / `top_asks`（强类型 L2 深度）与只读扫盘估计 `sweep_ask` / `sweep_bid`。
 - **错误与状态细分**：未同步/失效错误名为 `BookError::NeedsSnapshot`，拦截滞后旧快照（`BookError::StaleSnapshot`），并区分结构有效（`is_valid()`）与双边可交易（`is_tradable()`）。为复用 `apply_levels`，快照入口同样允许 `qty == 0` 删档。
-- **首帧重叠 vs 稳态严格连续**：`apply_delta` 先忽略 `last_sequence <= 当前水位` 的旧包；仅快照后的**首帧增量**允许与 <Term client:visible id="watermark">快照水位</Term> 重叠续接（仅适用于单档绝对量覆写型 L2 协议，不可用于增减差值协议），进入稳态后严格要求 `first_sequence == expected`。
+- **首帧重叠 vs 稳态严格连续**：`apply_delta` 先忽略 `last_sequence <= 当前水位` 的旧包；仅快照后的**首帧增量**允许与 <Term client:visible id="watermark">快照水位</Term> 重叠续接（仅适用于单档绝对量覆写型 L2 协议，不可用于增减差值协议），进入稳态后严格要求 `first_sequence == expected`。这是项目的附加约束；[Binance Spot 更新步骤](https://github.com/binance/binance-spot-api-docs/blob/d0ff69f3fb08dfe1bedc293a014a17e342c78099/web-socket-streams.md#how-to-manage-a-local-order-book-correctly) 把 `U > L + 1` 判作缺口，并未将所有有覆盖的稳态重叠判作丢包。
 
 </details>
 

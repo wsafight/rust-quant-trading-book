@@ -152,13 +152,13 @@ export default function MarketRulesLab() {
       {
         id: 'us-stock',
         name: '美股高流动性 ETF / 股票',
-        tags: ['T+0 可卖', 'T+1 交收', 'PDT / GFV 限制'],
+        tags: ['T+0 可卖', 'T+1 交收', '保证金 / 交收限制'],
         accent: 'border-sky-500/35 bg-sky-500/5',
         canExitSameDay: true,
         headline: `20 天总摩擦约 ¥${Math.round(usCost).toLocaleString()}（占本金 ${(usCost / PRINCIPAL * 100).toFixed(1)}%，前提：满足账户门槛）`,
         lossOrCostYuan: usCost,
-        detail: `头部美股 ETF（如 SPY/QQQ）流动性极深、价差常只有 1 bps 左右；但在 10 万人民币（约 $1.4 万）小资金下，融资户低于 $25,000 受 PDT 限制（5 日最多 3 次日内交易），现金户受 T+1 交收与 GFV 约束，并不能无限制反复倒手。`,
-        frictionNote: '隐藏门槛：必须同时满足账户类型与资金门槛（PDT $25,000 / 现金户已交收资金），否则日内高频策略会被券商风控锁户。',
+        detail: '此处只算计划交易的成本，不代表账户一定能执行。现金户要核对资金交收，避免 GFV；融资户须核对券商日内保证金规则。',
+        frictionNote: 'FINRA 新规 2026-06-04 生效，可过渡至 2027-10-20。已切换券商不再按次数认定 PDT 或要求原 PDT 的 25,000 美元最低权益，仍可设置额外限制。',
       },
       {
         id: 'crypto',
