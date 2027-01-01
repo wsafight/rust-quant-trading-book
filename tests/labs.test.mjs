@@ -1,3 +1,4 @@
+import { generate } from '../scripts/generate-content.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,6 +7,7 @@ import { test, after, beforeEach } from 'node:test';
 import { JSDOM } from 'jsdom';
 import ts from 'typescript';
 
+generate();
 const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/' });
 const { window } = dom;
 const { document, CustomEvent } = window;
