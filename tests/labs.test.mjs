@@ -1398,3 +1398,17 @@ test('ledger project and Rust consume the same six execution facts and expected 
   const { audit } = load('src/components/projects/Ledger');
   assert.deepEqual(audit(100).map(row => row.equity), receipts.map(row => row.equityAt100));
 });
+
+test('search indexes once, keeps exact codes ahead of reading order and updates progress independently', () => {
+  const { buildSearchIndex, search } = load('src/lib/search');
+  const { CURRICULUM: curriculum, formatLessonOrder } = load('src/data/curriculum');
+  const { RUST_CURRICULUM: rustCurriculum } = load('src/data/rustCurriculum');
+  const index = buildSearchIndex({ curriculum, formatLessonOrder, rustCurriculum, glossary: [], projects: [] }, '/book/', true);
+  const results = query => search(index, query, [], []);
+  assert.equal(results('')[0].badge, 'R00');
+  assert.equal(results('  r02 ')[0].href, '/book/rust/r02-order-book-sync/');
+  assert.match(results('11')[0].subtitle, /代号 \[11\]/);
+  assert.equal(results('#11')[0].badge, '11');
+  assert.equal(search(index, 'r02', [], ['r02-order-book-sync'])[0].done, true);
+  assert.equal(results('r02')[0].done, false);
+});
