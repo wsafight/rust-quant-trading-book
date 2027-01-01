@@ -190,8 +190,10 @@ pub struct SimulatedVenue {
     account: String,
     instrument: String,
     orders: BTreeMap<ClientOrderId, WorkingOrder>,
-    /// Non-terminal order ids only, so `on_market` does not scan the full historical book.
-    active: BTreeSet<ClientOrderId>,
+    /// Price levels are traversed in aggressor order, FIFO within each level.
+    /// Monotone submission times and fixed latency make sequence order arrival order.
+    active: BTreeMap<PriceTicks, BTreeMap<u64, ClientOrderId>>,
+    cancellations: BTreeSet<(u64, ClientOrderId)>,
     reports: Vec<TimedVenueReport>,
     next_sequence: u64,
     next_execution: u64,
@@ -208,7 +210,8 @@ impl SimulatedVenue {
             account: account.into(),
             instrument: instrument.into(),
             orders: BTreeMap::new(),
-            active: BTreeSet::new(),
+            active: BTreeMap::new(),
+            cancellations: BTreeSet::new(),
             reports: Vec::new(),
             next_sequence: 0,
             next_execution: 0,
@@ -252,7 +255,10 @@ impl SimulatedVenue {
             .ok_or(SimulatorError::ArithmeticOverflow)?;
         let sequence = self.reserve_report_sequence()?;
         let client_order_id = request.client_order_id.clone();
-        self.active.insert(client_order_id.clone());
+        self.active
+            .entry(request.price)
+            .or_default()
+            .insert(sequence, client_order_id.clone());
         self.orders.insert(
             client_order_id.clone(),
             WorkingOrder {
@@ -312,6 +318,8 @@ impl SimulatedVenue {
             .get_mut(client_order_id)
             .expect("order was validated above")
             .cancel_effective_at_ns = Some(effective_at_ns);
+        self.cancellations
+            .insert((effective_at_ns, client_order_id.clone()));
         self.push_report(
             sequence,
             report_at_ns,
@@ -320,6 +328,17 @@ impl SimulatedVenue {
         );
         self.last_market_ns = self.last_market_ns.max(now_ns);
         Ok(())
+    }
+
+    fn deactivate(&mut self, id: &ClientOrderId) {
+        let order = &self.orders[id];
+        let price = order.request.price;
+        if let Some(level) = self.active.get_mut(&price) {
+            level.remove(&order.arrival_sequence);
+            if level.is_empty() {
+                self.active.remove(&price);
+            }
+        }
     }
 
     pub fn on_market(&mut self, observation: MarketObservation) -> Result<(), SimulatorError> {
@@ -340,76 +359,82 @@ impl SimulatedVenue {
         let mut fills = Vec::new();
         let mut newly_resting = Vec::new();
         let mut available_trade_lots = observation.trade.map_or(0, |trade| trade.qty.get());
-        let mut external_consumed_by_price = BTreeMap::new();
-        // Only active orders participate in matching; terminal/historic orders stay in
-        // `orders` for reconciliation but are not scanned or sorted on every tick.
-        let mut orders: Vec<_> = self
-            .active
-            .iter()
-            .filter_map(|id| self.orders.get(id).map(|order| (id, order)))
-            .filter(|(_, order)| {
-                order.remaining_lots > 0
-                    && observation.at_ns >= order.accepted_at_ns
-                    && !order
-                        .cancel_effective_at_ns
-                        .is_some_and(|effective| observation.at_ns >= effective)
-            })
-            .collect();
-        orders.sort_by(|(_, left), (_, right)| {
-            let price_priority = match observation.trade.map(|trade| trade.aggressor) {
-                Some(Side::Sell) => right.request.price.cmp(&left.request.price),
-                _ => left.request.price.cmp(&right.request.price),
-            };
-            price_priority
-                .then_with(|| left.accepted_at_ns.cmp(&right.accepted_at_ns))
-                .then_with(|| left.arrival_sequence.cmp(&right.arrival_sequence))
-        });
-        for (client_order_id, order) in orders {
-            let external_consumed = external_consumed_by_price
-                .entry(order.request.price)
-                .or_insert(0);
-            let preview = preview_fill(
-                self.config.fill_model,
-                order,
-                observation,
-                available_trade_lots,
-                *external_consumed,
-            );
-            available_trade_lots -= preview.consumed_trade_lots;
-            *external_consumed += preview.external_consumed_lots;
-            if preview.queue_ahead_lots != order.request.queue_ahead_lots || preview.fill_lots != 0
-            {
-                updates.push((
-                    client_order_id.clone(),
-                    preview.queue_ahead_lots,
-                    order.remaining_lots - preview.fill_lots,
-                ));
+        let descending = matches!(observation.trade, Some(t) if t.aggressor == Side::Sell);
+        let mut levels = self.active.iter();
+        while let Some((&price, level)) = if descending {
+            levels.next_back()
+        } else {
+            levels.next()
+        } {
+            if self.config.fill_model != FillModel::Touch {
+                let Some(trade) = observation.trade else {
+                    break;
+                };
+                if available_trade_lots == 0
+                    || (descending && price < trade.price)
+                    || (!descending && price > trade.price)
+                {
+                    break;
+                }
             }
-            if preview.fill_lots != 0 {
-                let (exec_price, is_taker) = match self.config.fill_model {
-                    FillModel::Touch => {
-                        if order.resting {
-                            // Passive resting limit order touched by subsequent market move: Maker fill at limit price.
-                            (order.request.price, false)
-                        } else {
-                            // Immediately marketable upon first observed quote: Taker fill with price improvement.
-                            match order.request.side {
-                                Side::Buy => (order.request.price.min(observation.best_ask), true),
-                                Side::Sell => (order.request.price.max(observation.best_bid), true),
+            let mut external_consumed = 0;
+            for client_order_id in level.values() {
+                let order = &self.orders[client_order_id];
+                if observation.at_ns < order.accepted_at_ns
+                    || order
+                        .cancel_effective_at_ns
+                        .is_some_and(|time| time <= observation.at_ns)
+                {
+                    continue;
+                }
+                let preview = preview_fill(
+                    self.config.fill_model,
+                    order,
+                    observation,
+                    available_trade_lots,
+                    external_consumed,
+                );
+                available_trade_lots -= preview.consumed_trade_lots;
+                external_consumed += preview.external_consumed_lots;
+                if preview.queue_ahead_lots != order.request.queue_ahead_lots
+                    || preview.fill_lots != 0
+                {
+                    updates.push((
+                        client_order_id.clone(),
+                        preview.queue_ahead_lots,
+                        order.remaining_lots - preview.fill_lots,
+                    ));
+                }
+                if preview.fill_lots != 0 {
+                    let (exec_price, is_taker) = match self.config.fill_model {
+                        FillModel::Touch => {
+                            if order.resting {
+                                // Passive resting limit order touched by subsequent market move: Maker fill at limit price.
+                                (order.request.price, false)
+                            } else {
+                                // Immediately marketable upon first observed quote: Taker fill with price improvement.
+                                match order.request.side {
+                                    Side::Buy => {
+                                        (order.request.price.min(observation.best_ask), true)
+                                    }
+                                    Side::Sell => {
+                                        (order.request.price.max(observation.best_bid), true)
+                                    }
+                                }
                             }
                         }
-                    }
-                    _ => (order.request.price, false),
-                };
-                fills.push((
-                    client_order_id.clone(),
-                    order.request.side,
-                    exec_price,
-                    is_taker,
-                    QtyLots::new(preview.fill_lots).expect("fill quantity is positive"),
-                ));
-            } else if !order.resting {
-                newly_resting.push(client_order_id.clone());
+                        _ => (order.request.price, false),
+                    };
+                    fills.push((
+                        client_order_id.clone(),
+                        order.request.side,
+                        exec_price,
+                        is_taker,
+                        QtyLots::new(preview.fill_lots).expect("fill quantity is positive"),
+                    ));
+                } else if self.config.fill_model == FillModel::Touch && !order.resting {
+                    newly_resting.push(client_order_id.clone());
+                }
             }
         }
 
@@ -482,27 +507,33 @@ impl SimulatedVenue {
                 .expect("order was planned from this map");
             order.request.queue_ahead_lots = queue_ahead_lots;
             order.remaining_lots = remaining_lots;
-            if remaining_lots == 0 && order.cancel_effective_at_ns.take().is_some() {
+            if remaining_lots != 0 {
+                continue;
+            }
+            if let Some(time) = order.cancel_effective_at_ns.take() {
+                self.cancellations.remove(&(time, client_order_id.clone()));
                 self.reports.retain(|r| {
                     !(r.client_order_id == client_order_id
                         && matches!(r.report, VenueReport::CancelAck))
                 });
             }
+            self.deactivate(&client_order_id);
         }
         for client_order_id in newly_resting {
             if let Some(order) = self.orders.get_mut(&client_order_id) {
                 order.resting = true;
             }
         }
-        // Drop filled or cancel-effective orders from the active index once they are terminal.
-        self.active.retain(|client_order_id| {
-            self.orders.get(client_order_id).is_some_and(|order| {
-                order.remaining_lots > 0
-                    && !order
-                        .cancel_effective_at_ns
-                        .is_some_and(|effective| observation.at_ns >= effective)
-            })
-        });
+        // Prune only after all fallible planning. Even a frame with no eligible price
+        // must retire cancellations; a failed frame must leave both indexes intact.
+        while self
+            .cancellations
+            .first()
+            .is_some_and(|(at, _)| *at <= observation.at_ns)
+        {
+            let (_, id) = self.cancellations.pop_first().expect("checked first");
+            self.deactivate(&id);
+        }
         self.next_execution = next_execution;
         self.next_sequence = next_sequence;
         self.last_market_ns = observation.at_ns;
@@ -758,6 +789,36 @@ mod tests {
             venue.reconcile(&cancelled_id, 40).unwrap().status,
             VenueOrderStatus::Cancelled
         );
+    }
+
+    #[test]
+    fn unmatched_frames_retire_only_due_cancels_and_preserve_fifo() {
+        let mut venue = SimulatedVenue::new(config(FillModel::L2Queue), "SIM", "paper", "BTC");
+        for id in ["x", "z", "a"] {
+            venue.submit(request(id, Side::Buy, 100, 1), 0).unwrap();
+        }
+        venue.cancel(&ClientOrderId::new("x").unwrap(), 5).unwrap();
+        let mut tick = MarketObservation {
+            at_ns: 15,
+            best_bid: price(99),
+            best_ask: price(101),
+            trade: None,
+        };
+        venue.on_market(tick).unwrap();
+        assert!(venue.cancellations.is_empty());
+        assert_eq!(venue.active[&price(100)].len(), 2);
+        tick.trade = Some(MarketTrade {
+            aggressor: Side::Sell,
+            price: price(100),
+            qty: qty(1),
+        });
+        venue.on_market(tick).unwrap();
+        assert_eq!(
+            venue.active[&price(100)].values().next().unwrap().as_str(),
+            "a"
+        );
+        venue.on_market(tick).unwrap();
+        assert!(venue.active.is_empty());
     }
 
     #[test]
