@@ -125,6 +125,15 @@ fn rolling_indicators_match_hand_checks() {
 /// A signal observes only completed closes. True means hold one unit, not buy one more.
 pub trait Signal {
     fn long(&self, history: &[PriceTicks]) -> bool;
+
+    /// A fresh evaluator per replay. Call once per growing prefix (lengths 1, 2, ...).
+    /// The evaluator never receives a future close. Stateless signals need no override.
+    fn sequential(&self) -> impl FnMut(&[PriceTicks]) -> bool
+    where
+        Self: Sized,
+    {
+        |history| self.long(history)
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -143,6 +152,23 @@ impl Crossover {
 }
 
 impl Signal for Crossover {
+    fn sequential(&self) -> impl FnMut(&[PriceTicks]) -> bool {
+        let (mut fast_sum, mut slow_sum) = (0_i128, 0_i128);
+        move |history| {
+            let (&latest, past) = history.split_last().expect("nonempty replay prefix");
+            let update = |sum: &mut i128, n: usize| {
+                *sum += i128::from(latest.get());
+                if past.len() >= n {
+                    *sum -= i128::from(past[past.len() - n].get());
+                }
+            };
+            update(&mut fast_sum, self.fast);
+            update(&mut slow_sum, self.slow);
+            history.len() >= self.slow
+                && fast_sum * self.slow as i128 > slow_sum * self.fast as i128
+        }
+    }
+
     fn long(&self, history: &[PriceTicks]) -> bool {
         if history.len() < self.slow {
             return false;
@@ -154,6 +180,21 @@ impl Signal for Crossover {
                 .sum::<i128>()
         };
         sum(self.fast) * self.slow as i128 > sum(self.slow) * self.fast as i128
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn sequential_matches_reference_on_every_prefix() {
+    let p: Vec<_> = (0..1300)
+        .map(|i| PriceTicks::new(i64::MAX - (i * 43 % 97)).unwrap())
+        .collect();
+    for (fast, slow) in [(1, 2), (2, 5), (10, 100), (100, 500), (999, 1000)] {
+        let s = Crossover::new(fast, slow).unwrap();
+        let mut rolling = s.sequential();
+        for len in 1..=p.len() {
+            assert_eq!(rolling(&p[..len]), s.long(&p[..len]), "prefix {len}");
+        }
     }
 }
 
@@ -221,10 +262,11 @@ fn append_marks(
         return Err("invalid study input");
     }
     out.reserve(series.len());
+    let mut decide = signal.sequential();
     let mut cash = initial_cash;
     let mut long = false;
     for (i, &price) in series.iter().enumerate() {
-        let target = i > 0 && signal.long(&series[..i]);
+        let target = i > 0 && decide(&series[..i]);
         let amount = i128::from(price.get());
         let mut fee = 0;
         if target != long {
