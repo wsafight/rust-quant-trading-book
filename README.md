@@ -101,4 +101,6 @@ cargo bench --locked --manifest-path code/Cargo.toml --no-run
 - [实践项目目录](src/data/projects.ts) / [交付组件](src/components/projects) / [计算与纠错](src/data/exercises.ts) / [进度备份格式](src/lib/backup.ts)。
 - [内容校验](scripts/verify-content.mjs)、[代码卡测试](scripts/check-snippets.mjs)、[静态站校验](scripts/check-site.mjs)、[Web 回归](tests)、[CI](.github/workflows/book.yml)。
 
+[项目与双书审查记录](docs/audit-2027-01-01.md)包含复现反例、修订提交、基准范围和未核实的外部项。
+
 提交新课程前请阅读[贡献指南](CONTRIBUTING.md)。本仓库暂未声明通用开源许可，公开可读不等于默认授予再分发或商用授权；代码、正文与外部资料的许可须分别确认。
