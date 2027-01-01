@@ -24,7 +24,7 @@ cargo bench --locked --manifest-path code/Cargo.toml --bench active_orders
 ```text
 快照 / 增量 → 协议解码 → 订单簿 → 风控快照 + 下单意图 → 模拟场所
                                                         ↓
-回放队列 → TimedVenueReport::apply_to → 候选 OMS → 账本成功 → 提交 OMS
+回放队列 → TimedVenueReport::apply_to → OMS 预校验 → 账本成功 → 提交 OMS
 
 独立日频路径：day,close → 延迟信号 → 现金、持仓、费用 → JSONL + 运行清单
 ```

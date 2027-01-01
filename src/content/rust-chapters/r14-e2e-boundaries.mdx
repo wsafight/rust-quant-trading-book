@@ -147,7 +147,7 @@ impl<B, S, R, O, L> TradingKernel<B, S, R, O, L> {
 
 配套可执行程序 `code/src/bin/demo.rs` 串接了 `venue_fixture → OrderBook → risk → SimulatedVenue → OMS → Ledger → Replay`，按真实事故链顺序走完四重极端演练：
 1. **乱序成交先于确认（Fill-before-Ack）**：首笔买单（2 手）在 `NewAck` 到达前即先收到全额成交回报（一次全部成交进入 `Filled`），OMS 直接吸收推进状态，账本同步记入持仓与手续费；
-2. **断线重传幂等去重（Duplicate Fill）**：同一 `ExecutionKey` 成交再次送达，OMS 与账本双层幂等忽略，持仓与权益不变。`TimedVenueReport::apply_to` 先核订单 ID 和两边去重记录，在候选订单上校验，再记账并替换订单。超量或同键异价、异量均不改两侧状态。这里只保证单线程内存内的错误原子性；生产系统还要留存原始回报，异常时冻结交易、对账，不能丢弃事实；
+2. **断线重传幂等去重（Duplicate Fill）**：同一 `ExecutionKey` 成交再次送达，OMS 与账本双层幂等忽略，持仓与权益不变。`TimedVenueReport::apply_to` 先核订单 ID 和两边去重记录，再由 `prepare_fill` 校验并返回持有订单独占借用的 `FnOnce`。账本成功后才调用它提交 OMS 状态，记账失败则丢弃闭包，无需复制历史成交表。超量或同键异价、异量均不改两侧状态。这里只保证单线程内存内的错误原子性；生产系统还要留存原始回报，异常时冻结交易、对账，不能丢弃事实；
 3. **盘口<Term client:visible id="sequence-gap">断档</Term>即刻硬风控拦截（Sequence Gap → `Reject(UntradableBook)`）**：注入缺失增量序号后 `OrderBook` 自动失效，硬风控在下一笔下单前立刻拒单，直到拉取新快照重建才恢复；
 4. **撤单超时锁定与核心事件确定性重放**：对第二笔订单注入撤单超时进入 <Term client:visible id="uncertain-order">Uncertain</Term>，查单确认终态后，文末再用 `Replay` 单独把 **5 个核心 OMS/Ledger 事件**（`"fill"`、`"new_ack"`、`"cancel_leg_new_ack"`、`"cancel_timeout"`、`"cancel_ack"`）重放至第二套独立 `Order` 与 `Ledger`（注：`OrderBook` 断档与硬风控拒单本身在前半段已独立演练，并未塞进该 `Replay` 队列），最终断言两套 `Ledger` 的 `state_checksum()` 按位一致且 `equity_closed=true`。
 

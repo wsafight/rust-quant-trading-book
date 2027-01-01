@@ -76,19 +76,21 @@ impl TimedVenueReport {
         if order.client_order_id() != &self.client_order_id {
             return Err(ReportError::WrongOrder);
         }
-        let event = self.report.to_order_event();
         let VenueReport::Fill(fill) = &self.report else {
-            return order.apply_event(event).map_err(ReportError::Oms);
+            return order
+                .apply_event(self.report.to_order_event())
+                .map_err(ReportError::Oms);
         };
         if order.has_execution(&fill.key) != ledger.has_execution(&fill.key) {
             return Err(ReportError::InconsistentExecution);
         }
-        let mut candidate = order.clone();
-        candidate.apply_event(event).map_err(ReportError::Oms)?;
+        let commit = order
+            .prepare_fill(fill.key.clone(), fill.qty)
+            .map_err(ReportError::Oms)?;
         ledger
             .apply_fill(fill.clone())
             .map_err(ReportError::Ledger)?;
-        *order = candidate;
+        commit();
         Ok(())
     }
 }
