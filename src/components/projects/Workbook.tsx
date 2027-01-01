@@ -1,3 +1,4 @@
+import { revision } from '../../lib/revision';
 import { useState } from 'react';
 import { PROJECTS, type ProjectId } from '../../data/projects';
 import { decimal } from '../../lib/decimal';
@@ -75,7 +76,7 @@ function Assessment({ project, settings, sheets, checks, conclusion }: Delivery)
   const meta = PROJECTS.find((p) => p.id === project)!;
   const report = [
     `# ${meta.title}：${meta.output}`,
-    '合成数据，仅供教学。',
+    `合成数据，仅供教学。代码版本：${revision}。`,
     settings,
     ...sheets.map(({ title, columns, rows }) =>
       [

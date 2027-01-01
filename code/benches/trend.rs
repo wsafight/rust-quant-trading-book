@@ -61,6 +61,20 @@ fn trend(c: &mut Criterion) {
             black_box(long_reused.as_slice());
         })
     });
+    let wide = Crossover::new(100, 500).unwrap();
+    group.bench_function("wide_100_500", |b| {
+        b.iter(|| {
+            replay_with_initial_into(
+                black_box(&long_series),
+                black_box(&wide),
+                10,
+                100_000 * SCALE,
+                &mut long_reused,
+            )
+            .unwrap();
+            black_box(long_reused.as_slice());
+        })
+    });
     group.finish();
 }
 criterion_group!(benches, trend);

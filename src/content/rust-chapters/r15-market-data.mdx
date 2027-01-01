@@ -14,14 +14,22 @@ quantLessonTitle: "23：准备数据：让坏行情在入口停下"
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
+import Term from '../../components/ui/Term';
 
 ## 一行 CSV 需要满足哪些条件？
 
-打开 `code/fixtures/trend.csv`。第一行是 `day,close`，接下来是 24 个合成交易日，首日 100、末日 99。`day` 是从 1 开始的会话编号，不是日历。把第三行改成与第二行相同的编号，滚动窗口就会重复一日；缺行会让 5 日均线跨过缺口变成“6 个自然日内的 5 条残缺样本”；而多余空格、尾随逗号或非正收盘价若被静默忽略，回测时间线就会发生隐形漂移。自动排序无法判断哪一行是真的，因此入口契约选择 **Fail-Closed（故障即封闭：宁可拒绝整批脏数据，绝不凑合继续跑）**：任一行不满足协议，整批数据直接拒绝。
+打开 `code/fixtures/trend.csv`。第一行是 `day,close`，接下来是 24 个合成交易日，首日 100、末日 99。`day` 是从 1 开始的会话编号，不是日历。把第三行改成与第二行相同的编号，滚动窗口就会重复一日；缺行会让 5 日均线跨过缺口变成“6 个自然日内的 5 条残缺样本”；而多余空格、尾随逗号或非正收盘价若被静默忽略，回测时间线就会发生隐形漂移。自动排序无法判断哪一行是真的，因此入口契约选择 **<Term client:visible id="fail-closed">Fail-Closed</Term>（故障即封闭：宁可拒绝整批脏数据，绝不凑合继续跑）**：任一行不满足协议，整批数据直接拒绝。
 
 ## 什么时候换存储格式？
 
-这份文件只有两个无引号整数字段。通用 CSV 可能有引号、逗号和换行，应交给专用解析器（如 `csv` crate）。列较多、历史跨度达到数年时，可用 Parquet 保存强类型列与行组统计，通过 Polars 的惰性扫描只读时间和价格两列。格式转换前后必须核对行数、首末时间、空值数量与复权口径。此工程不依赖 Polars，也不模拟停牌和公司行动，对应入口实现在 `code/src/trend.rs` 的 `prices` 函数中，并通过最小正价格新类型 `PriceTicks`（把原始 `i64` 包起来、仅放行严格正数）守住入口类型边界。
+这份文件只有两个无引号整数字段。通用 CSV 可能有引号、逗号和换行，应交给专用解析器（如 `csv` crate）。列较多、历史跨度达到数年时，可用 Parquet 保存强类型列与行组统计，通过 Polars 的惰性扫描只读时间和价格两列。格式转换前后必须核对行数、首末时间、空值数量与复权口径，并警惕已退市标的被删掉引发的<Term client:visible id="survivorship-bias">幸存者偏差</Term>以及财务/行情字段是否满足<Term client:visible id="point-in-time">时点一致（Point-in-Time）</Term>。此工程不依赖 Polars，也不模拟停牌和公司行动，对应入口实现在 `code/src/trend.rs` 的 `prices` 函数中，并通过最小正价格新类型 <Term client:visible id="tick-size">`PriceTicks`</Term>（把原始 `i64` 包起来、仅放行严格正数）守住入口类型边界。
+
+## 路线 A 语法台阶：`String` vs `&str` 与错误类型演化
+
+第一次读下面的函数签名 `pub fn parse_series(csv: &str) -> Result<Vec<PriceTick>, &'static str>`，先抓牢两个贯穿全书的 Rust 基础概念：
+
+- **为什么入口收 `&str` 而不是 `String`？** `String` 是在堆上拥有所有权、可增删改的字符串；`&str` 只是指向某段 UTF-8 文本的只读切片借用（零拷贝）。把参数写成 `&str`，无论是编译期写死的字面量 `"day,close\n1,100"` 还是从磁盘读入的 `String`（自动解引用为 `&str`），都能直接传进来而不需要克隆整份 CSV。
+- **为什么原型返回 `&'static str`，生产要换成自定义 `enum`？** `&'static str` 是最轻量的静态错误提示，适合教学快速定位原因；但当上游需要用程序区分“表头错了”还是“第 10 行缺日序”并执行不同告警逻辑时，靠比对错误文案既脆弱又难维护——在进阶路线 B（`R02`、`R08`）中，我们会把 `&'static str` 升级为强类型错误枚举（如 `enum DomainError` / `enum ParseError`），让调用方用 `match` 精确分流。
 
 ## 代码点读：split_once、迭代器与正价格包装
 
@@ -95,7 +103,15 @@ pub fn parse_series(csv: &str) -> Result<Vec<PriceTick>, &'static str> {
 
 ## 本地实践
 
-在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)、[code/fixtures/trend.csv](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/fixtures/trend.csv)。对照细节：完整工程直接复用 `code/src/domain.rs` 的 `PriceTicks::new`，它返回带原因枚举的 `Result<PriceTicks, DomainError>`（而非上方简化示例的 `Option<PriceTick>`），并采用无逐行堆分配的严格正整数解析来校验连续会话日序。
+在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)、[code/fixtures/trend.csv](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/fixtures/trend.csv)。
+
+<details>
+<summary>对照说明：教学版 str::parse 陷阱 vs 完整源码 code/src/trend.rs</summary>
+
+- **`str::parse` 会悄悄放行非规范格式**：上方教学代码为了简洁直接调用 `day.parse::<usize>()` 和 `price.parse::<i64>()`，但 Rust 标准库整数解析允许前导零和正号——这意味着 `"01,100"`、`"+1,100"`、`"1,+100"`、`"1,0100"` 都会被 `str::parse` 误判为合法；
+- **完整源码的逐字节严格校验**：`code/src/trend.rs` 为此专门手写了 `parse_strict_positive_usize` 与正整数逐字节校验，拒绝一切前导零、正号、空格与非 ASCII 数字，并直接复用 `code/src/domain.rs` 的 `PriceTicks::new`（返回带强类型枚举的 `Result<PriceTicks, DomainError>` 而非 `Option<PriceTick>`）。
+
+</details>
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml input_contract

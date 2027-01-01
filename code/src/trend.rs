@@ -83,7 +83,7 @@ pub fn ema(history: &[PriceTicks], window: usize) -> Option<f64> {
     acc.is_finite().then_some(acc)
 }
 
-/// Unbiased sample standard deviation (`n - 1` denominator) over the trailing `window` prices.
+/// Sample standard deviation (`n - 1` denominator) over the trailing `window` prices.
 pub fn sample_std(history: &[PriceTicks], window: usize) -> Option<f64> {
     if window < 2 || history.len() < window {
         return None;
@@ -125,6 +125,15 @@ fn rolling_indicators_match_hand_checks() {
 /// A signal observes only completed closes. True means hold one unit, not buy one more.
 pub trait Signal {
     fn long(&self, history: &[PriceTicks]) -> bool;
+
+    /// A fresh evaluator per replay. Call once per growing prefix (lengths 1, 2, ...).
+    /// The evaluator never receives a future close. Stateless signals need no override.
+    fn sequential(&self) -> impl FnMut(&[PriceTicks]) -> bool
+    where
+        Self: Sized,
+    {
+        |history| self.long(history)
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -143,6 +152,23 @@ impl Crossover {
 }
 
 impl Signal for Crossover {
+    fn sequential(&self) -> impl FnMut(&[PriceTicks]) -> bool {
+        let (mut fast_sum, mut slow_sum) = (0_i128, 0_i128);
+        move |history| {
+            let (&latest, past) = history.split_last().expect("nonempty replay prefix");
+            let update = |sum: &mut i128, n: usize| {
+                *sum += i128::from(latest.get());
+                if past.len() >= n {
+                    *sum -= i128::from(past[past.len() - n].get());
+                }
+            };
+            update(&mut fast_sum, self.fast);
+            update(&mut slow_sum, self.slow);
+            history.len() >= self.slow
+                && fast_sum * self.slow as i128 > slow_sum * self.fast as i128
+        }
+    }
+
     fn long(&self, history: &[PriceTicks]) -> bool {
         if history.len() < self.slow {
             return false;
@@ -154,6 +180,21 @@ impl Signal for Crossover {
                 .sum::<i128>()
         };
         sum(self.fast) * self.slow as i128 > sum(self.slow) * self.fast as i128
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn sequential_matches_reference_on_every_prefix() {
+    let p: Vec<_> = (0..1300)
+        .map(|i| PriceTicks::new(i64::MAX - (i * 43 % 97)).unwrap())
+        .collect();
+    for (fast, slow) in [(1, 2), (2, 5), (10, 100), (100, 500), (999, 1000)] {
+        let s = Crossover::new(fast, slow).unwrap();
+        let mut rolling = s.sequential();
+        for len in 1..=p.len() {
+            assert_eq!(rolling(&p[..len]), s.long(&p[..len]), "prefix {len}");
+        }
     }
 }
 
@@ -174,6 +215,7 @@ pub const SCALE: i128 = 10_000;
 pub const INITIAL: i128 = 1_000 * SCALE;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Mark {
     pub day: usize,
     pub close: i64,
@@ -193,7 +235,23 @@ pub fn replay(
 }
 
 /// Replays into a caller-owned buffer with an explicit initial cash balance (in `SCALE` units).
+/// On any error the output is empty, never a stale log or partial replay.
 pub fn replay_with_initial_into(
+    series: &[PriceTicks],
+    signal: &impl Signal,
+    cost_bps: u16,
+    initial_cash: i128,
+    out: &mut Vec<Mark>,
+) -> Result<(), &'static str> {
+    out.clear();
+    let result = append_marks(series, signal, cost_bps, initial_cash, out);
+    if result.is_err() {
+        out.clear();
+    }
+    result
+}
+
+fn append_marks(
     series: &[PriceTicks],
     signal: &impl Signal,
     cost_bps: u16,
@@ -203,12 +261,12 @@ pub fn replay_with_initial_into(
     if series.is_empty() || cost_bps > 10_000 || initial_cash <= 0 {
         return Err("invalid study input");
     }
-    out.clear();
     out.reserve(series.len());
+    let mut decide = signal.sequential();
     let mut cash = initial_cash;
     let mut long = false;
     for (i, &price) in series.iter().enumerate() {
-        let target = i > 0 && signal.long(&series[..i]);
+        let target = i > 0 && decide(&series[..i]);
         let amount = i128::from(price.get());
         let mut fee = 0;
         if target != long {
@@ -256,7 +314,12 @@ fn delayed_fills_and_prefix_invariance() {
     assert_eq!(log[23].equity, 9_763_830);
     assert_eq!(replay(&p[..12], &signal, 10).unwrap(), log[..12]);
     let expensive = prices("day,close\n1,3\n2,4\n3,1001").unwrap();
-    assert!(replay(&expensive, &Crossover::new(1, 2).unwrap(), 0).is_err());
+    let mut reused = log.clone();
+    assert!(replay_into(&expensive, &Crossover::new(1, 2).unwrap(), 0, &mut reused).is_err());
+    assert!(reused.is_empty());
+    reused.extend(log);
+    assert!(replay_into(&[], &signal, 0, &mut reused).is_err());
+    assert!(reused.is_empty());
 }
 
 #[derive(Debug, PartialEq)]

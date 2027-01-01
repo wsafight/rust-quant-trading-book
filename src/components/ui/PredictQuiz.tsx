@@ -41,6 +41,7 @@ export default function PredictQuiz({
   mode = 'predict',
 }: PredictQuizProps) {
   const [selected, setSelected] = useState<number | null>(null);
+  const [saved, setSaved] = useState<boolean | null>(null);
   const revealed = selected !== null;
   const isCorrect = selected === correctIndex;
   const isReview = mode === 'review';
@@ -51,7 +52,9 @@ export default function PredictQuiz({
         <span className="rounded-md bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/25 px-2 py-0.5 text-[11px] font-semibold">
           {isReview ? '阶段测验' : '直觉检视'}
         </span>
-        <span className="text-xs text-slate-500 dark:text-slate-400">首次作答与最近结果保存在本机</span>
+        <span className="text-xs text-slate-500 dark:text-slate-400" role="status">
+          {saved === false ? '本次作答未保存，请检查浏览器存储权限或可用空间。' : saved ? '首次作答与最近结果已保存在本机' : '答题记录仅写入本机'}
+        </span>
       </div>
 
       <p className="text-[15px] font-semibold text-slate-900 dark:text-slate-100 mt-0! mb-4 leading-snug">
@@ -87,7 +90,7 @@ export default function PredictQuiz({
               onClick={() => {
                 if (revealed) return;
                 setSelected(idx);
-                recordAnswer(quizId, idx === correctIndex);
+                setSaved(recordAnswer(quizId, idx === correctIndex));
               }}
               className={`w-full flex items-start gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-all ${revealed ? 'cursor-default' : 'cursor-pointer'} ${style}`}
             >

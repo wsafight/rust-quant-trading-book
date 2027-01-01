@@ -1,15 +1,8 @@
 import { useState } from 'react';
 import { Choice, Delivery, Table, type Sheet } from './Workbook';
 
-// Signed lots; include a retransmission and a conflicting execution ID.
-const fills: [string, number, number, number][] = [
-  ['A', 10, 100, 2],
-  ['B', 10, 102, 2],
-  ['C', -15, 104, 3],
-  ['A', 10, 100, 2],
-  ['B', 10, 103, 2],
-  ['D', -8, 102, 2],
-];
+import fills from '../../../code/fixtures/ledger.json';
+
 export function audit(mark: number) {
   let cash = 100000,
     qty = 0,
@@ -17,7 +10,7 @@ export function audit(mark: number) {
     fees = 0,
     realized = 0;
   const seen = new Map<string, string>();
-  return fills.map(([id, lots, price, fee]) => {
+  return fills.map(({ id, lots, price, fee }) => {
     const signature = `${lots}/${price}/${fee}`;
     const status = seen.has(id) ? (seen.get(id) === signature ? '重传忽略' : '冲突隔离') : '入账';
     if (status === '入账') {
@@ -73,7 +66,7 @@ export default function Ledger() {
       <div className="controls">
         {count < fills.length && (
           <button className="action" onClick={() => setCount(count + 1)}>
-            接收 {fills[count][0]}：{fills[count][1]} @ {fills[count][2]}，费用 {fills[count][3]}
+            接收 {fills[count].id}：{fills[count].lots} @ {fills[count].price}，费用 {fills[count].fee}
           </button>
         )}
         <button
@@ -100,7 +93,7 @@ export default function Ledger() {
           settings={settings}
           sheets={[sheet]}
           checks={[
-            ['重传和冲突共拦下多少元重复或可疑费用', 4, '把未入账两行的费用相加。'],
+            ['重传和冲突共拦下多少元重复或可疑费用', rows.reduce((s, r) => s + (r.status === '入账' ? 0 : r.fee), 0), '把未入账两行的费用相加。'],
             ['D 反手后累计已实现价差（元）', last.realized, 'C 平 15 份，D 只平 5 份，旧仓均价都是 101。'],
             ['期末净盈亏（元，带正负号）', last.equity - 100000, '用最后权益减初始现金，勿重复扣费。'],
           ]}

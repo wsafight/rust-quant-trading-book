@@ -220,7 +220,7 @@ export default function TrendVsReversionLab() {
             <span className="text-rose-600 dark:text-rose-400">● 双向均值回归（逆势多空）</span>
           </div>
         </div>
-        <svg viewBox="0 0 530 250" className="w-full h-auto select-none">
+        <svg viewBox="0 0 530 250" className="w-full h-auto select-none" role="img" aria-label="标的价格、趋势跟踪与均值回归策略净值对比图">
           {/* Top panel: price */}
           <text x={36} y={24} textAnchor="end" className="fill-slate-400 text-[9px] font-mono">
             {sim.maxP}

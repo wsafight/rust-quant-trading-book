@@ -88,12 +88,21 @@ export default function MarketDataSyncLab() {
   };
 
   const injectClockLag = () => {
+    const currentlyValid = book.valid;
     setBook((prev) => ({
       ...prev,
       staleMs: 2450,
-      reason: 'StaleMarketData: 行情心跳滞后 2450ms > 阈值 500ms',
+      reason: prev.valid
+        ? 'StaleMarketData: 行情心跳滞后 2450ms > 阈值 500ms'
+        : `${prev.reason} + StaleMarketData(2450ms)`,
     }));
-    pushLog('FeedStall(2450ms)', 'err', '盘口结构有效但数据已过期！风控层立刻阻断新下单（StaleMarketData）。');
+    pushLog(
+      'FeedStall(2450ms)',
+      'err',
+      currentlyValid
+        ? '盘口结构有效但数据已过期！风控层立刻阻断新下单（StaleMarketData）。'
+        : '盘口已处于作废状态，同时叠加行情心跳滞后（2450ms）！风控层持续阻断新下单，须先拉取全量快照重建。',
+    );
   };
 
   const resyncSnapshot = () => {

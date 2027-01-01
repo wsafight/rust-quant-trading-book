@@ -13,7 +13,7 @@ const RULES: RuleItem[] = [
     id: 'signal-lag',
     label: '冻结 2 / 5 日均线，下一日收盘执行（Lag = 1）',
     detail: '第 t 日收盘价出炉后计算 MA2 与 MA5，仅在 MA2 > MA5 时令第 t+1 日收盘目标仓位为 1 手，相等或预热不足一律空仓。',
-    loophole: '若不事前锁定延迟，事后改按“当日收盘成交”即可凭未来函数把负收益洗成正收益。',
+    loophole: '若不事前锁定延迟，事后改按“当日收盘成交”可能引入前视偏差，美化结果。',
   },
   {
     id: 'cost-bench',
@@ -123,7 +123,7 @@ export default function FreezeRuleLab() {
           </output>
         ) : (
           <div className="text-xs text-slate-500 dark:text-slate-400">
-            请完成全部 {RULES.length} 项事前契约确认，生成不可篡改的基准协议 v1。
+            请完成全部 {RULES.length} 项事前契约确认，模拟冻结基准协议 v1（只记录实验完成，不是不可修改的登记）。
           </div>
         )}
       </div>

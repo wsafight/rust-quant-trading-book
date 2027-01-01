@@ -18,9 +18,9 @@ const CASES: Array<{
     label: '情景 1：正常运气小回撤',
     verdict: '绿灯：仍在 95% 预期波动带内',
     verdictClass: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200',
-    action: '当前期末虽有小幅回撤但未越界。仍应分开核查执行成本和预测信号，不能只凭净值判断。',
-    dailyDrift: 0.05,
-    defaultSlippageBps: 4,
+    action: '真实日漂移与基准（+0.11）一致、零额外滑点，仅遇到约 −1σ 级别的正常随机回撤。仍应分开核查执行成本和预测信号，不能只凭净值判断。',
+    dailyDrift: 0.11,
+    defaultSlippageBps: 0,
     signalIc: '正常（IC = 0.06）',
   },
   {
@@ -28,8 +28,8 @@ const CASES: Array<{
     label: '情景 2：执行滑点悄悄恶化',
     verdict: '黄灯：假设执行成本增加',
     verdictClass: 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200',
-    action: '对比紫色虚线「零额外滑点理论净值」与实盘净值：信号本身与情景 1 完全相同（IC = 0.06），差距完全来自执行滑点恶化——应降低换手或改用拆单，切勿误杀有效信号。',
-    dailyDrift: 0.05,
+    action: '对比紫色虚线「零额外滑点理论净值」与实盘净值：信号日漂移与基准完全一致（+0.11，IC = 0.06），差距完全来自执行滑点恶化——应降低换手或改用拆单，切勿误杀有效信号。',
+    dailyDrift: 0.11,
     defaultSlippageBps: 14,
     signalIc: '正常（IC = 0.06，滑点拖累演示）',
   },
@@ -38,9 +38,9 @@ const CASES: Array<{
     label: '情景 3：市场天气切换',
     verdict: '橙灯：假设市场环境切换',
     verdictClass: 'border-orange-500/40 bg-orange-500/10 text-orange-900 dark:text-orange-200',
-    action: '例如趋势策略遇上长期横盘。按预案先自动减半仓位控制回撤，核对市场波动率状态，切忌逆势加仓摊平。',
-    dailyDrift: -0.05,
-    defaultSlippageBps: 4,
+    action: '例如趋势策略遇上长期横盘（漂移由 +0.11 降至 +0.01）。按预案先自动减半仓位控制回撤，核对市场波动率状态，切忌逆势加仓摊平。',
+    dailyDrift: 0.01,
+    defaultSlippageBps: 0,
     signalIc: '偏弱（IC = 0.01，环境不匹配）',
   },
   {
@@ -48,24 +48,37 @@ const CASES: Array<{
     label: '情景 4：Alpha 彻底失效衰减',
     verdict: '红灯：情景假设信号失效',
     verdictClass: 'border-rose-500/45 bg-rose-500/12 text-rose-800 dark:text-rose-200',
-    action: '此情景预设信号反转。按演练预案暂停，核对数据和滚动 IC；越界本身不能证明规律消失。',
-    dailyDrift: -0.17,
-    defaultSlippageBps: 4,
+    action: '此情景预设信号反转（真实漂移转负至 −0.10）。按演练预案暂停，核对数据和滚动 IC；越界本身不能证明规律消失。',
+    dailyDrift: -0.1,
+    defaultSlippageBps: 0,
     signalIc: '归零 / 反转（IC = -0.02）',
   },
 ];
 
-// Deterministic standard-normal-like pseudo-random shocks (mean ≈ 0, std ≈ 1) for realistic sigma = 0.95 mode
-const REALISTIC_SHOCKS = Array.from({ length: 60 }, (_, idx) => {
+// Smooth teaching realization calibrated to an exact -7.60 cumulative fluctuation (~ -1.03 sigma over 60d at sigma=0.95),
+// so true benchmark drift (+0.11/day) with 0 extra slippage naturally exhibits a normal-luck dip to 99.0 inside the 95% band.
+const RAW_SMOOTH = Array.from({ length: 60 }, (_, idx) => {
+  const t = idx + 1;
+  return (Math.sin(t * 1.35) * 0.75 + Math.cos(t * 0.48) * 0.55) * 0.35;
+});
+const RAW_SMOOTH_SUM = RAW_SMOOTH.reduce((a, b) => a + b, 0);
+const SMOOTH_DIP_SHOCKS = RAW_SMOOTH.map((v) => v + (-7.6 - RAW_SMOOTH_SUM) / 60);
+
+// Deterministic standard-normal shocks standardized to exact unit std (preserving >2.2 sigma tail moves) for sigma = 0.95 mode.
+const RAW_REALISTIC = Array.from({ length: 60 }, (_, idx) => {
   const u1 = ((Math.sin((idx + 1) * 12.9898) * 43758.5453) % 1 + 1) % 1;
   const u2 = ((Math.sin((idx + 1) * 78.233) * 19341.1234) % 1 + 1) % 1;
-  const z = Math.sqrt(-2 * Math.log(Math.max(0.02, u1))) * Math.cos(2 * Math.PI * u2);
-  return Math.max(-2.2, Math.min(2.2, z));
+  return Math.sqrt(-2 * Math.log(Math.max(1e-4, u1))) * Math.cos(2 * Math.PI * u2);
 });
+const REALISTIC_MEAN = RAW_REALISTIC.reduce((a, b) => a + b, 0) / RAW_REALISTIC.length;
+const REALISTIC_STD = Math.sqrt(
+  RAW_REALISTIC.reduce((a, b) => a + (b - REALISTIC_MEAN) ** 2, 0) / RAW_REALISTIC.length,
+);
+const REALISTIC_SHOCKS = RAW_REALISTIC.map((z) => (z - REALISTIC_MEAN) / REALISTIC_STD);
 
 export default function AlphaDecayMonitorLab() {
   const [liveCase, setLiveCase] = useState<LiveCase>('normal-dip');
-  const [extraSlippageBps, setExtraSlippageBps] = useState<number>(4);
+  const [extraSlippageBps, setExtraSlippageBps] = useState<number>(0);
   const [realisticNoise, setRealisticNoise] = useState<boolean>(false);
 
   const touch = () => markLabComplete('20b-alpha-decay');
@@ -96,10 +109,10 @@ export default function AlphaDecayMonitorLab() {
       upper95.push(mid + band);
       lower95.push(mid - band);
 
-      // Smooth baseline keeps exact teaching numbers; realisticNoise switches to true sigma=0.95 daily shocks.
+      // Smooth baseline uses an exact -1.03 sigma realization under benchmark drift; realisticNoise switches to unit-std sigma=0.95 shocks.
       const shock = realisticNoise
         ? REALISTIC_SHOCKS[t - 1] * sigma
-        : (Math.sin(t * 1.35) * 0.75 + Math.cos(t * 0.48) * 0.55) * 0.35;
+        : SMOOTH_DIP_SHOCKS[t - 1];
       const slipDrag = (extraSlippageBps / 100) * 1.5; // daily NAV-point drag at 1.5x turnover on base 100
       theoryNav.push(Math.max(60, theoryNav[t - 1] + active.dailyDrift + shock));
       liveNav.push(Math.max(60, liveNav[t - 1] + active.dailyDrift + shock - slipDrag));
@@ -215,7 +228,7 @@ export default function AlphaDecayMonitorLab() {
             </span>
           </div>
         </div>
-        <svg viewBox="0 0 530 205" className="w-full h-auto select-none">
+        <svg viewBox="0 0 530 205" className="w-full h-auto select-none" role="img" aria-label="策略 Alpha 衰减监控与预测带告警图">
           {[sim.maxV, 100, sim.minV].map((v, i) => {
             const y = 18 + ((sim.maxV - v) / Math.max(1, sim.maxV - sim.minV)) * 168;
             return (

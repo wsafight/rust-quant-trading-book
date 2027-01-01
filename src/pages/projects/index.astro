@@ -3,11 +3,16 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import SiteHeader from '../../components/ui/SiteHeader.astro';
 import StudyNav from '../../components/ui/StudyNav.astro';
 import { PROJECTS } from '../../data/projects';
+import { CURRICULUM, formatLessonOrder } from '../../data/curriculum';
 import { withBase } from '../../lib/url';
+const formatCode = (code: string) => {
+  const lesson = CURRICULUM.find((l) => l.lessonCode === code);
+  return lesson ? `第${formatLessonOrder(lesson.slug)}课(${code})` : code;
+};
 ---
-<BaseLayout title="实践项目中心">
+<BaseLayout title="实践项目中心" skipTo="main-content">
   <SiteHeader section="实践项目中心" />
-  <main class="mx-auto max-w-4xl px-5 py-10">
+  <main id="main-content" tabindex="-1" class="mx-auto max-w-4xl px-5 py-10">
     <StudyNav books />
     <h1 class="mt-8 text-3xl font-bold">实践项目中心</h1>
     <p class="mt-4 max-w-2xl leading-7">选一份交付物，从原始记录开始复算。项目相互独立，使用合成数据，不接入交易账户。通过验收后请下载报告，本机只记录哪些项目已通过。</p>
@@ -17,7 +22,7 @@ import { withBase } from '../../lib/url';
           <div>
             <h2 class="text-xl font-bold group-hover:underline">{p.title}</h2>
             <p class="mt-2 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-300">{p.brief}</p>
-            <span class="mt-2 block font-mono text-xs">{p.codes.join(' / ')}</span>
+            <span class="mt-2 block font-mono text-xs">{p.codes.map(formatCode).join(' / ')}</span>
           </div>
           <div class="self-center text-sm text-teal-800 sm:text-right dark:text-teal-300">
             交付：{p.output}<strong class="mt-1 block" data-project={p.id}></strong>

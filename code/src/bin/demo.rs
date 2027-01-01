@@ -1,12 +1,12 @@
 use quant_engine::domain::{ClientOrderId, PriceTicks, QtyLots, Side};
-use quant_engine::ledger::{ApplyOutcome, Ledger};
+use quant_engine::ledger::Ledger;
 use quant_engine::oms::{Order, OrderEvent, reduce};
 use quant_engine::order_book::{Delta, OrderBook, Snapshot};
 use quant_engine::replay::Replay;
 use quant_engine::risk::{OrderIntent, RiskDecision, RiskRejectReason, RiskSnapshot, check};
 use quant_engine::simulator::{
     FillModel, MarketObservation, MarketTrade, SimOrderRequest, SimulatedVenue, SimulatorConfig,
-    VenueReport,
+    TimedVenueReport, VenueReport,
 };
 use quant_engine::venue_fixture::{DecimalScale, decode_delta, decode_snapshot};
 
@@ -16,17 +16,6 @@ fn price(value: i64) -> PriceTicks {
 
 fn qty(value: i64) -> QtyLots {
     QtyLots::new(value).expect("demo quantities are valid")
-}
-
-fn apply_report(
-    order: Order,
-    ledger: &mut Ledger,
-    report: &VenueReport,
-) -> Result<Order, Box<dyn std::error::Error>> {
-    if let VenueReport::Fill(fill) = report {
-        ledger.apply_fill(fill.clone())?;
-    }
-    Ok(reduce(order, report.to_order_event())?)
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -112,11 +101,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut ledger = Ledger::new(100_000);
     let mut first_order = Order::pending(first_id, intent.qty);
     let fill_report = venue.drain_reports(1_010).remove(0);
-    let VenueReport::Fill(first_fill) = &fill_report.report else {
-        unreachable!("the configured fill report precedes the new ack");
-    };
-    let first_fill = first_fill.clone();
-    first_order = apply_report(first_order, &mut ledger, &fill_report.report)?;
+    assert!(matches!(fill_report.report, VenueReport::Fill(_)));
+    fill_report.apply_to(&mut first_order, &mut ledger)?;
     println!(
         "00:02 fill-before-ack -> OMS {:?}, position={}, equity={}",
         first_order.status(),
@@ -125,8 +111,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     let late_ack = venue.drain_reports(1_030).remove(0);
-    first_order = apply_report(first_order, &mut ledger, &late_ack.report)?;
-    assert_eq!(ledger.apply_fill(first_fill)?, ApplyOutcome::Duplicate);
+    late_ack.apply_to(&mut first_order, &mut ledger)?;
+    let before = (
+        first_order.clone(),
+        ledger.snapshot(),
+        ledger.equity_quote(price(10_000))?,
+    );
+    fill_report.apply_to(&mut first_order, &mut ledger)?;
+    assert_eq!(
+        before,
+        (
+            first_order.clone(),
+            ledger.snapshot(),
+            ledger.equity_quote(price(10_000))?
+        )
+    );
     println!(
         "00:03 late new-ack + duplicate fill -> OMS {:?}, executions={}",
         first_order.status(),
@@ -180,7 +179,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let mut cancel_order = Order::pending(cancel_id.clone(), qty(1));
     let new_ack = venue.drain_reports(2_030).remove(0);
-    cancel_order = apply_report(cancel_order, &mut ledger, &new_ack.report)?;
+    new_ack.apply_to(&mut cancel_order, &mut ledger)?;
     cancel_order = reduce(cancel_order, OrderEvent::CancelRequested)?;
     venue.cancel(&cancel_id, 2_030)?;
     cancel_order = reduce(cancel_order, OrderEvent::Timeout)?;
@@ -192,7 +191,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     let cancel_ack = venue.drain_reports(2_070).remove(0);
-    cancel_order = apply_report(cancel_order, &mut ledger, &cancel_ack.report)?;
+    cancel_ack.apply_to(&mut cancel_order, &mut ledger)?;
     let reconciled = venue.reconcile(&cancel_id, 2_070)?;
     println!(
         "00:06 reconciliation -> OMS {:?}, venue {:?}",
@@ -200,10 +199,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         reconciled.status
     );
 
-    enum ReplayStep {
+    enum ReplayStep<'a> {
         VenueReport {
             label: &'static str,
-            report: VenueReport,
+            report: &'a TimedVenueReport,
             for_first_order: bool,
         },
         CancelTimeout,
@@ -217,7 +216,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         0,
         ReplayStep::VenueReport {
             label: "fill",
-            report: fill_report.report.clone(),
+            report: &fill_report,
             for_first_order: true,
         },
     )?;
@@ -227,7 +226,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         0,
         ReplayStep::VenueReport {
             label: "new_ack",
-            report: late_ack.report.clone(),
+            report: &late_ack,
             for_first_order: true,
         },
     )?;
@@ -237,7 +236,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         0,
         ReplayStep::VenueReport {
             label: "cancel_leg_new_ack",
-            report: new_ack.report.clone(),
+            report: &new_ack,
             for_first_order: false,
         },
     )?;
@@ -248,7 +247,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         0,
         ReplayStep::VenueReport {
             label: "cancel_ack",
-            report: cancel_ack.report.clone(),
+            report: &cancel_ack,
             for_first_order: false,
         },
     )?;
@@ -266,9 +265,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             } => {
                 timeline.push(label);
                 if for_first_order {
-                    replayed_first = apply_report(replayed_first, &mut replayed_ledger, &report)?;
+                    report.apply_to(&mut replayed_first, &mut replayed_ledger)?;
                 } else {
-                    replayed_cancel = apply_report(replayed_cancel, &mut replayed_ledger, &report)?;
+                    report.apply_to(&mut replayed_cancel, &mut replayed_ledger)?;
                 }
             }
             ReplayStep::CancelTimeout => {

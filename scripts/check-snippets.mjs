@@ -1,6 +1,7 @@
 // Compile the same text readers copy, without writing to src/ or code/tests/.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { codeCards } from './content-ids.mjs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -25,7 +26,7 @@ try {
   const source = 'src/content/rust-chapters';
   const modules = fs.readdirSync(source).filter(f => f.endsWith('.mdx')).sort().map(file => {
     const text = fs.readFileSync(path.join(source, file), 'utf8');
-    const snippets = [...text.matchAll(/code=\{`([\s\S]*?)`\}/g)].map(m => m[1]);
+    const snippets = [...codeCards(text)].map(card => card.codeStr);
     if (!snippets.length || snippets.length !== (text.match(/<AnnotatedCode\b/g) ?? []).length) {
       throw new Error(`Missing or unrecognized code card: ${file}`);
     }

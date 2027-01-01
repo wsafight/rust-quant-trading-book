@@ -52,50 +52,61 @@ impl Order {
         }
     }
 
+    /// Reserve the mutable borrow until commit, without copying the order's execution history.
+    /// Dropping this closure (e.g. on a ledger error) leaves the order untouched.
+    pub(crate) fn prepare_fill(
+        &mut self,
+        key: ExecutionKey,
+        qty: QtyLots,
+    ) -> Result<impl FnOnce() + '_, ReduceError> {
+        let duplicate = self.executions.get(&key).copied();
+        if let Some(previous) = duplicate {
+            if previous != qty {
+                return Err(ReduceError::ConflictingExecution {
+                    previous: previous.get(),
+                    received: qty.get(),
+                });
+            }
+        } else if self.status == OrderStatus::Rejected {
+            return Err(ReduceError::IllegalTransition);
+        }
+        let previous_status = self.status;
+        let attempted = i128::from(self.filled_qty) + i128::from(qty.get());
+        if duplicate.is_none() && attempted > i128::from(self.total_qty.get()) {
+            return Err(ReduceError::Overfill {
+                total: self.total_qty.get(),
+                attempted,
+            });
+        }
+        Ok(move || {
+            if duplicate.is_some() {
+                return;
+            }
+            self.executions.insert(key, qty);
+            self.filled_qty = attempted as i64;
+            self.status = if attempted == i128::from(self.total_qty.get()) {
+                self.cancel_pending = false;
+                self.uncertain_origin = None;
+                OrderStatus::Filled
+            } else if previous_status == OrderStatus::Uncertain {
+                // Partial fill cannot confirm the fate of the remaining quantity while uncertain.
+                OrderStatus::Uncertain
+            } else if previous_status == OrderStatus::Cancelled {
+                // Cancel ack and execution reports can arrive out of order.
+                OrderStatus::Cancelled
+            } else if previous_status == OrderStatus::PendingCancel {
+                OrderStatus::PendingCancel
+            } else {
+                OrderStatus::PartiallyFilled
+            };
+        })
+    }
+
     /// Zero-copy in-place state transition: validates all invariants before mutating,
     /// leaving `self` completely intact on `Err` (avoiding move-on-error order destruction).
     pub fn apply_event(&mut self, event: OrderEvent) -> Result<(), ReduceError> {
         match event {
-            OrderEvent::Fill { key, qty } => {
-                if let Some(previous) = self.executions.get(&key) {
-                    return if *previous == qty {
-                        Ok(())
-                    } else {
-                        Err(ReduceError::ConflictingExecution {
-                            previous: previous.get(),
-                            received: qty.get(),
-                        })
-                    };
-                }
-                if self.status == OrderStatus::Rejected {
-                    return Err(ReduceError::IllegalTransition);
-                }
-                let previous_status = self.status;
-                let attempted = i128::from(self.filled_qty) + i128::from(qty.get());
-                if attempted > i128::from(self.total_qty.get()) {
-                    return Err(ReduceError::Overfill {
-                        total: self.total_qty.get(),
-                        attempted,
-                    });
-                }
-                self.executions.insert(key, qty);
-                self.filled_qty = attempted as i64;
-                self.status = if attempted == i128::from(self.total_qty.get()) {
-                    self.cancel_pending = false;
-                    self.uncertain_origin = None;
-                    OrderStatus::Filled
-                } else if previous_status == OrderStatus::Uncertain {
-                    // Partial fill cannot confirm the fate of the remaining quantity while uncertain.
-                    OrderStatus::Uncertain
-                } else if previous_status == OrderStatus::Cancelled {
-                    // Cancel ack and execution reports can arrive out of order.
-                    OrderStatus::Cancelled
-                } else if previous_status == OrderStatus::PendingCancel {
-                    OrderStatus::PendingCancel
-                } else {
-                    OrderStatus::PartiallyFilled
-                };
-            }
+            OrderEvent::Fill { key, qty } => self.prepare_fill(key, qty)?(),
             OrderEvent::NewAck
                 if self.status == OrderStatus::PendingNew
                     || (self.status == OrderStatus::Uncertain
@@ -163,9 +174,10 @@ impl Order {
                 self.cancel_pending = false;
             }
             OrderEvent::CancelReject if self.status.is_terminal() => {}
-            OrderEvent::ReconcileWorking
-                if self.status == OrderStatus::Uncertain && !self.cancel_pending =>
-            {
+            OrderEvent::ReconcileWorking if self.status == OrderStatus::Uncertain => {
+                // Authoritative venue query confirming the order is still Working supersedes
+                // any stale local cancel_pending flag (for example when CancelReject was lost).
+                self.cancel_pending = false;
                 self.uncertain_origin = None;
                 self.status = if self.filled_qty == 0 {
                     OrderStatus::Open
@@ -403,5 +415,23 @@ mod tests {
         assert_eq!(order.status(), OrderStatus::Uncertain);
         order.apply_event(OrderEvent::ReconcileWorking).unwrap();
         assert_eq!(order.status(), OrderStatus::PartiallyFilled);
+    }
+
+    #[test]
+    fn reconcile_working_clears_stale_cancel_pending_when_cancel_reject_is_lost() {
+        let mut order = Order::pending(
+            ClientOrderId::new("lost-cxl-rej-1").unwrap(),
+            QtyLots::new(10).unwrap(),
+        );
+        order.apply_event(OrderEvent::NewAck).unwrap();
+        order.apply_event(OrderEvent::CancelRequested).unwrap();
+        order.apply_event(OrderEvent::Timeout).unwrap();
+        assert_eq!(order.status(), OrderStatus::Uncertain);
+        assert!(order.cancel_pending());
+
+        // Even if CancelReject was dropped, authoritative venue query ReconcileWorking unlocks cleanly.
+        order.apply_event(OrderEvent::ReconcileWorking).unwrap();
+        assert_eq!(order.status(), OrderStatus::Open);
+        assert!(!order.cancel_pending());
     }
 }

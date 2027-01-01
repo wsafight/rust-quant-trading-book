@@ -18,6 +18,7 @@ quantLessonTitle: "16：断网、停电、软件闪退后，重启前必须做�
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
+import Term from '../../components/ui/Term';
 
 ## 1. 工程痛点：循环耦合与开机裸奔为何在重启瞬间翻车？
 
@@ -26,11 +27,11 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 1. **模块彼此互相持有可变引用，演变成一团意大利面**：策略直接改账本、OMS 直接调发单网络、风控偷偷读未经校准的本地缓存。任何一处小改动都会牵一发而动全身，且根本无法脱离实盘网络做端到端确定性演练。
 2. **只测“风和日丽”的快乐路径，从未测过极端边界与重启恢复**：平时模拟成交都正常，直到实盘某天闪退重启——程序开机既没拉取交易所挂单，也没对比账本持仓，更没锁住重启闸门，直接按空仓重新开仓，10 秒内把账户仓位翻倍。
 
-真正的工业级量化内核必须做到两点：**全链路数据流严格单向编排**（每个模块只做纯输入输出变换），以及**开机默认处于 `Reconciling`（对账锁定态），对账核验通过前绝不放行任何新订单**。
+真正的工业级量化内核必须做到两点：**全链路数据流严格单向编排**（每个模块只做纯输入输出变换），以及**开机默认处于 `Reconciling`（<Term client:visible id="reconciliation">对账锁定态</Term>），对账核验通过前绝不放行任何新订单**。
 
 ## 2. 核心 Rust 设计与在线语法点读
 
-下面只演示运行模式架构骨架（教学模板，不含真实路由与对账逻辑；配套源码里的 `code/src/bin/demo.rs` 则采用过程式脚本按步骤串行演练离线闭环，文末再单独用 `Replay` 演示事件全序排序）。把内核放在独立模块内，外部不能直接写 mode；五个泛型成员通过只读/可变访问器暴露给路由层以体现所有权独占。只有 Reconciling 可以接收对账结果；失败后本实例保持 Halted，需要人工核查后重建实例，再从锁定态开始。迟到的成功回报不能解除急停。
+下面这段 `TradingKernel` 与 `SystemMode::Reconciling` 是演示重启闸门与字段拆解借用的**概念架构模板**（`code/` 最小核心 crate 中未单独实现该泛型包装结构，生产系统可按此模式包裹各模块；配套源码里的 `code/src/bin/demo.rs` 则采用过程式脚本按步骤串行演练离线闭环，文末再单独用 `Replay` 演示 OMS/Ledger 核心事件的全序重放）。把内核放在独立模块内，外部不能直接写 `mode`；五个泛型成员通过只读/可变访问器暴露给路由层以体现所有权独占。只有 `Reconciling` 可以接收对账结果；失败后本实例保持 `Halted`，需要人工核查后重建实例，再从锁定态开始。迟到的成功回报不能解除急停。
 
 <AnnotatedCode
   client:visible
@@ -146,14 +147,14 @@ impl<B, S, R, O, L> TradingKernel<B, S, R, O, L> {
 
 配套可执行程序 `code/src/bin/demo.rs` 串接了 `venue_fixture → OrderBook → risk → SimulatedVenue → OMS → Ledger → Replay`，按真实事故链顺序走完四重极端演练：
 1. **乱序成交先于确认（Fill-before-Ack）**：首笔买单（2 手）在 `NewAck` 到达前即先收到全额成交回报（一次全部成交进入 `Filled`），OMS 直接吸收推进状态，账本同步记入持仓与手续费；
-2. **断线重传幂等去重（Duplicate Fill）**：同一 `ExecutionKey` 成交再次送达，OMS 与账本双层幂等忽略，持仓与权益纹丝不动；
-3. **盘口断档即刻硬风控拦截（Sequence Gap → `Reject(UntradableBook)`）**：注入缺失增量序号后 `OrderBook` 自动失效，硬风控在下一笔下单前立刻拒单，直到拉取新快照重建才恢复；
-4. **撤单超时锁定与确定性全序重放**：对第二笔订单注入撤单超时进入 `Uncertain`，查单确认终态后，再用 `Replay` 把全部关键事件重跑一遍，最终断言两套独立 `Ledger` 的 `state_checksum()` 按位一致且 `equity_closed=true`。
+2. **断线重传幂等去重（Duplicate Fill）**：同一 `ExecutionKey` 成交再次送达，OMS 与账本双层幂等忽略，持仓与权益不变。`TimedVenueReport::apply_to` 先核订单 ID 和两边去重记录，再由 `prepare_fill` 校验并返回持有订单独占借用的 `FnOnce`。账本成功后才调用它提交 OMS 状态，记账失败则丢弃闭包，无需复制历史成交表。超量或同键异价、异量均不改两侧状态。这里只保证单线程内存内的错误原子性；生产系统还要留存原始回报，异常时冻结交易、对账，不能丢弃事实；
+3. **盘口<Term client:visible id="sequence-gap">断档</Term>即刻硬风控拦截（Sequence Gap → `Reject(UntradableBook)`）**：注入缺失增量序号后 `OrderBook` 自动失效，硬风控在下一笔下单前立刻拒单，直到拉取新快照重建才恢复；
+4. **撤单超时锁定与核心事件确定性重放**：对第二笔订单注入撤单超时进入 <Term client:visible id="uncertain-order">Uncertain</Term>，查单确认终态后，文末再用 `Replay` 单独把 **5 个核心 OMS/Ledger 事件**（`"fill"`、`"new_ack"`、`"cancel_leg_new_ack"`、`"cancel_timeout"`、`"cancel_ack"`）重放至第二套独立 `Order` 与 `Ledger`（注：`OrderBook` 断档与硬风控拒单本身在前半段已独立演练，并未塞进该 `Replay` 队列），最终断言两套 `Ledger` 的 `state_checksum()` 按位一致且 `equity_closed=true`。
 
 把全书 R01–R14 串起来，一套经得起实盘考验的量化系统，必须离线回归覆盖以下 **17 类核心不变量**（分布在全仓单元测试、集成测试与 `demo` 中；其中 `code/tests/trading_boundaries.rs` 聚焦盘口、OMS 与硬风控三大核心防线，包含 **25 项自动化边界回归测试**；而第 ⑯ 类进程重启 `Reconciling` 对账状态机由本章教学骨架独立演示，未并入最小核心 crate）：
 
 - **数据与账本防线（5 类）**：① 价格/数量零浮点精度漂移 ② 非零多余小数拒收 ③ L2 序列断档与交叉盘口整本失效 ④ 多空反手均价与已实现盈亏精确守恒 ⑤ 重复成交回报幂等去重。
-- **执行与风控防线（5 类）**：⑥ 拆单 `PendingCancel` 持续占住父单容量 ⑦ 成交早于确认的 OMS 乱序吸收 ⑧ 终态绝不回退 ⑨ 本地 `timeout` 强制转 `Uncertain` 并计入最坏敞口 ⑩ 行情过期或 Kill Switch 触发时全量 Fail-Closed 拒单。
+- **执行与风控防线（5 类）**：⑥ 拆单 `PendingCancel` 持续占住父单容量 ⑦ 成交早于确认的 OMS 乱序吸收 ⑧ 终态绝不回退 ⑨ 本地 `timeout` 强制转 `Uncertain` 并计入最坏敞口 ⑩ 行情过期或 <Term client:visible id="kill-switch">Kill Switch</Term> 触发时全量 <Term client:visible id="fail-closed">Fail-Closed</Term> 拒单。
 - **并发与数值防线（4 类）**：⑪ 单写者全序键归并零竞态 ⑫ 时钟倒退与重复事件键立即中止 ⑬ 有界通道满载背压不 OOM ⑭ `NaN` / `Infinity` / 除零 / 越界概率在算法入口全部拦截。
 - **故障与恢复防线（3 类）**：⑮ 断网重连强制快照重同步 ⑯ 闪退重启默认锁定 `Reconciling` 等待持仓与挂单双对账 ⑰ 全链路离线事件流跑两遍按位 100% 一致。
 
@@ -181,7 +182,17 @@ impl<B, S, R, O, L> TradingKernel<B, S, R, O, L> {
 
 ## 5. 本地实践：核对离线日志
 
-配套源码：[code/src/bin/demo.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/bin/demo.rs)、[code/tests/offline_trading_loop.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/tests/offline_trading_loop.rs)、[code/tests/trading_boundaries.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/tests/trading_boundaries.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照范围：`offline_trading_loop.rs` 串接 `SimulatedVenue + OMS + Ledger` 校验幂等对账闭环（不引入 `Replay` 调度器），`demo.rs` 使用固定 `OrderIntent` 演示完整协议→盘口→风控→撮合→OMS→账本流程（不含独立策略模块），文末并用 `Replay` 驱动第二套独立的 `Order` 与 `Ledger` 重放同一组关键事件，断言两遍运行的 `state_checksum()` 按位一致且资金守恒闭环。如果你是按进阶路线 B 读完本篇，可以就此前往实践项目中心，或继续阅读门槛更低的 Part 5（R15–R22 日频研究闭环）。
+配套源码：[code/src/bin/demo.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/bin/demo.rs)、[code/tests/offline_trading_loop.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/tests/offline_trading_loop.rs)、[code/tests/trading_boundaries.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/tests/trading_boundaries.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+
+<details>
+<summary>对照说明：demo.rs 与 offline_trading_loop.rs 的实际职责边界</summary>
+
+- `offline_trading_loop.rs`：串接 `SimulatedVenue + OMS + Ledger` 校验幂等对账闭环，**不调用 `Replay` 调度器**，而是通过两次独立调用同一闭环函数断言最终 `state_checksum()` 完全一致；
+- `demo.rs`：使用固定 `OrderIntent` 演示完整协议→盘口→风控→撮合→OMS→账本流程（不含独立策略模块与 `TradingKernel` 封装），文末再用 `Replay` 单独把 5 个 OMS/Ledger 事件重放到第二套独立 `Order` 与 `Ledger`，断言两遍的 `state_checksum()` 按位一致且 `equity_closed=true`。
+
+</details>
+
+如果你是按进阶路线 B 读完本篇，可以就此前往实践项目中心，或继续阅读门槛更低的 Part 5（R15–R22 日频研究闭环）。
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml --test offline_trading_loop
@@ -189,4 +200,4 @@ cargo test --locked --manifest-path code/Cargo.toml --test trading_boundaries
 cargo run --locked --manifest-path code/Cargo.toml --bin demo
 ```
 
-练习：在 `demo` 日志中找到先成交后确认、重复成交和行情断档；在 `code/tests/offline_trading_loop.rs` 中核对两次离线回放的校验和一致性，并说明为什么“离线重放确定性”仍然不能代替重启后的外部交易所对账。
+练习：在 `demo` 日志中找到先成交后确认、重复成交和行情断档；在 `code/tests/offline_trading_loop.rs` 中核对两次独立离线闭环运行的 `state_checksum()` 一致性，并说明为什么“离线确定性重算”仍然不能代替重启后的外部交易所对账。

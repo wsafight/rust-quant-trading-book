@@ -1,41 +1,22 @@
 import { useState } from 'react';
 import { markLabComplete } from '../../lib/progress';
+import { auditStudy, literalNote, verdict } from '../../lib/studyAudit';
+import { revision } from '../../lib/revision';
 import { study } from '../../lib/trend';
 
 export default function StudyReportLab() {
   const [note, setNote] = useState('');
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   const result = study();
-
-  // Track the running peak so drawdown is peak-to-subsequent-trough, matching result.maxDrawdown.
-  let peakEquity = 1000;
-  let peakDay = 1;
-  let drawdownPeakDay = 1;
-  let troughDay = 1;
-  let absDrawdown = 0;
-  for (const r of result.log) {
-    if (r.equity > peakEquity) {
-      peakEquity = r.equity;
-      peakDay = r.day;
-    }
-    const drawdown = peakEquity - r.equity;
-    if (drawdown > absDrawdown) {
-      absDrawdown = drawdown;
-      drawdownPeakDay = peakDay;
-      troughDay = r.day;
-    }
-  }
-  // "Peak deployed position" is the market value held on the drawdown peak day (D7 = 110),
-  // not the maximum deployment on any later day (D14 = 111).
-  const peakDayRow = result.log[drawdownPeakDay - 1] ?? result.log[0];
+  const audit = auditStudy(result);
+  if ('error' in audit) return <p role="alert">逐日核账失败：{audit.error}，暂停导出。</p>;
+  const { from: drawdownPeakDay, to: troughDay, loss: absDrawdown, gross: grossPnl } = audit;
+  const peakDayRow = result.log[drawdownPeakDay - 1];
   const peakDeployed = peakDayRow.held * peakDayRow.close;
-  const deployedDrawdownPct = peakDeployed > 0 ? (absDrawdown / peakDeployed) * 100 : 0;
-  const netPnl = result.end - 1000;
-  const grossPnl = netPnl + result.fees;
+  const reference = peakDeployed > 0 ? `${(100 * absDrawdown / peakDeployed).toFixed(1)}%` : '不适用';
   const oosChange = result.end - result.split;
   const oosReturnPct = (result.end / result.split - 1) * 100;
-  const devChange = result.split - 1000;
-  const identityClosed = Math.abs(devChange + oosChange - netPnl) < 1e-9;
 
   const rowsWithPos = result.log.map((r) => {
     return `|${r.day}|${r.close}|${r.change}|${r.fee}|${r.equity}|${r.held}|${r.cash.toFixed(3)}|`;
@@ -43,12 +24,15 @@ export default function StudyReportLab() {
 
   const report = [
     '# 双均线研究记录 · trend.csv v1（24 日合成教学数据）',
+    `代码版本：${revision}；记录 ${result.log.length} 行。`,
     '初始 1000 元，快 2 慢 5，严格大于时持有一手，否则空仓。次日收盘成交，单边 10 bps，期末按市值。',
     '样本切分：开发段第 1–12 日 / 保留验证段第 13–24 日（连贯延续持仓与现金，不重新注资）。',
-    `资金与仓位口径：最多持 1 手约占初始本金 10%（约 90% 闲置现金），账户级回撤 ${(100 * result.maxDrawdown).toFixed(2)}%（绝对额 ${absDrawdown.toFixed(2)} 元，峰值 D${drawdownPeakDay} → 谷底 D${troughDay}）折算到峰值部署持仓 ${peakDeployed} 元实际亏损约 ${deployedDrawdownPct.toFixed(1)}%。`,
-    `开发末值（第 12 日）${result.split.toFixed(3)}，验证段 ${oosReturnPct.toFixed(2)}%（净变动 ${oosChange.toFixed(3)} 元），现金基准 0%，本次未支持假设。`,
+    `资金与仓位口径：最多持 1 手约占初始本金 10%（约 90% 闲置现金），账户级回撤 ${(100 * result.maxDrawdown).toFixed(2)}%（绝对额 ${absDrawdown.toFixed(2)} 元，峰值 D${drawdownPeakDay} → 谷底 D${troughDay}）。账户损失相对峰值日持仓市值 ${peakDeployed} 元的比例为 ${reference}，并非仓位收益率。`,
+    `开发末值（第 12 日）${result.split.toFixed(3)}，验证段 ${oosReturnPct.toFixed(2)}%（净变动 ${oosChange.toFixed(3)} 元），现金基准 0%，${verdict(oosChange)}。`,
     `成交 ${result.fills.length} 次，毛损益 ${grossPnl.toFixed(3)}，费用 ${result.fees.toFixed(3)}，期末 ${result.end.toFixed(3)}，最大回撤 ${(100 * result.maxDrawdown).toFixed(4)}%。`,
-    `局限与下次实验：${note.replace(/[<>]/g, '')}`,
+    '局限与下次实验：',
+    '',
+    literalNote(note),
     '',
     '|日|收盘|交易数量|费用|权益|期末持仓|期末现金|',
     '|---:|---:|---:|---:|---:|---:|---:|',
@@ -58,10 +42,12 @@ export default function StudyReportLab() {
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(report);
+      setCopyFailed(false);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
-      // Ignore clipboard failures in restricted contexts
+      setCopied(false);
+      setCopyFailed(true);
     }
   };
 
@@ -71,11 +57,11 @@ export default function StudyReportLab() {
         <div className="flex items-center gap-2.5">
           <span className="inline-flex h-2.5 w-2.5 rounded-full bg-teal-500" />
           <span className="font-bold text-sm text-slate-900 dark:text-white">
-            可复核研究报告审计与导出器（动态计算 · 零硬编码）
+            可复核研究报告审计与导出器
           </span>
         </div>
         <span className="font-mono text-xs text-emerald-600 dark:text-emerald-400">
-          {identityClosed ? '✓ 开发 + 验证 = 全段守恒闭合' : '✗ 账目未闭合'}
+          ✓ 逐日信号、现金、费用、权益与分段核对通过
         </span>
       </div>
 
@@ -100,9 +86,9 @@ export default function StudyReportLab() {
             </div>
           </div>
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/8 p-3">
-            <div className="font-sans text-[11px] text-slate-500">折算已部署持仓亏损</div>
+            <div className="font-sans text-[11px] text-slate-500">账户损失 / 峰值日持仓市值</div>
             <div className="mt-1 font-bold text-amber-700 dark:text-amber-300">
-              ~{deployedDrawdownPct.toFixed(1)}% (峰值 {peakDeployed} 元)
+              {reference} (分母 {peakDeployed} 元)
             </div>
           </div>
         </div>
@@ -131,6 +117,7 @@ export default function StudyReportLab() {
         <div className="flex flex-wrap items-center gap-3">
           {note.trim() ? (
             <>
+              {copyFailed && <span role="alert">复制失败，请下载或手动复制预览。</span>}
               <a
                 className="inline-flex items-center rounded-xl bg-teal-600 hover:bg-teal-500 px-4 py-2 text-xs font-semibold text-white transition-colors"
                 href={`data:text/markdown;charset=utf-8,${encodeURIComponent(report)}`}

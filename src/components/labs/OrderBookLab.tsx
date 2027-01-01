@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useId, useMemo, useState, useEffect } from 'react';
 import { markLabComplete } from '../../lib/progress';
 
 interface BookLevel {
@@ -39,6 +39,7 @@ const THIN_BIDS: BookLevel[] = [
 ];
 
 export default function OrderBookLab() {
+  const id = useId();
   const [side, setSide] = useState<'buy' | 'sell'>('buy');
   const [orderQty, setOrderQty] = useState<number>(32);
   const [regime, setRegime] = useState<'normal' | 'thin'>('normal');
@@ -200,9 +201,7 @@ export default function OrderBookLab() {
 
         <div>
           <div className="flex items-center justify-between text-xs mb-1.5">
-            <span className="text-slate-600 dark:text-slate-400">
-              拖动市价单数量（观察吃穿几档）：
-            </span>
+            <label htmlFor={`${id}-orderQty`} className="text-slate-600 dark:text-slate-400">拖动市价单数量（观察吃穿几档）：<span className="sr-only">（手）</span></label>
             <span className="font-mono font-bold text-base text-slate-900 dark:text-white tabular-nums">
               {orderQty} 手
             </span>
@@ -211,6 +210,7 @@ export default function OrderBookLab() {
             type="range"
             min={1}
             max={120}
+            id={`${id}-orderQty`}
             value={orderQty}
             onChange={(e) => setOrderQty(Number(e.target.value))}
             className="w-full accent-emerald-500 cursor-pointer"

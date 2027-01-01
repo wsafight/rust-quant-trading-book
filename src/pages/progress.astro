@@ -7,31 +7,11 @@ import Dashboard from '../components/ui/Dashboard';
 import { withBase } from '../lib/url';
 import '../styles/workbook.css';
 
-// Extract allowed IDs at build time; never ship the raw MDX or lab sources.
-const labs = import.meta.glob<string>('../components/labs/*.tsx', { query: '?raw', import:'default', eager:true });
-const chapters = import.meta.glob<string>('../content/rust-chapters/*.mdx', { query:'?raw', import:'default', eager:true });
-function collect(files:Record<string,string>, pattern:RegExp) {
-  return [...new Set(Object.values(files).flatMap(source=> Array.from(source.matchAll(pattern), m=>m[1])))];
-}
-// Only read annotation ids inside <AnnotatedCode> blocks, so code snippets or prose
-// containing `id: "..."` can never pollute the backup allow-list.
-function collectConcepts(files: Record<string, string>) {
-  const found: string[] = [];
-  for (const source of Object.values(files)) {
-    for (const block of source.matchAll(/<AnnotatedCode\b([\s\S]*?)\n\/>/g)) {
-      for (const match of block[1].matchAll(/\bid:\s*['"]([^'"]+)['"]/g)) found.push(match[1]);
-    }
-  }
-  return [...new Set(found)];
-}
-const ids = {
-  labs: collect(labs, /markLabComplete\(\s*['"]([^'"]+)['"]\s*\)/g),
-  concepts: collectConcepts(chapters),
-};
+import { ids } from '../data/generated/practiceIds';
 ---
-<BaseLayout title="学习仪表盘">
+<BaseLayout title="学习仪表盘" skipTo="main-content">
   <SiteHeader section="学习仪表盘" />
-  <main class="workbook">
+  <main id="main-content" tabindex="-1" class="workbook">
     <StudyNav books />
     <h1>学习仪表盘</h1>
     <p>按章节查看阅读和答题进度。只有已答题计入正确率，未答题不会记为错误。</p>

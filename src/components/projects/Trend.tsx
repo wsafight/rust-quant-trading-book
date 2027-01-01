@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useReveals } from '../../lib/useReveals';
 import { paths, study, type PathName } from '../../lib/trend';
 import { Choice, Delivery, Table, type Sheet } from './Workbook';
 
@@ -10,12 +11,12 @@ export default function Trend() {
   const [lag, setLag] = useState(1),
     [bps, setBps] = useState(10);
   const [frozen, setFrozen] = useState(false);
-  const [revealCountByPath, setRevealCountByPath] = useState<Record<string, number>>({});
-  const revealCount = revealCountByPath[path] ?? 0;
-  const result = study(fast, slow, bps, lag, path);
-  const half = result.log.length / 2;
+  const { count: revealCount, scope, reveal } = useReveals(path);
+  const result = study(fast, slow, bps, lag, path, !frozen);
+  const half = paths[path].length / 2;
+  const devFills = result.log.slice(0, half).filter((r) => r.change !== 0).length;
   const delta = Number((result.end - result.split).toFixed(4));
-  const settings = `${path}；初始 1000 元。收盘快线 ${fast} 日严格高于慢线 ${slow} 日则目标 1 份，否则 0；延迟 ${lag} 个交易日收盘执行，单边 ${bps} bps。第 ${half} 日收盘切分，延续仓位，不强平。本路径样本外已揭晓 ${revealCount} 次${revealCount > 1 ? '（已超出一次性保留验证，存在数据窥探风险，仅作探索记录）' : ''}。`;
+  const settings = `${path}；初始 1000 元。收盘快线 ${fast} 日严格高于慢线 ${slow} 日则目标 1 份，否则 0；延迟 ${lag} 个交易日收盘执行，单边 ${bps} bps。第 ${half} 日收盘切分，延续仓位，不强平。${scope}本路径样本外已揭晓 ${revealCount} 次${revealCount > 1 ? '（已超出一次性保留验证，存在数据窥探风险，仅作探索记录）' : ''}。`;
   const sheet: Sheet = {
     title: '逐日回放',
     columns: ['日', '收盘', '成交量（有符号）', '费用', '权益', '回撤 %'],
@@ -48,20 +49,26 @@ export default function Trend() {
       <Table {...sheet} />
       <h2>二、用零收益现金作对照</h2>
       <p>
-        开发段末权益 {result.split} 元。默认基准可在仓库根目录用 <code>pnpm run check:study</code> 逐日核对。
+        开发段末权益 {result.split} 元（开发段成交 {devFills} 笔）。默认基准若同步使用本地代码仓，可在仓库根目录用{' '}
+        <code>pnpm run check:study</code> 与 Rust 逐日核对。
       </p>
+      {devFills === 0 && (
+        <p className="text-xs text-amber-700 dark:text-amber-300">
+          提示：当前慢线（{slow} 日）叠加执行延迟（{lag} 日）使开发段（前 {half} 日）未能触发任何成交，开发段权益恒等于初始现金 1000 元，请留意样本窗口是否过短。
+        </p>
+      )}
       <button
         className="action my-4"
         onClick={() => {
           if (!frozen) {
-            setRevealCountByPath((prev) => ({ ...prev, [path]: (prev[path] ?? 0) + 1 }));
+            reveal();
           }
           setFrozen(!frozen);
         }}
       >
         {frozen ? '返回探索（清除本次验收）' : '冻结并揭晓后半段'}
       </button>
-      {revealCount > 1 && (
+      {revealCount > (frozen ? 1 : 0) && (
         <p className="text-amber-700 dark:text-amber-300 text-xs">
           ⚠ 科研纪律提示：当前路径后半段已累计揭晓 {revealCount} 次。看过后半段后再改参属于样本内探索，导出报告将如实记录揭晓次数。
         </p>

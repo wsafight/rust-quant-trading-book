@@ -4,8 +4,8 @@ import BrandIcon from '../components/ui/BrandIcon.astro';
 import { withBase } from '../lib/url';
 ---
 
-<BaseLayout title="页面未找到 (404)" description="你访问的页面可能已迁移到新版交互式课程目录">
-  <div class="min-h-screen flex flex-col items-center justify-center px-4 py-16 text-center">
+<BaseLayout title="页面未找到 (404)" description="你访问的页面可能已迁移到新版交互式课程目录" skipTo="main-content">
+  <main id="main-content" tabindex="-1" class="min-h-screen flex flex-col items-center justify-center px-4 py-16 text-center">
     <div class="max-w-md w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/60 p-8 shadow-sm">
       <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
         <BrandIcon class="h-8 w-8" />
@@ -37,5 +37,5 @@ import { withBase } from '../lib/url';
         </a>
       </div>
     </div>
-  </div>
+  </main>
 </BaseLayout>

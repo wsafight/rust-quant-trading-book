@@ -59,8 +59,10 @@ export default function OfiAlphaLab() {
     const deltaBid = bidAdd - bidCancel;
     const deltaAsk = askAdd - askCancel;
     const ofi = deltaBid - deltaAsk;
-    const totalActivity = Math.max(1, bidAdd + bidCancel + askAdd + askCancel);
+    const rawActivity = bidAdd + bidCancel + askAdd + askCancel;
+    const totalActivity = Math.max(1, rawActivity);
     const normalizedOfi = ofi / totalActivity; // [-1, 1]
+    const thinActivity = rawActivity > 0 && rawActivity < 15;
 
     // Latency decay of remaining captureable edge: arriving late by `horizonMs` misses the initial price impact.
     // IC is a cross-sample statistical property of the signal mechanism at a given latency (does not jump to 0 when a single tick has OFI=0).
@@ -91,7 +93,7 @@ export default function OfiAlphaLab() {
     );
     const maxAbsEdge = Math.max(2, ...decayCurve.map((pt) => Math.abs(pt.edge)));
 
-    return { deltaBid, deltaAsk, ofi, normalizedOfi, decay, windowIc, expectedMoveBps: remainingEdgeBps, netEdgeBps, decayCurve, nearestMs, maxAbsEdge, signalDir };
+    return { deltaBid, deltaAsk, ofi, normalizedOfi, rawActivity, thinActivity, decay, windowIc, expectedMoveBps: remainingEdgeBps, netEdgeBps, decayCurve, nearestMs, maxAbsEdge, signalDir };
   }, [bidAdd, bidCancel, askAdd, askCancel, horizonMs, feeBps]);
 
   return (
@@ -200,6 +202,11 @@ export default function OfiAlphaLab() {
           </div>
         </div>
       </div>
+      {stats.thinActivity && (
+        <div className="mb-4 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200">
+          冷清盘口提示：当前四项合计仅 {stats.rawActivity} 手变动，按总活动量归一化容易将极小挂单放大到 ±1.0；实盘中应改用前后两帧平均顶档深度做分母并叠加最小成交量过滤（见正文第 3 节）。
+        </div>
+      )}
 
       {/* Bidirectional Signed Net Edge Decay Bar Chart */}
       <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 p-4">

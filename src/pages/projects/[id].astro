@@ -3,7 +3,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import SiteHeader from '../../components/ui/SiteHeader.astro';
 import StudyNav from '../../components/ui/StudyNav.astro';
 import { PROJECTS } from '../../data/projects';
-import { CURRICULUM } from '../../data/curriculum';
+import { CURRICULUM, formatLessonOrder } from '../../data/curriculum';
 import { RUST_CURRICULUM } from '../../data/rustCurriculum';
 import { withBase } from '../../lib/url';
 import Recovery from '../../components/projects/Recovery';
@@ -18,13 +18,23 @@ export function getStaticPaths() {
 }
 const { project } = Astro.props;
 const readings = [
-  ...CURRICULUM.map(l => ({ code: l.lessonCode, path: `/lessons/${l.slug}/`, title: l.title })),
-  ...RUST_CURRICULUM.map(c => ({ code: c.chapterCode, path: `/rust/${c.slug}/`, title: c.title })),
+  ...CURRICULUM.map(l => ({
+    code: l.lessonCode,
+    label: `第 ${formatLessonOrder(l.slug)} 课（${l.lessonCode}）`,
+    path: `/lessons/${l.slug}/`,
+    title: l.title,
+  })),
+  ...RUST_CURRICULUM.map(c => ({
+    code: c.chapterCode,
+    label: c.chapterCode,
+    path: `/rust/${c.slug}/`,
+    title: c.title,
+  })),
 ];
 ---
-<BaseLayout title={project.title} description={project.brief}>
+<BaseLayout title={project.title} description={project.brief} skipTo="main-content">
   <SiteHeader section={`实践项目 · ${project.title}`} />
-  <main class="workbook">
+  <main id="main-content" tabindex="-1" class="workbook">
     <StudyNav books />
     <h1>{project.title}</h1>
     <p>{project.brief}</p>
@@ -32,7 +42,7 @@ const readings = [
       <summary class="cursor-pointer">配套章节（{project.codes.join(' / ')}）</summary>
       {project.codes.map(code => {
         const item = readings.find(r => r.code === code)!;
-        return <a href={withBase(item.path)} class="block py-1 underline">{code}：{item.title}</a>;
+        return <a href={withBase(item.path)} class="block py-1 underline">{item.label}：{item.title}</a>;
       })}
     </details>
     {project.id === 'ledger' && <Ledger client:load />}

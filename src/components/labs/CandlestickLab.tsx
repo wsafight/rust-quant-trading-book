@@ -1,13 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { markLabComplete } from '../../lib/progress';
-
-interface TickPoint {
-  step: number;
-  time: string;
-  price: number;
-  volume: number;
-  minuteIdx: number;
-}
+import { aggregateCandles, computeOhlcv, type TickPoint, type Candle } from '../../lib/candles';
+import { usePlayback } from '../../lib/usePlayback';
 
 interface PathPreset {
   id: 'dip-first' | 'rally-first';
@@ -58,16 +52,6 @@ const PATH_PRESETS: PathPreset[] = [
     ],
   },
 ];
-
-interface Candle {
-  label: string;
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-  volume: number;
-  note?: string;
-}
 
 const ONE_MIN_CANDLES: Candle[] = [
   { label: '09:31', open: 100.0, high: 100.4, low: 95.0, close: 96.2, volume: 440, note: '放量急跌，空头占优' },
@@ -136,37 +120,10 @@ const ARCHETYPES: Archetype[] = [
   },
 ];
 
-function computeOhlcv(ticks: TickPoint[]): Candle {
-  const open = ticks[0].price;
-  const close = ticks[ticks.length - 1].price;
-  let high = open;
-  let low = open;
-  let volume = 0;
-  for (const t of ticks) {
-    if (t.price > high) high = t.price;
-    if (t.price < low) low = t.price;
-    volume += t.volume;
-  }
-  return { label: '09:30–09:35', open, high, low, close, volume };
-}
-
-function aggregateCandles(candles: Candle[]): Candle {
-  return {
-    label: '5 分钟合并 K 线',
-    open: candles[0].open,
-    high: Math.max(...candles.map((c) => c.high)),
-    low: Math.min(...candles.map((c) => c.low)),
-    close: candles[candles.length - 1].close,
-    volume: candles.reduce((sum, c) => sum + c.volume, 0),
-  };
-}
-
 export default function CandlestickLab() {
   const [mode, setMode] = useState<'path-hiding' | 'timeframe' | 'archetypes'>('path-hiding');
   const [pathId, setPathId] = useState<'dip-first' | 'rally-first'>('dip-first');
   const [colorScheme, setColorScheme] = useState<'cn' | 'intl'>('intl');
-  const [progressStep, setProgressStep] = useState<number>(12);
-  const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [stopLoss, setStopLoss] = useState<number>(96.0);
   const [takeProfit, setTakeProfit] = useState<number>(104.0);
   const [timeframeView, setTimeframeView] = useState<'1m' | '5m'>('1m');
@@ -189,32 +146,11 @@ export default function CandlestickLab() {
   }, [pathDone, timeframeDone, archetypeDone]);
 
   const preset = PATH_PRESETS.find((p) => p.id === pathId) ?? PATH_PRESETS[0];
+  const { isPlaying, progressStep, togglePlay, pause, seek, finished } = usePlayback(preset.ticks.length);
   const visibleTicks = preset.ticks.slice(0, progressStep);
-
   useEffect(() => {
-    if (!isPlaying) return;
-    const timer = window.setInterval(() => {
-      setProgressStep((prev) => Math.min(preset.ticks.length, prev + 1));
-    }, 450);
-    return () => window.clearInterval(timer);
-  }, [isPlaying, preset.ticks.length]);
-
-  useEffect(() => {
-    if (!isPlaying || progressStep < preset.ticks.length) return;
-    setIsPlaying(false);
-    setDone((prev) => (prev.pathPlayed ? prev : { ...prev, pathPlayed: true }));
-  }, [isPlaying, progressStep, preset.ticks.length]);
-
-  const togglePlay = () => {
-    if (isPlaying) {
-      setIsPlaying(false);
-      return;
-    }
-    if (progressStep >= preset.ticks.length) {
-      setProgressStep(1);
-    }
-    setIsPlaying(true);
-  };
+    if (finished) setDone(prev => prev.pathPlayed ? prev : { ...prev, pathPlayed: true });
+  }, [finished]);
 
   // Colors: CN (red up / emerald down) vs International (emerald up / red down)
   const palette = useMemo(() => {
@@ -350,7 +286,7 @@ export default function CandlestickLab() {
         <button
           type="button"
           onClick={() => {
-            setIsPlaying(false);
+            pause();
             setMode('timeframe');
           }}
           className={`rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer ${
@@ -366,7 +302,7 @@ export default function CandlestickLab() {
         <button
           type="button"
           onClick={() => {
-            setIsPlaying(false);
+            pause();
             setMode('archetypes');
           }}
           className={`rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer ${
@@ -389,7 +325,7 @@ export default function CandlestickLab() {
                 key={p.id}
                 type="button"
                 onClick={() => {
-                  setIsPlaying(false);
+                  pause();
                   setPathId(p.id);
                   setDone((prev) => (prev.pathSwitched ? prev : { ...prev, pathSwitched: true }));
                 }}
@@ -426,12 +362,11 @@ export default function CandlestickLab() {
                 type="range"
                 aria-label="时间进度"
                 min={1}
-                max={12}
+                max={preset.ticks.length}
                 step={1}
                 value={progressStep}
                 onChange={(e) => {
-                  setIsPlaying(false);
-                  setProgressStep(Number(e.target.value));
+                  seek(Number(e.target.value));
                 }}
                 className="w-full accent-teal-600 cursor-pointer"
               />

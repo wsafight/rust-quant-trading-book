@@ -133,6 +133,13 @@ impl fmt::Display for ExecutionError {
 
 impl std::error::Error for ExecutionError {}
 
+#[must_use = "excess outstanding risk requires cancellation and reconciliation"]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ParentRisk {
+    WithinTarget,
+    ExcessOutstanding { lots: i64 },
+}
+
 #[derive(Debug, Clone)]
 pub struct ParentExecution {
     pub side: Side,
@@ -164,6 +171,16 @@ impl ParentExecution {
             acc + i128::from(child.potential_fill_lots())
         });
         total.min(i128::from(i64::MAX)) as i64
+    }
+
+    pub fn risk(&self) -> ParentRisk {
+        let remaining = self.target_lots - self.confirmed_filled_lots;
+        let excess = self.open_risk_lots() - remaining;
+        if excess > 0 {
+            ParentRisk::ExcessOutstanding { lots: excess }
+        } else {
+            ParentRisk::WithinTarget
+        }
     }
 
     pub fn new_child_capacity_lots(&self) -> i64 {
@@ -206,14 +223,25 @@ impl ParentExecution {
         client_order_id: &ClientOrderId,
         qty: QtyLots,
     ) -> Result<(), ExecutionError> {
+        self.record_fill(client_order_id, qty, false)
+    }
+
+    fn record_fill(
+        &mut self,
+        client_order_id: &ClientOrderId,
+        qty: QtyLots,
+        late: bool,
+    ) -> Result<(), ExecutionError> {
         let child = self
             .children
             .get_mut(client_order_id)
             .ok_or_else(|| ExecutionError::UnknownChild(client_order_id.clone()))?;
-        if matches!(
-            child.state,
-            ChildState::Filled | ChildState::Cancelled | ChildState::Rejected
-        ) {
+        let eligible = if late {
+            child.state == ChildState::Cancelled
+        } else {
+            matches!(child.state, ChildState::Working | ChildState::PendingCancel)
+        };
+        if !eligible {
             return Err(ExecutionError::ChildNotActive(client_order_id.clone()));
         }
         let child_attempted = i128::from(child.filled_lots) + i128::from(qty.get());
@@ -289,34 +317,9 @@ impl ParentExecution {
         &mut self,
         client_order_id: &ClientOrderId,
         qty: QtyLots,
-    ) -> Result<(), ExecutionError> {
-        let child = self
-            .children
-            .get_mut(client_order_id)
-            .ok_or_else(|| ExecutionError::UnknownChild(client_order_id.clone()))?;
-        if child.state != ChildState::Cancelled {
-            return Err(ExecutionError::ChildNotActive(client_order_id.clone()));
-        }
-        let child_attempted = i128::from(child.filled_lots) + i128::from(qty.get());
-        if child_attempted > i128::from(child.original_lots) {
-            return Err(ExecutionError::ChildOverfill {
-                original: child.original_lots,
-                attempted: child_attempted,
-            });
-        }
-        let parent_attempted = i128::from(self.confirmed_filled_lots) + i128::from(qty.get());
-        if parent_attempted > i128::from(self.target_lots) {
-            return Err(ExecutionError::ParentOverfill {
-                target: self.target_lots,
-                attempted: parent_attempted,
-            });
-        }
-        child.filled_lots = child_attempted as i64;
-        if child.filled_lots == child.original_lots {
-            child.state = ChildState::Filled;
-        }
-        self.confirmed_filled_lots = parent_attempted as i64;
-        Ok(())
+    ) -> Result<ParentRisk, ExecutionError> {
+        self.record_fill(client_order_id, qty, true)?;
+        Ok(self.risk())
     }
 
     /// Releases parent capacity when a working child with zero fills is rejected by the venue.
@@ -390,7 +393,10 @@ mod tests {
             Err(ExecutionError::ChildNotActive(child.clone()))
         );
         // Explicit reconciliation path accounts for the late fill and preserves parent capacity.
-        parent.reconcile_late_fill(&child, qty(2)).unwrap();
+        assert_eq!(
+            parent.reconcile_late_fill(&child, qty(2)).unwrap(),
+            ParentRisk::WithinTarget
+        );
         assert_eq!(parent.confirmed_filled_lots(), 2);
         assert_eq!(parent.new_child_capacity_lots(), 8);
     }

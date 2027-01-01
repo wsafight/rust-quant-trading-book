@@ -32,7 +32,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 那三个小伙子早就看手机知道了消息，专门趁你还没来得及改门口价格牌的那几秒钟，把你的便宜金条全抢走了。表面上你按自己定的“好价格”成交了，实际上每卖出一克就白白亏了 `13 元`！
 
-在交易世界里，这种**“对方比你先知道行情变了，专挑你还没改价的瞬间和你成交”**的现象，叫做 <Term client:visible id="adverse-selection">逆向选择（Adverse Selection）</Term>。
+在交易世界里，这种<strong>“对方比你先知道行情变了，专挑你还没改价的瞬间和你成交”</strong>的现象，叫做 <Term client:visible id="adverse-selection">逆向选择（Adverse Selection）</Term>。
 
 ---
 
@@ -75,15 +75,15 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 <PredictQuiz
   quizId="02"
   client:visible
-  question="你挂了一个 100.00 元的限价买单想捡便宜，结果刚挂上去不到 1 秒就全部成交了，紧接着 3 秒内市场价格跌到了 99.40 元。这说明你大概率遇到了什么？"
+  question="成交瞬间市场中间价 m(t) = 100.05 元，你的买一限价单在 p_fill = 100.00 元被动成交；5 秒后中间价跌至 m(t+5s) = 99.85 元。这笔成交的有效半价差收益与 5s Markout 分别是多少？"
   options={[
-    { label: "A", text: "排到了买一队列最前面，趁短时回调以低价抢到了便宜筹码" },
-    { label: "B", text: "遭遇了知情卖盘砸盘的逆向选择，看似低价实则接了下跌飞刀" },
-    { label: "C", text: "采用限价被动挂单成交，只要暂不卖出就不会产生逆向选择成本" },
-    { label: "D", text: "说明该价位买盘承接极强，适合顺势加大挂单量继续低吸筹码" },
+    { label: "A", text: "有效半价差收益 +0.05 元，5s Markout 为 −0.15 元（逆向选择 −0.20 元）" },
+    { label: "B", text: "有效半价差收益 +0.05 元，5s Markout 为 −0.20 元（逆向选择 −0.25 元）" },
+    { label: "C", text: "有效半价差收益 −0.05 元，5s Markout 为 −0.15 元（逆向选择 −0.10 元）" },
+    { label: "D", text: "有效半价差收益 +0.10 元，5s Markout 为 +0.15 元（逆向选择 +0.05 元）" },
   ]}
-  correctIndex={1}
-  explanation="限价挂单最怕遇到单边砸盘的“毒流量”。如果只是正常波动，价格触碰 100.00 后往往会反复拉锯；一挂就被秒吃且紧接着大幅下跌，说明市场上已经出现大额知情卖单，你的买单成了别人出逃的垫脚石。"
+  correctIndex={0}
+  explanation="按恒等式拆解（买入方向 s = +1）：有效半价差收益 = m(t) − p_fill = 100.05 − 100.00 = +0.05 元；逆向选择损失 = m(t) − m(t+5s) = 100.05 − 99.85 = 0.20 元；两者相减得 5s Markout = m(t+5s) − p_fill = 99.85 − 100.00 = −0.15 元。"
 />
 
 ---

@@ -124,14 +124,16 @@ export default function PortfolioRiskParityLab() {
         <label className="block rounded-xl border border-slate-200/80 dark:border-slate-800 p-3">
           <div className="flex justify-between text-xs mb-1">
             <span className="text-slate-600 dark:text-slate-300">常态策略间相关系数 (ρ)</span>
-            <span className="font-mono font-bold text-sky-600 dark:text-sky-400">{result.effectiveCorr.toFixed(2)}</span>
+            <span className="font-mono font-bold text-sky-600 dark:text-sky-400">
+              {!crisisMode && asymmetricCorr ? '已锁定（A/B 0.85, C 0）' : result.effectiveCorr.toFixed(2)}
+            </span>
           </div>
           <input
             type="range"
             min={-0.3}
             max={0.95}
             step={0.05}
-            disabled={crisisMode}
+            disabled={crisisMode || asymmetricCorr}
             value={corr}
             onChange={(e) => { setCorr(Number(e.target.value)); touch(); }}
             className="w-full accent-sky-500 disabled:opacity-40"

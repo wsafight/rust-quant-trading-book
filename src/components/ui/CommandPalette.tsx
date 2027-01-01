@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { GlossaryEntry } from '../../data/glossary';
 import { loadProgress, markTermExplored, PROGRESS_EVENT } from '../../lib/progress';
 import { isRustPath } from '../../lib/route';
+import { buildSearchIndex, search, type PaletteData } from '../../lib/search';
 import { activateModal } from '../../lib/modal';
 
 interface Props {
@@ -9,25 +10,6 @@ interface Props {
 }
 
 type TabMode = 'search' | 'glossary' | 'rust-map';
-
-interface SearchResultItem {
-  key: string;
-  badge: string;
-  badgeClass: string;
-  title: string;
-  subtitle: string;
-  href: string;
-  done?: boolean;
-}
-
-type PaletteData = {
-  projects: typeof import('../../data/projects').PROJECTS;
-  curriculum: typeof import('../../data/curriculum').CURRICULUM;
-  formatLessonOrder: typeof import('../../data/curriculum').formatLessonOrder;
-  glossary: typeof import('../../data/glossary').GLOSSARY;
-  rustCurriculum: typeof import('../../data/rustCurriculum').RUST_CURRICULUM;
-  rustParts: typeof import('../../data/rustCurriculum').RUST_PARTS;
-};
 
 type PaletteWindow = Window & {
   __quantPaletteReady?: boolean;
@@ -162,69 +144,14 @@ export default function CommandPalette({ baseUrl = '/' }: Props) {
     if (open && tab === 'search') inputRef.current?.focus();
   }, [open, tab, data]);
 
-  const searchResults = useMemo<SearchResultItem[]>(() => {
-    if (!data) return [];
-    const { projects, curriculum, formatLessonOrder, glossary, rustCurriculum } = data;
-    const q = query.trim().toLowerCase();
-
-    const lessonItems: SearchResultItem[] = curriculum.filter((l) => {
-      if (!q) return true;
-      const order = formatLessonOrder(l.slug);
-      return [`第${order}课`, `第 ${order} 课`, `#${order}`, order, l.lessonCode, l.title, l.subtitle, l.quantCore, l.labName, l.stageName]
-        .join(' ')
-        .toLowerCase()
-        .includes(q);
-    }).map((l) => ({
-      key: `lesson-${l.slug}`,
-      badge: formatLessonOrder(l.slug),
-      badgeClass: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
-      title: l.title,
-      subtitle: `[${l.lessonCode}] ${l.stageName} · ${l.labName}`,
-      href: lessonUrl(l.slug),
-      done: completedLessons.includes(l.slug),
-    }));
-
-    const termItems: SearchResultItem[] = q
-      ? glossary.filter((g) =>
-          [g.term, g.short, g.analogy, g.category].join(' ').toLowerCase().includes(q),
-        ).map((g) => ({
-          key: `term-${g.id}`,
-          badge: '术语',
-          badgeClass: 'bg-teal-500/12 text-teal-700 dark:text-teal-300',
-          title: g.term,
-          subtitle: g.short,
-          href: g.lessonSlug ? lessonUrl(g.lessonSlug) : normalizedBase,
-        }))
-      : [];
-
-    const rustItems: SearchResultItem[] = rustCurriculum.filter((r) => {
-      if (!q) return true;
-      return [r.chapterCode, r.title, r.subtitle, r.engineeringGoal, ...r.rustConcepts]
-        .join(' ')
-        .toLowerCase()
-        .includes(q);
-    }).map((r) => ({
-      key: `rust-${r.slug}`,
-      badge: r.chapterCode,
-      badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-amber-300',
-      title: `[Rust实战] ${r.title}`,
-      subtitle: r.rustConcepts.join(' · '),
-      href: rustUrl(r.slug),
-      done: completedRust.includes(r.slug),
-    }));
-
-    const tools = [
-      { path:'progress/', title:'学习仪表盘', subtitle:'查看掌握情况、导出或导入进度' },
-      { path:'review/', title:'阶段测验与错题回顾', subtitle:'选择、计算填空和 Rust 纠错' },
-      ...projects.map(p=>({path:`projects/${p.id}/`,title:p.title,subtitle:`实践项目：${p.output}`})),
-    ].filter(t=>q && `${t.title} ${t.subtitle}`.toLowerCase().includes(q)).map(t=>({
-      key:t.path, title:t.title, subtitle:t.subtitle, badge:'实践',
-      href:`${normalizedBase}${t.path}`, badgeClass:'bg-teal-500/12 text-teal-700 dark:text-teal-300',
-    }));
-    return isRustContext
-      ? [...tools, ...termItems, ...rustItems, ...lessonItems]
-      : [...tools, ...termItems, ...lessonItems, ...rustItems];
-  }, [query, completedLessons, completedRust, isRustContext, data]);
+  const index = useMemo(
+    () => data ? buildSearchIndex(data, normalizedBase, isRustContext) : [],
+    [data, normalizedBase, isRustContext],
+  );
+  const searchResults = useMemo(
+    () => open && tab === 'search' ? search(index, query, completedLessons, completedRust) : [],
+    [open, tab, index, query, completedLessons, completedRust],
+  );
 
   useEffect(() => {
     setSelectedIndex(0);

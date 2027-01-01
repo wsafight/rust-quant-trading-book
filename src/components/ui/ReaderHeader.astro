@@ -48,7 +48,7 @@ const switcherActive = isRust
 
     <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
       <!-- Dual-book Switcher -->
-      <div class="hidden xl:flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-0.5 text-xs">
+      <div class="hidden lg:flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-0.5 text-xs">
         <a href={withBase('/')} class={isRust ? switcherIdle : switcherActive}>交易主书</a>
         <a href={withBase('/rust/')} class={isRust ? switcherActive : switcherIdle}>Rust 实战书</a>
       </div>

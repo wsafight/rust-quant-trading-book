@@ -165,6 +165,7 @@ const nextLesson =
             id="toggle-complete-btn"
             type="button"
             data-slug={props.slug}
+            data-valid-slugs={JSON.stringify(liveLessons.map((l) => l.slug))}
             class="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all cursor-pointer bg-emerald-600 text-white hover:bg-emerald-500"
           >
             标记本篇已完成
@@ -242,10 +243,18 @@ const nextLesson =
   <script>
     import { toggleLessonComplete } from '../lib/progress';
     import { initReaderLayout } from '../lib/readerControls';
-    import { LIVE_LESSONS } from '../data/curriculum';
+
+    const completeButton = document.getElementById('toggle-complete-btn');
+    const validSlugs: string[] = (() => {
+      try {
+        return JSON.parse(completeButton?.dataset.validSlugs || '[]');
+      } catch {
+        return [];
+      }
+    })();
 
     initReaderLayout({
-      validSlugs: LIVE_LESSONS.map((l) => l.slug),
+      validSlugs,
       getCompleted: (p) => p.completedLessons,
       onToggleComplete: toggleLessonComplete,
       sidebarScrollKey: 'quant-lesson-sidebar-scroll',

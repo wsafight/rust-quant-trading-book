@@ -17,10 +17,11 @@ export const GET: APIRoute = ({ site }) => {
     ...RUST_CURRICULUM.map((chapter) => `/rust/${chapter.slug}/`),
   ];
 
+  const lastmod = new Date().toISOString().slice(0, 10);
   const urls = paths
     .map((path) => {
       const loc = new URL(withBase(path), origin).toString();
-      return `  <url>\n    <loc>${loc}</loc>\n  </url>`;
+      return `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n  </url>`;
     })
     .join('\n');
 

@@ -160,6 +160,7 @@ pub enum ApplyOutcome {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LedgerError {
+    ScopeMismatch,
     NegativeFee,
     ArithmeticOverflow,
     ConflictingExecution(ExecutionKey),
@@ -168,6 +169,7 @@ pub enum LedgerError {
 impl fmt::Display for LedgerError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::ScopeMismatch => f.write_str("ledger venue, account or instrument mismatch"),
             Self::NegativeFee => f.write_str("fill fee cannot be negative"),
             Self::ArithmeticOverflow => f.write_str("ledger arithmetic overflow"),
             Self::ConflictingExecution(key) => write!(
@@ -233,7 +235,20 @@ impl Ledger {
         }
     }
 
+    pub(crate) fn has_execution(&self, key: &ExecutionKey) -> bool {
+        self.executions.contains_key(key)
+    }
+
+    /// First successful fill binds this subledger. The adapter must keep tick/lot scales fixed.
     pub fn apply_fill(&mut self, fill: Fill) -> Result<ApplyOutcome, LedgerError> {
+        if let Some((scope, _)) = self.executions.first_key_value() {
+            if scope.venue != fill.key.venue
+                || scope.account != fill.key.account
+                || scope.instrument != fill.key.instrument
+            {
+                return Err(LedgerError::ScopeMismatch);
+            }
+        }
         if let Some(previous) = self.executions.get(&fill.key) {
             return if previous == &fill {
                 Ok(ApplyOutcome::Duplicate)

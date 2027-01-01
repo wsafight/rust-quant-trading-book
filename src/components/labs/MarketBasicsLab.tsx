@@ -79,9 +79,11 @@ export default function MarketBasicsLab() {
       avgPrice: avg,
       fills,
       statusText:
-        fills.length > 1
-          ? `你一口气吃穿了 ${fills.length} 个卖家摊位！平均每斤花了 ${avg?.toFixed(2)} 元，比最便宜摊位贵了 +${extraPerUnit.toFixed(2)} 元/斤。`
-          : `数量不大，只买走了「卖一」摊位里的 ${filled} 斤，均价稳稳停在 ${avg?.toFixed(2)} 元。`,
+        rem > 0
+          ? `卖盘全部 4 个摊位合计只有 ${filled} 斤已被你扫空！平均每斤花了 ${avg?.toFixed(2)} 元（比卖一贵 +${extraPerUnit.toFixed(2)} 元/斤），剩下 ${rem} 斤因流动性不足未能成交。`
+          : fills.length > 1
+            ? `你一口气吃穿了 ${fills.length} 个卖家摊位！平均每斤花了 ${avg?.toFixed(2)} 元，比最便宜摊位贵了 +${extraPerUnit.toFixed(2)} 元/斤。`
+            : `数量不大，只买走了「卖一」摊位里的 ${filled} 斤，均价稳稳停在 ${avg?.toFixed(2)} 元。`,
     };
   }, [orderMode, buyQty, limitPrice]);
 
@@ -140,7 +142,7 @@ export default function MarketBasicsLab() {
           <input
             type="range"
             min={5}
-            max={70}
+            max={100}
             step={5}
             value={buyQty}
             onChange={(e) => {
@@ -151,7 +153,8 @@ export default function MarketBasicsLab() {
           />
           <div className="flex justify-between text-[10px] text-slate-400">
             <span>5 斤（轻松买下）</span>
-            <span>70 斤（一路吃穿）</span>
+            <span>60 斤（吃穿四档）</span>
+            <span>100 斤（超卖盘总量 88 斤）</span>
           </div>
         </label>
 

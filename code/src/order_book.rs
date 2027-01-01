@@ -87,8 +87,8 @@ impl std::error::Error for BookError {}
 /// ```
 #[derive(Debug, Clone, Default)]
 pub struct OrderBook {
-    bids: BTreeMap<PriceTicks, i64>,
-    asks: BTreeMap<PriceTicks, i64>,
+    bids: BTreeMap<PriceTicks, QtyLots>,
+    asks: BTreeMap<PriceTicks, QtyLots>,
     last_sequence: Option<u64>,
     synced_first_delta: bool,
     valid: bool,
@@ -149,8 +149,8 @@ impl OrderBook {
             self.valid = false;
             return Err(BookError::NeedsSnapshot);
         };
-        // Binance Spot allows the first delta bridging a snapshot to overlap `expected`,
-        // while subsequent steady-state deltas must begin strictly at `last_sequence + 1`.
+        // Local conservative policy: allow overlap only when bridging a snapshot.
+        // Binance Spot documents U > L + 1 as a gap, not every steady-state overlap.
         let continuous = if self.synced_first_delta {
             delta.first_sequence == expected
         } else {
@@ -185,7 +185,7 @@ impl OrderBook {
             .then(|| {
                 self.bids
                     .last_key_value()
-                    .map(|(price, qty)| (*price, *qty))
+                    .map(|(price, qty)| (*price, qty.get()))
             })
             .flatten()
     }
@@ -195,7 +195,7 @@ impl OrderBook {
             .then(|| {
                 self.asks
                     .first_key_value()
-                    .map(|(price, qty)| (*price, *qty))
+                    .map(|(price, qty)| (*price, qty.get()))
             })
             .flatten()
     }
@@ -209,7 +209,7 @@ impl OrderBook {
             .iter()
             .rev()
             .take(depth)
-            .filter_map(|(&price, &qty)| QtyLots::new(qty).ok().map(|lots| (price, lots)))
+            .map(|(&price, &lots)| (price, lots))
             .collect()
     }
 
@@ -221,7 +221,7 @@ impl OrderBook {
         self.asks
             .iter()
             .take(depth)
-            .filter_map(|(&price, &qty)| QtyLots::new(qty).ok().map(|lots| (price, lots)))
+            .map(|(&price, &lots)| (price, lots))
             .collect()
     }
 
@@ -238,10 +238,7 @@ impl OrderBook {
             if remaining == 0 {
                 break;
             }
-            if qty <= 0 {
-                continue;
-            }
-            let take = remaining.min(qty);
+            let take = remaining.min(qty.get());
             notional =
                 notional.checked_add(i128::from(price.get()).checked_mul(i128::from(take))?)?;
             filled = filled.checked_add(take)?;
@@ -269,10 +266,7 @@ impl OrderBook {
             if remaining == 0 {
                 break;
             }
-            if qty <= 0 {
-                continue;
-            }
-            let take = remaining.min(qty);
+            let take = remaining.min(qty.get());
             notional =
                 notional.checked_add(i128::from(price.get()).checked_mul(i128::from(take))?)?;
             filled = filled.checked_add(take)?;
@@ -308,15 +302,19 @@ impl OrderBook {
     }
 }
 
-fn apply_levels(book: &mut BTreeMap<PriceTicks, i64>, levels: Vec<Level>) -> Result<(), BookError> {
+fn apply_levels(
+    book: &mut BTreeMap<PriceTicks, QtyLots>,
+    levels: Vec<Level>,
+) -> Result<(), BookError> {
     for (price, qty) in levels {
         match qty {
             ..=-1 => return Err(BookError::InvalidLevelQty(qty)),
             0 => {
                 book.remove(&price);
             }
-            _ => {
-                book.insert(price, qty);
+            positive => {
+                let lots = QtyLots::new(positive).map_err(|_| BookError::InvalidLevelQty(qty))?;
+                book.insert(price, lots);
             }
         }
     }
@@ -324,8 +322,8 @@ fn apply_levels(book: &mut BTreeMap<PriceTicks, i64>, levels: Vec<Level>) -> Res
 }
 
 fn validate_spread(
-    bids: &BTreeMap<PriceTicks, i64>,
-    asks: &BTreeMap<PriceTicks, i64>,
+    bids: &BTreeMap<PriceTicks, QtyLots>,
+    asks: &BTreeMap<PriceTicks, QtyLots>,
 ) -> Result<(), BookError> {
     if let (Some((bid, _)), Some((ask, _))) = (bids.last_key_value(), asks.first_key_value()) {
         if bid >= ask {

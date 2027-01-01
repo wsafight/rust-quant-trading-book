@@ -8,14 +8,25 @@ use quant_engine::trend::{Crossover, INITIAL, SAMPLE, Signal, performance, price
 fn audit_matches_the_six_receipts() {
     let mut book = Ledger::new(100_000);
     let mark = PriceTicks::new(100).unwrap();
-    for (id, lots, price, fee, equity) in [
-        ("A", 10_i64, 100, 2, 99_998),
-        ("B", 10, 102, 2, 99_976),
-        ("C", -15, 104, 3, 100_033),
-        ("A", 10, 100, 2, 100_033),
-        ("B", 10, 103, 2, 100_033),
-        ("D", -8, 102, 2, 100_047),
-    ] {
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields, rename_all = "camelCase")]
+    struct Receipt<'a> {
+        id: &'a str,
+        lots: i64,
+        price: i64,
+        fee: i128,
+        equity_at100: i128,
+    }
+    let receipts: [Receipt; 6] =
+        serde_json::from_str(include_str!("../fixtures/ledger.json")).unwrap();
+    for Receipt {
+        id,
+        lots,
+        price,
+        fee,
+        equity_at100: equity,
+    } in receipts
+    {
         let before = book.snapshot();
         let result = book.apply_fill(Fill {
             key: ExecutionKey::new("SIM", "paper", "ABC", id),

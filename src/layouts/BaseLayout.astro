@@ -1,14 +1,14 @@
 ---
 import '../styles/global.css';
 import { withBase } from '../lib/url';
-import CommandPalette from '../components/ui/CommandPalette';
 
 interface Props {
   title: string;
   description?: string;
+  skipTo?: string;
 }
 
-const { title, description = '零基础也能看懂的量化交易交互式学习平台，附带独立的 Rust 量化代码实战伴生书' } = Astro.props;
+const { title, description = '零基础也能看懂的量化交易交互式学习平台，附带独立的 Rust 量化代码实战伴生书', skipTo } = Astro.props;
 const canonicalUrl = Astro.site ? new URL(Astro.url.pathname, Astro.site).toString() : undefined;
 const ogImageUrl = Astro.site ? new URL(withBase('/og-card.png'), Astro.site).toString() : undefined;
 const fullTitle = `${title} · QuantLab`;
@@ -57,17 +57,73 @@ const fullTitle = `${title} · QuantLab`;
     </script>
   </head>
   <body class="min-h-screen antialiased selection:bg-emerald-500/25 selection:text-emerald-900 dark:selection:text-emerald-200">
+    {skipTo && (
+      <a
+        href={`#${skipTo}`}
+        class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-emerald-600 focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+      >
+        跳到正文
+      </a>
+    )}
+    <aside id="storage-warning" role="alert" hidden class="fixed inset-x-0 bottom-0 z-[70] bg-amber-100 p-3 text-center text-sm text-amber-950">
+      本次进度未保存，请检查浏览器存储权限或可用空间。
+      <button type="button" class="ml-3 underline">关闭提示</button>
+    </aside>
+    <script>
+      const warning = document.getElementById('storage-warning')!;
+      window.addEventListener('quant-progress-unsaved', () => { warning.hidden = false; });
+      warning.querySelector('button')!.addEventListener('click', () => { warning.hidden = true; });
+    </script>
     <slot />
-    <CommandPalette client:idle baseUrl={import.meta.env.BASE_URL} />
-    <script is:inline>
-      window.__openQuantPalette = (tab = 'search') => {
-        if (window.__quantPaletteReady) {
+    <div id="quant-palette-root"></div>
+    <script>
+      // Load the React search palette only when the reader first asks for it, so pages
+      // that never open the palette do not download the React client on idle.
+      type PaletteWindow = Window & {
+        __quantPaletteReady?: boolean;
+        __quantPaletteQueue?: string[];
+        __openQuantPalette?: (tab?: string) => void;
+        __toggleQuantTheme?: () => void;
+      };
+      const paletteWindow = window as PaletteWindow;
+      paletteWindow.__quantPaletteQueue ??= [];
+      let mounting: Promise<void> | null = null;
+
+      const ensurePalette = () => {
+        if (paletteWindow.__quantPaletteReady || mounting) return;
+        mounting = import('../components/ui/mountPalette')
+          .then(({ mountPalette }) => {
+            const root = document.getElementById('quant-palette-root');
+            if (root) mountPalette(root);
+          })
+          .catch(() => {
+            mounting = null;
+          });
+      };
+
+      const openPalette = (tab = 'search') => {
+        if (paletteWindow.__quantPaletteReady) {
           window.dispatchEvent(new CustomEvent('quant-open-palette', { detail: { tab } }));
         } else {
-          window.__quantPaletteQueue.push(tab);
+          paletteWindow.__quantPaletteQueue!.push(tab);
+          ensurePalette();
         }
       };
-      window.__toggleQuantTheme = () => {
+
+      paletteWindow.__openQuantPalette = openPalette;
+      window.addEventListener('keydown', (event) => {
+        if (
+          !paletteWindow.__quantPaletteReady &&
+          (event.metaKey || event.ctrlKey) &&
+          event.key.toLowerCase() === 'k'
+        ) {
+          event.preventDefault();
+          openPalette('search');
+        }
+      });
+      if (paletteWindow.__quantPaletteQueue.length > 0) ensurePalette();
+
+      paletteWindow.__toggleQuantTheme = () => {
         const isDark = document.documentElement.classList.toggle('dark');
         try {
           localStorage.setItem('quant-theme', isDark ? 'dark' : 'light');

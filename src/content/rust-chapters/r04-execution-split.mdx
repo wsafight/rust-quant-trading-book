@@ -18,13 +18,14 @@ quantLessonTitle: "03：大单拆成小单慢慢买，真的省钱吗？"
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
+import Term from '../../components/ui/Term';
 
 ## 1. 工程痛点：撤单在途误释放容量为何导致双倍超买？
 
-当基金要买入 100,000 股某股票时，执行算法（TWAP / VWAP）会把这笔**父单（Parent Order）**拆成几十笔**子单（Child Order）**分时段发出。实盘里最惊险的“超买事故”往往不是算法逻辑写错，而是下面两个细节没守住：
+当基金要买入 100,000 股某股票时，执行算法（<Term client:visible id="twap">TWAP</Term> / <Term client:visible id="vwap">VWAP</Term>）会把这笔<strong><Term client:visible id="parent-order">父单（Parent Order）</Term></strong>拆成几十笔<strong>子单（Child Order）</strong>分时段发出。实盘里最惊险的“超买事故”往往不是算法逻辑写错，而是下面两个细节没守住：
 
 1. **整数除法把余数丢了，或者向上取整把总量买超了**：把 100 股按 3 个时间片均分，如果每片发 `100 / 3 = 33` 股，最后少买 1 股；如果每片向上取整发 34 股，最后多买 2 股。
-2. **撤单还没确认就急着重发（最致命的并发超买）**：子单 A 挂了 1,000 股没成交，执行器发出了撤单指令，子单进入 `PendingCancel` 状态。如果执行器以为“反正已经撤了，额度释放了”，立刻又发出一笔 1,000 股的子单 B，结果交易所发来回报：“子单 A 撤单失败，就在 1 毫秒前已经全部成交！”——两笔同时成交，父单瞬间超买 1,000 股。
+2. **撤单还没确认就急着重发（最致命的并发超买）**：子单 A 挂了 1,000 股没成交，执行器发出了撤单指令，子单进入 <Term client:visible id="pending-cancel">PendingCancel（在途撤单）</Term> 状态。如果执行器以为“反正已经撤了，额度释放了”，立刻又发出一笔 1,000 股的子单 B，结果交易所发来回报：“子单 A 撤单失败，就在 1 毫秒前已经全部成交！”——两笔同时成交，父单瞬间超买 1,000 股。
 
 解决之道只有一条铁律：**容量守恒不变量**——在撤单被交易所最终确认（`Canceled`）之前，`PendingCancel` 的剩余数量依然必须 100% 占用父单额度。
 
@@ -186,11 +187,22 @@ impl ParentOrder {
 
 ## 5. 本地实践：撤单竞态
 
-配套源码：[code/src/execution.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/execution.rs)、[code/examples/parent_execution.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/parent_execution.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。完整工程同时提供了 `SplitStrategy` / `build_schedule`（TWAP 与最大余数法 VWAP 精确整数拆单表，总和严格等于父单目标）以及 `ParentExecution`、`ChildOrder`、`ChildState`、`new_child_capacity_lots()` 与撤单被拒恢复 `reject_cancel()`（统一使用 `i64` 与英式拼写 `Cancelled`）；发单层在执行切片计划时还须过滤掉数量为 `0` 的空时间片。同时注意 `execution.rs` 假定上游 OMS 已完成成交键幂等去重，要求在 OMS 纳入权威最终 `CumQty` 后再调 `confirm_cancel`（若子单在零成交时被交易所拒绝，可调用 `reject_child` 释放父单额度；若实盘遭遇交易所主动撤单 Unsolicited Cancel，需显式增加 `Working -> Cancelled` 分支）。`parent_execution` 示例仅通过断言验收，运行成功时以退出码 0 静默结束。
+配套源码：[code/src/execution.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/execution.rs)、[code/examples/parent_execution.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/parent_execution.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+
+<details>
+<summary>对照说明：教学片段 vs 配套源码 code/src/execution.rs（含 VWAP 算法差异）</summary>
+
+- **VWAP 余数分配算法差异**：上方教学片段采用**累计目标差分法**（对 `total=10, weights=[1,1,1]` 产出 `[3, 3, 4]`）；而配套源码 `code/src/execution.rs` 采用**最大余数法（Hamilton Method）**（对同一输入产出 `[4, 3, 3]`，见 `execution.rs` 单测）。两种算法都严格满足总量守恒，但余数落点先后不同，对拍或验收时切勿混用。
+- **类型与生命周期扩展**：完整工程提供 `ParentExecution`、`ChildOrder`、`ChildState`、`new_child_capacity_lots()` 与撤单被拒恢复 `reject_cancel()`（使用 `i64` 与英式拼写 `Cancelled`）；发单层在执行切片计划时须跳过数量为 `0` 的空时间片。
+- **上游前提**：`execution.rs` 假定上游 OMS 已完成成交键幂等去重，并在确认最终 `CumQty` 后调用 `confirm_cancel`（若撤单后仍有迟到成交则调用 `reconcile_late_fill` 补记，若子单零成交被拒则调用 `reject_child` 释放额度）。`parent_execution` 示例运行成功时以退出码 0 静默结束。
+
+</details>
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml pending_cancel_still_consumes
 cargo run --locked --manifest-path code/Cargo.toml --example parent_execution
 ```
+
+配套工程中，若父单 10 手，A 撤单确认后 B 补挂 10 手，又核实 A 迟到成交 2 手，`reconcile_late_fill` 会记入这 2 手并返回 `ParentRisk::ExcessOutstanding { lots: 2 }`。此时可补量为零。立即处理 B，发撤单并不等于撤单成功，须等终态并再次核对。真实超成交等错误要保留原始回报并停机对账。
 
 练习：把撤单确认延迟到重发之后，检查可用手数是否仍扣除了在途量。

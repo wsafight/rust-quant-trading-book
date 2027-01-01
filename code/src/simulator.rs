@@ -1,9 +1,9 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::domain::{ClientOrderId, ExecutionKey, PriceTicks, QtyLots, Side};
-use crate::ledger::Fill;
-use crate::oms::OrderEvent;
+use crate::ledger::{Fill, Ledger, LedgerError};
+use crate::oms::{Order, OrderEvent, ReduceError};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FillModel {
@@ -52,6 +52,47 @@ pub enum VenueReport {
     NewAck,
     Fill(Fill),
     CancelAck,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum ReportError {
+    WrongOrder,
+    InconsistentExecution,
+    Oms(ReduceError),
+    Ledger(LedgerError),
+}
+
+impl fmt::Display for ReportError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "report rejected: {self:?}")
+    }
+}
+
+impl std::error::Error for ReportError {}
+
+impl TimedVenueReport {
+    /// In-memory commit only. On error retain this report for reconciliation.
+    pub fn apply_to(&self, order: &mut Order, ledger: &mut Ledger) -> Result<(), ReportError> {
+        if order.client_order_id() != &self.client_order_id {
+            return Err(ReportError::WrongOrder);
+        }
+        let VenueReport::Fill(fill) = &self.report else {
+            return order
+                .apply_event(self.report.to_order_event())
+                .map_err(ReportError::Oms);
+        };
+        if order.has_execution(&fill.key) != ledger.has_execution(&fill.key) {
+            return Err(ReportError::InconsistentExecution);
+        }
+        let commit = order
+            .prepare_fill(fill.key.clone(), fill.qty)
+            .map_err(ReportError::Oms)?;
+        ledger
+            .apply_fill(fill.clone())
+            .map_err(ReportError::Ledger)?;
+        commit();
+        Ok(())
+    }
 }
 
 impl VenueReport {
@@ -151,11 +192,15 @@ pub struct SimulatedVenue {
     account: String,
     instrument: String,
     orders: BTreeMap<ClientOrderId, WorkingOrder>,
+    /// Price levels are traversed in aggressor order, FIFO within each level.
+    /// Monotone submission times and fixed latency make sequence order arrival order.
+    active: BTreeMap<PriceTicks, BTreeMap<u64, ClientOrderId>>,
+    cancellations: BTreeSet<(u64, ClientOrderId)>,
     reports: Vec<TimedVenueReport>,
     next_sequence: u64,
     next_execution: u64,
     last_market_ns: u64,
-    last_committed_cancel_ns: u64,
+    last_committed_report_ns: u64,
 }
 
 impl SimulatedVenue {
@@ -167,19 +212,22 @@ impl SimulatedVenue {
             account: account.into(),
             instrument: instrument.into(),
             orders: BTreeMap::new(),
+            active: BTreeMap::new(),
+            cancellations: BTreeSet::new(),
             reports: Vec::new(),
             next_sequence: 0,
             next_execution: 0,
             last_market_ns: 0,
-            last_committed_cancel_ns: 0,
+            last_committed_report_ns: 0,
         }
     }
 
     fn monotonic_floor_ns(&self) -> u64 {
-        self.last_market_ns.max(self.last_committed_cancel_ns)
+        self.last_market_ns.max(self.last_committed_report_ns)
     }
 
-    /// Configures an explicit taker fee rate for marketable fills that cross the spread.
+    /// Configures an explicit taker fee rate for immediately marketable fills under `FillModel::Touch`.
+    /// (`FillModel::TradeThrough` and `FillModel::L2Queue` model passive limit orders matched against trades.)
     pub fn with_taker_fee_bps(mut self, taker_fee_bps: u32) -> Self {
         self.taker_fee_bps = taker_fee_bps;
         self
@@ -209,6 +257,10 @@ impl SimulatedVenue {
             .ok_or(SimulatorError::ArithmeticOverflow)?;
         let sequence = self.reserve_report_sequence()?;
         let client_order_id = request.client_order_id.clone();
+        self.active
+            .entry(request.price)
+            .or_default()
+            .insert(sequence, client_order_id.clone());
         self.orders.insert(
             client_order_id.clone(),
             WorkingOrder {
@@ -268,6 +320,8 @@ impl SimulatedVenue {
             .get_mut(client_order_id)
             .expect("order was validated above")
             .cancel_effective_at_ns = Some(effective_at_ns);
+        self.cancellations
+            .insert((effective_at_ns, client_order_id.clone()));
         self.push_report(
             sequence,
             report_at_ns,
@@ -276,6 +330,17 @@ impl SimulatedVenue {
         );
         self.last_market_ns = self.last_market_ns.max(now_ns);
         Ok(())
+    }
+
+    fn deactivate(&mut self, id: &ClientOrderId) {
+        let order = &self.orders[id];
+        let price = order.request.price;
+        if let Some(level) = self.active.get_mut(&price) {
+            level.remove(&order.arrival_sequence);
+            if level.is_empty() {
+                self.active.remove(&price);
+            }
+        }
     }
 
     pub fn on_market(&mut self, observation: MarketObservation) -> Result<(), SimulatorError> {
@@ -296,75 +361,82 @@ impl SimulatedVenue {
         let mut fills = Vec::new();
         let mut newly_resting = Vec::new();
         let mut available_trade_lots = observation.trade.map_or(0, |trade| trade.qty.get());
-        let mut external_consumed_by_price = BTreeMap::new();
-        // Only active orders participate in matching; terminal/historic orders must not
-        // keep growing the per-tick sort cost.
-        let mut orders: Vec<_> = self
-            .orders
-            .iter()
-            .filter(|(_, order)| {
-                order.remaining_lots > 0
-                    && observation.at_ns >= order.accepted_at_ns
-                    && !order
-                        .cancel_effective_at_ns
-                        .is_some_and(|effective| observation.at_ns >= effective)
-            })
-            .collect();
-        orders.sort_by(|(_, left), (_, right)| {
-            let price_priority = match observation.trade.map(|trade| trade.aggressor) {
-                Some(Side::Sell) => right.request.price.cmp(&left.request.price),
-                _ => left.request.price.cmp(&right.request.price),
-            };
-            price_priority
-                .then_with(|| left.accepted_at_ns.cmp(&right.accepted_at_ns))
-                .then_with(|| left.arrival_sequence.cmp(&right.arrival_sequence))
-        });
-        for (client_order_id, order) in orders {
-            let external_consumed = external_consumed_by_price
-                .entry(order.request.price)
-                .or_insert(0);
-            let preview = preview_fill(
-                self.config.fill_model,
-                order,
-                observation,
-                available_trade_lots,
-                *external_consumed,
-            );
-            available_trade_lots -= preview.consumed_trade_lots;
-            *external_consumed += preview.external_consumed_lots;
-            if preview.queue_ahead_lots != order.request.queue_ahead_lots || preview.fill_lots != 0
-            {
-                updates.push((
-                    client_order_id.clone(),
-                    preview.queue_ahead_lots,
-                    order.remaining_lots - preview.fill_lots,
-                ));
+        let descending = matches!(observation.trade, Some(t) if t.aggressor == Side::Sell);
+        let mut levels = self.active.iter();
+        while let Some((&price, level)) = if descending {
+            levels.next_back()
+        } else {
+            levels.next()
+        } {
+            if self.config.fill_model != FillModel::Touch {
+                let Some(trade) = observation.trade else {
+                    break;
+                };
+                if available_trade_lots == 0
+                    || (descending && price < trade.price)
+                    || (!descending && price > trade.price)
+                {
+                    break;
+                }
             }
-            if preview.fill_lots != 0 {
-                let (exec_price, is_taker) = match self.config.fill_model {
-                    FillModel::Touch => {
-                        if order.resting {
-                            // Passive resting limit order touched by subsequent market move: Maker fill at limit price.
-                            (order.request.price, false)
-                        } else {
-                            // Immediately marketable upon first observed quote: Taker fill with price improvement.
-                            match order.request.side {
-                                Side::Buy => (order.request.price.min(observation.best_ask), true),
-                                Side::Sell => (order.request.price.max(observation.best_bid), true),
+            let mut external_consumed = 0;
+            for client_order_id in level.values() {
+                let order = &self.orders[client_order_id];
+                if observation.at_ns < order.accepted_at_ns
+                    || order
+                        .cancel_effective_at_ns
+                        .is_some_and(|time| time <= observation.at_ns)
+                {
+                    continue;
+                }
+                let preview = preview_fill(
+                    self.config.fill_model,
+                    order,
+                    observation,
+                    available_trade_lots,
+                    external_consumed,
+                );
+                available_trade_lots -= preview.consumed_trade_lots;
+                external_consumed += preview.external_consumed_lots;
+                if preview.queue_ahead_lots != order.request.queue_ahead_lots
+                    || preview.fill_lots != 0
+                {
+                    updates.push((
+                        client_order_id.clone(),
+                        preview.queue_ahead_lots,
+                        order.remaining_lots - preview.fill_lots,
+                    ));
+                }
+                if preview.fill_lots != 0 {
+                    let (exec_price, is_taker) = match self.config.fill_model {
+                        FillModel::Touch => {
+                            if order.resting {
+                                // Passive resting limit order touched by subsequent market move: Maker fill at limit price.
+                                (order.request.price, false)
+                            } else {
+                                // Immediately marketable upon first observed quote: Taker fill with price improvement.
+                                match order.request.side {
+                                    Side::Buy => {
+                                        (order.request.price.min(observation.best_ask), true)
+                                    }
+                                    Side::Sell => {
+                                        (order.request.price.max(observation.best_bid), true)
+                                    }
+                                }
                             }
                         }
-                    }
-                    _ => (order.request.price, false),
-                };
-                fills.push((
-                    client_order_id.clone(),
-                    order.request.side,
-                    exec_price,
-                    is_taker,
-                    QtyLots::new(preview.fill_lots).expect("fill quantity is positive"),
-                ));
-            } else if !order.resting {
-                newly_resting.push(client_order_id.clone());
+                        _ => (order.request.price, false),
+                    };
+                    fills.push((
+                        client_order_id.clone(),
+                        order.request.side,
+                        exec_price,
+                        is_taker,
+                        QtyLots::new(preview.fill_lots).expect("fill quantity is positive"),
+                    ));
+                } else if self.config.fill_model == FillModel::Touch && !order.resting {
+                    newly_resting.push(client_order_id.clone());
+                }
             }
         }
 
@@ -437,17 +509,32 @@ impl SimulatedVenue {
                 .expect("order was planned from this map");
             order.request.queue_ahead_lots = queue_ahead_lots;
             order.remaining_lots = remaining_lots;
-            if remaining_lots == 0 && order.cancel_effective_at_ns.take().is_some() {
+            if remaining_lots != 0 {
+                continue;
+            }
+            if let Some(time) = order.cancel_effective_at_ns.take() {
+                self.cancellations.remove(&(time, client_order_id.clone()));
                 self.reports.retain(|r| {
                     !(r.client_order_id == client_order_id
                         && matches!(r.report, VenueReport::CancelAck))
                 });
             }
+            self.deactivate(&client_order_id);
         }
         for client_order_id in newly_resting {
             if let Some(order) = self.orders.get_mut(&client_order_id) {
                 order.resting = true;
             }
+        }
+        // Prune only after all fallible planning. Even a frame with no eligible price
+        // must retire cancellations; a failed frame must leave both indexes intact.
+        while self
+            .cancellations
+            .first()
+            .is_some_and(|(at, _)| *at <= observation.at_ns)
+        {
+            let (_, id) = self.cancellations.pop_first().expect("checked first");
+            self.deactivate(&id);
         }
         self.next_execution = next_execution;
         self.next_sequence = next_sequence;
@@ -461,9 +548,7 @@ impl SimulatedVenue {
         let mut pending = Vec::new();
         for report in self.reports.drain(..) {
             if report.at_ns <= through_ns {
-                if matches!(report.report, VenueReport::CancelAck) {
-                    self.last_committed_cancel_ns = self.last_committed_cancel_ns.max(report.at_ns);
-                }
+                self.last_committed_report_ns = self.last_committed_report_ns.max(report.at_ns);
                 ready.push(report);
             } else {
                 pending.push(report);
@@ -599,6 +684,9 @@ fn preview_fill(
                     Side::Sell => trade.price > order.request.price,
                 };
                 if through {
+                    if available_trade_lots <= 0 {
+                        return unchanged(0);
+                    }
                     let fill_lots = order.remaining_lots.min(available_trade_lots);
                     return FillPreview {
                         fill_lots,
@@ -660,6 +748,79 @@ mod tests {
             qty: qty(qty_lots),
             queue_ahead_lots: 0,
         }
+    }
+
+    #[test]
+    fn terminal_orders_leave_the_active_index_but_remain_reconcilable() {
+        let mut venue = SimulatedVenue::new(config(FillModel::Touch), "SIM", "paper", "BTC");
+        let filled_id = ClientOrderId::new("order-filled").unwrap();
+        venue
+            .submit(request("order-filled", Side::Buy, 100, 2), 0)
+            .unwrap();
+        assert_eq!(venue.active.len(), 1);
+        venue
+            .on_market(MarketObservation {
+                at_ns: 10,
+                best_bid: price(99),
+                best_ask: price(100),
+                trade: None,
+            })
+            .unwrap();
+        assert!(venue.active.is_empty());
+        assert_eq!(
+            venue.reconcile(&filled_id, 10).unwrap().status,
+            VenueOrderStatus::Filled
+        );
+
+        let cancelled_id = ClientOrderId::new("order-cancelled").unwrap();
+        venue
+            .submit(request("order-cancelled", Side::Buy, 100, 2), 20)
+            .unwrap();
+        venue.cancel(&cancelled_id, 30).unwrap();
+        assert_eq!(venue.active.len(), 1);
+        venue
+            .on_market(MarketObservation {
+                at_ns: 40,
+                best_bid: price(99),
+                best_ask: price(101),
+                trade: None,
+            })
+            .unwrap();
+        assert!(venue.active.is_empty());
+        assert_eq!(
+            venue.reconcile(&cancelled_id, 40).unwrap().status,
+            VenueOrderStatus::Cancelled
+        );
+    }
+
+    #[test]
+    fn unmatched_frames_retire_only_due_cancels_and_preserve_fifo() {
+        let mut venue = SimulatedVenue::new(config(FillModel::L2Queue), "SIM", "paper", "BTC");
+        for id in ["x", "z", "a"] {
+            venue.submit(request(id, Side::Buy, 100, 1), 0).unwrap();
+        }
+        venue.cancel(&ClientOrderId::new("x").unwrap(), 5).unwrap();
+        let mut tick = MarketObservation {
+            at_ns: 15,
+            best_bid: price(99),
+            best_ask: price(101),
+            trade: None,
+        };
+        venue.on_market(tick).unwrap();
+        assert!(venue.cancellations.is_empty());
+        assert_eq!(venue.active[&price(100)].len(), 2);
+        tick.trade = Some(MarketTrade {
+            aggressor: Side::Sell,
+            price: price(100),
+            qty: qty(1),
+        });
+        venue.on_market(tick).unwrap();
+        assert_eq!(
+            venue.active[&price(100)].values().next().unwrap().as_str(),
+            "a"
+        );
+        venue.on_market(tick).unwrap();
+        assert!(venue.active.is_empty());
     }
 
     #[test]
@@ -972,7 +1133,7 @@ mod tests {
         venue.next_sequence = u64::MAX;
 
         assert_eq!(
-            venue.cancel(&id, 10),
+            venue.cancel(&id, 30),
             Err(SimulatorError::ArithmeticOverflow)
         );
         assert_eq!(
@@ -996,7 +1157,7 @@ mod tests {
         venue.submit(order, 0).unwrap();
         venue.drain_reports(u64::MAX);
         let observation = MarketObservation {
-            at_ns: 5,
+            at_ns: 30,
             best_bid: price(100),
             best_ask: price(101),
             trade: Some(MarketTrade {
@@ -1186,6 +1347,74 @@ mod tests {
                     price: price(101),
                     qty: qty(2),
                 }),
+            }),
+            Err(SimulatorError::InvalidMarketTime { .. })
+        ));
+    }
+
+    #[test]
+    fn l2_queue_exhausted_trade_through_preserves_queue_ahead() {
+        let mut venue = SimulatedVenue::new(config(FillModel::L2Queue), "SIM", "paper", "BTC");
+        // Better buy order absorbs the entire 2-lot sell trade; worse buy order below it
+        // should NOT have its queue_ahead_lots zeroed out when zero trade volume reaches it.
+        venue
+            .submit(request("better", Side::Buy, 102, 2), 0)
+            .unwrap();
+        let mut lower = request("lower", Side::Buy, 101, 2);
+        lower.queue_ahead_lots = 5;
+        venue.submit(lower, 1).unwrap();
+
+        venue
+            .on_market(MarketObservation {
+                at_ns: 10,
+                best_bid: price(100),
+                best_ask: price(103),
+                trade: Some(MarketTrade {
+                    aggressor: Side::Sell,
+                    price: price(100),
+                    qty: qty(2),
+                }),
+            })
+            .unwrap();
+        // Next trade at 101 of 3 lots must still sit behind the preserved 5-lot queue (0 fill).
+        venue
+            .on_market(MarketObservation {
+                at_ns: 11,
+                best_bid: price(100),
+                best_ask: price(102),
+                trade: Some(MarketTrade {
+                    aggressor: Side::Sell,
+                    price: price(101),
+                    qty: qty(3),
+                }),
+            })
+            .unwrap();
+        assert_eq!(
+            venue
+                .reconcile(&ClientOrderId::new("lower").unwrap(), 11)
+                .unwrap()
+                .filled_lots,
+            0
+        );
+    }
+
+    #[test]
+    fn drain_reports_advances_floor_for_new_ack_as_well() {
+        let mut venue = SimulatedVenue::new(config(FillModel::L2Queue), "SIM", "paper", "BTC");
+        venue
+            .submit(request("order-ack-floor", Side::Buy, 100, 2), 0)
+            .unwrap();
+        let drained = venue.drain_reports(100);
+        assert_eq!(drained.len(), 1);
+        assert_eq!(drained[0].report, VenueReport::NewAck);
+        assert_eq!(drained[0].at_ns, 25);
+        // Market tick at t=15 (earlier than delivered NewAck at t=25) must be rejected.
+        assert!(matches!(
+            venue.on_market(MarketObservation {
+                at_ns: 15,
+                best_bid: price(100),
+                best_ask: price(101),
+                trade: None,
             }),
             Err(SimulatorError::InvalidMarketTime { .. })
         ));

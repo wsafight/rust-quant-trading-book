@@ -35,7 +35,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 | **<Term client:visible id="cointegration">统计 / 期现套利</Term>** | 赚相关资产价差回归或 <Term client:visible id="funding-rate">资金费率</Term> | 震荡、正常流动市 | 协整破裂、<Term client:visible id="legging-risk">单腿风险</Term> |
 | **<Term client:visible id="market-maker">高频做市</Term> / <Term client:visible id="ofi">OFI</Term>** | 双边挂单吃价差与返佣、抓毫秒订单流 | 高换手震荡市 | <Term client:visible id="adverse-selection">逆向选择</Term>、网速与费率劣势 |
 
-> **机构全景补充**：上表聚焦个人与入门量化最常接触的 5 类策略；在大型机构实践中，**期权波动率交易**（如第 20 / 20C 课）、**事件驱动（并购、财报、指数调样）**与**系统化宏观**同样是核心板块。另外，静态网格主要流行于个人及加密零售市场而非机构主战场；多因子策略的资金容量也因大盘蓝筹与小微盘而相差百倍。
+> **机构全景补充**：上表聚焦个人与入门量化最常接触的 5 类策略；在大型机构实践中，**期权波动率交易**（如 <LessonLink slug="20-options-greeks-delta-gamma">20 课</LessonLink> / <LessonLink slug="20c-vertical-call-spread">20C 课</LessonLink>）、**事件驱动（并购、财报、指数调样）**与**系统化宏观**同样是核心板块。另外，静态网格主要流行于个人及加密零售市场而非机构主战场；多因子策略的资金容量也因大盘蓝筹与小微盘而相差百倍。
 
 ---
 
@@ -55,12 +55,12 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 量化并不是“只有买得起顶级机房的人才能玩”。认清自己的优势（**资金灵活、不用向客户交月度业绩、可以长期拿住低频好资产**）和劣势（**网速慢、费率高、没有投研团队**），有助于选择可复查的练习：
 
 1. **路线一（组合练习）：ETF 资产配置 + 纪律再平衡**
-   结合 <LessonLink slug="00c-asset-classes-panorama">00C 课</LessonLink> 与 <LessonLink slug="19-multi-strategy-correlation-risk-parity">19 课</LessonLink>：拿「国债 ETF + 黄金 ETF + 宽基/红利股票 ETF」搭建低相关组合并按季度/阈值再平衡（注意19 课强调的陷阱：**如果同时放入高度正相关的红利 ETF 和宽基 ETF，不能直接把三者当成独立资产按波动率倒数配权**，否则股票风险会被重复计入——应先把权益资产合并为一个风险桶，或借助完整协方差矩阵求等风险贡献 / 最小方差权重）。和等权方案比较换手、回撤和持仓重叠。
+   结合 <LessonLink slug="00c-asset-classes-panorama">00C 课</LessonLink> 与 <LessonLink slug="19-multi-strategy-correlation-risk-parity">19 课</LessonLink>：拿「国债 ETF + 黄金 ETF + 宽基/红利股票 ETF」搭建低相关组合并按季度/阈值再平衡（注意 <LessonLink slug="19-multi-strategy-correlation-risk-parity">19 课</LessonLink> 强调的陷阱：**如果同时放入高度正相关的红利 ETF 和宽基 ETF，不能直接把三者当成独立资产按波动率倒数配权**，否则股票风险会被重复计入——应先把权益资产合并为一个风险桶，或借助完整协方差矩阵求等风险贡献 / 最小方差权重）。和等权方案比较换手、回撤和持仓重叠。
 2. **路线二（进阶练手）：中低频趋势跟踪或低频期现/指数套利**
    在日线或 4 小时级别做清晰的规则化交易（回顾 <LessonLink slug="18b-trend-following-vs-mean-reversion">18B 趋势 vs 反转</LessonLink> 与 <LessonLink slug="18c-multi-factor-crowding-quake">18C 多因子踩踏</LessonLink>），严格执行 <LessonLink slug="06-quant-math-drawdown-kelly">06 课</LessonLink> 仓位管理，用 <LessonLink slug="08-event-driven-backtest-models">08</LessonLink> / <LessonLink slug="08b-survivorship-bias-data-traps">08B</LessonLink> / <LessonLink slug="09-multiple-testing-overfitting">09</LessonLink> 回测三部曲排除作弊与过拟合，并按 <LessonLink slug="20b-alpha-decay-live-monitoring">20B 课</LessonLink> 提前写死实盘下线红线。
 3. **两条坚决不碰的红线**：
    - 不拿普通高费率账户去跟托管机房拼毫秒级高频做市；
-   - 不在没经过小资金实盘对账（<LessonLink slug="07-double-entry-ledger-pnl">07 课</LessonLink>）和硬风控保护（<LessonLink slug="12-hard-risk-kill-switch">12 课</LessonLink>）的情况下，直接给自动程序上高倍 <Term client:visible id="leverage">杠杆</Term>。
+   - 不在没经过小资金实盘对账（<LessonLink slug="07-double-entry-ledger-pnl">07 课</LessonLink>）和硬风控保护（将在下一阶段 Stage 6 的 <LessonLink slug="12-hard-risk-kill-switch">12 课</LessonLink> 详讲）的情况下，直接给自动程序上高倍 <Term client:visible id="leverage">杠杆</Term>。
 
 <PredictQuiz
   quizId="21"

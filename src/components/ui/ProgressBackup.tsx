@@ -11,7 +11,7 @@ export default function ProgressBackup({ ids }: { ids: PracticeIds }) {
       <h2>备份与恢复</h2>
       <p className="text-sm">
         JSON
-        文件包含两本书的进度、答题结果、项目验收状态和上次阅读位置，不含草稿或项目报告。仅在本机读取，换设备前请先导出。
+        文件包含两本书的进度、答题结果、项目验收状态和上次阅读位置，不含揭晓次数、草稿或项目报告。仅在本机读取，换设备前请先导出。
       </p>
       <div className="controls">
         <button

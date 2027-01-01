@@ -17,13 +17,11 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 10
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - name: Install web dependencies
@@ -36,6 +34,13 @@ jobs:
         env:
           SITE_BASE: /rust-quant-trading-book
         run: pnpm build && pnpm run check:site
+
+      - name: Smoke-test Pages artifact with Chromium
+        env:
+          SITE_BASE: /rust-quant-trading-book
+        run: |
+          pnpm exec playwright install --with-deps --only-shell chromium
+          pnpm run check:browser
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@1.101.0

@@ -14,10 +14,33 @@ quantLessonTitle: "22：把交易想法写成可否决的假设"
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
+import Term from '../../components/ui/Term';
 
 ## 目标和动作分开
 
-连续三天均线看多，目标都是一手。如果把看多直接翻译成买入一手，第三天就有三手。让策略输出目标，让执行层从目标扣掉已成交与在途，才知道还需做什么。研究示例无在途、无做空，布尔值即可表示零或一手；多品种系统应使用带品种和时间戳的结构体。
+连续三天均线看多，目标都是一手。如果把看多直接翻译成买入一手，第三天就有三手。让策略输出目标，让执行层从目标扣掉已成交与在途，才知道还需做什么。研究示例无在途、无做空，在<Term client:visible id="warmup">预热期</Term>结束后布尔值即可表示零或一手，同时方便把纯现金<Term client:visible id="benchmark">基准</Term>装进同一套回测管线；多品种系统应使用带品种和时间戳的结构体。
+
+## 路线 A 语法台阶：为什么扩展到多空仓位要换 `enum` + `match`？
+
+本章为了把注意力聚焦在 `trait` 与目标仓位思想，先用 `bool` 表示“空仓 / 持一手”。一旦你要支持做空或变动仓位，千万别退回 `-1 / 0 / 1` 这种裸整数魔法数字——传进一个 `2` 或在 `if/else` 里漏掉一个分支，编译器都不会提醒你。在 Rust 中，标准做法是用**带数据的枚举（`enum`）配合穷尽 `match`**：
+
+```rust
+enum PositionTarget {
+    Flat,
+    Long(u64),
+    Short(u64),
+}
+
+fn signed_lots(target: PositionTarget) -> i128 {
+    match target {
+        PositionTarget::Flat => 0,
+        PositionTarget::Long(lots) => i128::from(lots),
+        PositionTarget::Short(lots) => -i128::from(lots),
+    }
+}
+```
+
+如果将来你给 `PositionTarget` 新增一个 `ReduceOnly(u64)` 变体，编译器会自动把全项目所有漏处理它的 `match` 标红报错。这套 **`enum` + `match` 让非法状态无法编译** 的模式，正是进阶路线 B（`R01`–`R14` 盘口、OMS 状态机、硬风控）最核心的建模武器。
 
 ## 先限制输入，再测试结果
 

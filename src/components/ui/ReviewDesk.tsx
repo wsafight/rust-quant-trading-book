@@ -57,39 +57,52 @@ export default function ReviewDesk({ base }: { base: string }) {
       {filter === 'mistakes' ? (
         <div className="mt-5 grid gap-4">
           {!mistakes.length && <p>尚无错题。每道题会保存首答和最近一次结果。</p>}
-          {mistakes.map((m) => (
-            <div key={m.id}>
-              <a className="underline" href={`${base}${m.path}/#quiz-${m.code}`}>
-                {m.code} · {m.title}
-              </a>
-              <span> · {m.corrected ? '已订正' : '待复习'}</span>
-              {m.id !== m.code && (
-                <button
-                  type="button"
-                  className="ml-3 cursor-pointer underline"
-                  onClick={() => {
-                    window.history.replaceState(null, '', `?group=${m.group}&question=${m.id}`);
-                    setFilter(m.group);
-                  }}
-                >
-                  {m.id.startsWith('stage-') ? '重做阶段题' : '重做填空或纠错题'}
-                </button>
-              )}
-            </div>
-          ))}
+          {mistakes.map((m) => {
+            const kindLabel =
+              m.id === m.code
+                ? '章内自测'
+                : m.id.startsWith('stage-')
+                  ? '阶段题'
+                  : m.code.startsWith('R')
+                    ? 'Rust 纠错'
+                    : '计算填空';
+            return (
+              <div key={m.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="rounded bg-slate-200/80 dark:bg-slate-800 px-1.5 py-0.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+                  {kindLabel}
+                </span>
+                <a className="underline" href={`${base}${m.path}/#quiz-${m.code}`}>
+                  {m.label} · {m.title}
+                </a>
+                <span> · {m.corrected ? '已订正' : '待复习'}</span>
+                {m.id !== m.code && (
+                  <button
+                    type="button"
+                    className="ml-2 cursor-pointer underline"
+                    onClick={() => {
+                      window.history.replaceState(null, '', `?group=${m.group}&question=${m.id}`);
+                      setFilter(m.group);
+                    }}
+                  >
+                    {m.id.startsWith('stage-') ? '重做阶段题' : '重做填空或纠错题'}
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <>
           <p role="status" className="mt-5">
             已答 {scores.length}/{ids.length} · 首答正确 {scores.filter((s) => s.first).length} · 最近正确{' '}
-            {scores.filter((s) => s.latest).length}
+            {scores.filter((s) => s.latest).length}（仅计本页阶段题与填空/纠错；含章内题总口径见仪表盘）
           </p>
           {selected.map((t) => {
             const [question, answer, b, c, explanation] = REVIEW[t.code];
             return (
               <div key={t.code} className="mt-8">
                 <a className="text-sm underline" href={`${base}${t.path}/`}>
-                  {t.code} · {t.title}
+                  {t.label} · {t.title}
                 </a>
                 <PredictQuiz
                   quizId={`stage-${t.code}`}

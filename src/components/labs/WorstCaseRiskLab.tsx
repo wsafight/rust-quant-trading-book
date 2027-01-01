@@ -1,10 +1,11 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useId, useMemo, useState, useEffect } from 'react';
 import { markLabComplete } from '../../lib/progress';
 
 const UNCERTAIN_SELL = 0;
 const MAX_ABS_POS = 10;
 
 export default function WorstCaseRiskLab() {
+  const id = useId();
   const [position, setPosition] = useState(4);
   const [activeBuy, setActiveBuy] = useState(3);
   const [activeSell, setActiveSell] = useState(1);
@@ -77,6 +78,14 @@ export default function WorstCaseRiskLab() {
         worstLong,
         worstShort,
         projected,
+      };
+    }
+    if (worstLong > MAX_ABS_POS || worstShort < -MAX_ABS_POS) {
+      return {
+        status: strictlyReducing ? 'ALLOW' : 'REJECT',
+        plain: strictlyReducing ? '仅放行严格减仓，不代表原超限已解除。' : '拒绝下单：本单无法保证只减仓、不反手。',
+        engCode: strictlyReducing ? 'RiskDecision::Allow' : 'RiskRejectReason::ExistingExposure',
+        worstLong, worstShort, projected,
       };
     }
     if (newSide === 'buy' && worstLong + newQty > MAX_ABS_POS) {
@@ -185,18 +194,18 @@ export default function WorstCaseRiskLab() {
             </div>
             <input type="range" min={0} max={8} value={uncertainBuy} onChange={(e) => { setUncertainBuy(Number(e.target.value)); setTouched(true); }} className="w-full accent-amber-500" />
           </label>
-          <label className="block sm:col-span-2">
+          <div className="block sm:col-span-2">
             <div className="flex justify-between text-xs mb-1">
-              <span className="text-slate-500">新单方向与数量（上限 ±{MAX_ABS_POS}）</span>
+              <label htmlFor={id} className="text-slate-500">新单数量（份，上限 ±{MAX_ABS_POS}）</label>
               <span className="font-mono font-bold text-emerald-500">{newSide.toUpperCase()} {newQty}</span>
             </div>
             <div className="flex items-center gap-2">
               <button type="button" onClick={() => { setNewSide(newSide === 'buy' ? 'sell' : 'buy'); setTouched(true); }} className="rounded bg-slate-200 dark:bg-slate-800 px-2 py-0.5 font-mono text-xs cursor-pointer">
                 切换买卖
               </button>
-              <input type="range" min={1} max={8} value={newQty} onChange={(e) => { setNewQty(Number(e.target.value)); setTouched(true); }} className="flex-1 accent-emerald-500" />
+              <input type="range" min={1} max={8} id={id} value={newQty} onChange={(e) => { setNewQty(Number(e.target.value)); setTouched(true); }} className="flex-1 accent-emerald-500" />
             </div>
-          </label>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono">
@@ -214,6 +223,9 @@ export default function WorstCaseRiskLab() {
           </div>
         </div>
 
+        {(verdict.worstLong > MAX_ABS_POS || verdict.worstShort < -MAX_ABS_POS) && (
+          <p role="alert" className="font-bold text-rose-600 dark:text-rose-400">已有敞口超限：先撤单、对账，禁止新增风险。</p>
+        )}
         <div
           className={`rounded-xl border px-4 py-3 text-xs space-y-1.5 ${
             verdict.status === 'ALLOW'

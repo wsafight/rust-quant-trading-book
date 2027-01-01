@@ -53,7 +53,7 @@ function only(value: Record<string, unknown>, keys: string[]) {
   return Object.keys(value).every((key) => keys.includes(key));
 }
 export function parseBackup(raw: string, { labs, concepts }: PracticeIds): Backup {
-  if (raw.length > MAX_BYTES) throw Error('备份过大');
+  if (new TextEncoder().encode(raw).length > MAX_BYTES) throw Error('备份过大');
   const input: unknown = JSON.parse(raw);
   if (
     !record(input) ||

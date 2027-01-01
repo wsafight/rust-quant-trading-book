@@ -13,6 +13,7 @@ export interface LastVisited {
   rustSlug?: string;
 }
 
+export const REVEALS_KEY = 'quant-reveals-v1';
 const STORAGE_KEY = 'quant-interactive-progress-v1';
 const LAST_VISITED_KEY = 'quant-last-visited-v1';
 export const PROGRESS_EVENT = 'quant-progress-updated';
@@ -87,14 +88,15 @@ function saveProgress(next: LearningProgress): boolean {
     window.dispatchEvent(new CustomEvent(PROGRESS_EVENT, { detail: next }));
     return true;
   } catch {
+    window.dispatchEvent(new CustomEvent('quant-progress-unsaved'));
     return false;
   }
 }
 
-export function recordAnswer(id: string, correct: boolean): void {
+export function recordAnswer(id: string, correct: boolean): boolean {
   const current = loadProgress();
   const first = current.attempts[id]?.first ?? correct;
-  saveProgress({ ...current, attempts: { ...current.attempts, [id]: { first, latest: correct } } });
+  return saveProgress({ ...current, attempts: { ...current.attempts, [id]: { first, latest: correct } } });
 }
 
 export function toggleLessonComplete(slug: string): LearningProgress {
@@ -195,6 +197,7 @@ export function clearLastVisited(): void {
 
 export function resetProgress(): LearningProgress {
   clearLastVisited();
+  try { window.localStorage.removeItem(REVEALS_KEY); } catch { /* storage unavailable */ }
   saveProgress(EMPTY_PROGRESS);
   return EMPTY_PROGRESS;
 }

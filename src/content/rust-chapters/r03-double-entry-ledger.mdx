@@ -18,13 +18,14 @@ quantLessonTitle: "07：赚了还是亏了？交易账户到底怎么算账才�
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
+import Term from '../../components/ui/Term';
 
 ## 1. 工程痛点：单列持仓改写与重复成交为何让账本飘移？
 
 成交回报（Fill）是整个交易系统里最值钱的数据流，也是最容易算糊涂的地方。实盘里常见的账本崩坏场景有三类：
 
-1. **网络重传导致重复记账**：交易所断线重连后，经常会把同一笔 `fill_id` 重新推送一次。如果没有幂等去重，账本会记两遍成交，持仓凭空翻倍，风控和策略全线错乱。
-2. **多空直接反手（Flip）时均价算错**：当前持有 `+10` 手多单（均价 100），突然成交一笔 `-15` 手卖单（价格 102）。很多新手直接用加权平均公式套上去，结果把平仓盈亏和新开空仓的成本混成一团烂账——正确做法必须拆成“先平掉 `+10` 手并结算已实现盈亏，再以 `102` 为成本新开 `-5` 手空单”。
+1. **网络重传导致重复记账**：交易所断线重连后，经常会把同一笔 `fill_id` 重新推送一次。如果没有 <Term client:visible id="idempotent">幂等</Term> 去重，账本会记两遍成交，持仓凭空翻倍，风控和策略全线错乱。
+2. **多空直接 <Term client:visible id="reversal">反手（Flip）</Term> 时均价算错**：当前持有 `+10` 手多单（均价 100），突然成交一笔 `-15` 手卖单（价格 102）。很多新手直接用加权平均公式套上去，结果把 <Term client:visible id="realized">已实现盈亏</Term> 和新开空仓的 <Term client:visible id="cost-basis">持仓成本基础</Term> 混成一团烂账——正确做法必须拆成“先平掉 `+10` 手并结算已实现盈亏，再以 `102` 为成本新开 `-5` 手空单”。
 3. **只改内存余额、不留不可变流水**：一旦盘后对账差了 1 块钱，如果账本只有覆盖更新后的最终数字，根本无从回溯到底是哪笔手续费还是哪次反手算错了。
 
 ---
@@ -163,7 +164,7 @@ impl PositionLedger {
 
 这里限定单账户、单品种、零初始资金，手续费必须非负并立即扣现金（若交易所存在挂单返佣 Maker Rebate，应在生产账本里单独建模为有符号返佣字段，避免把输入脏数据误当返佣）。约分函数 `reduce` 显式用 `unsigned_abs()` 求正最大公约数，确保亏损时分母始终保持正号（例如 `-3/2` 而非 `3/-2`），且在极端边界值 `i128::MIN` 上也不会触发除法溢出。
 
-不过固定宽度 `i128` 有理数也有明确的工程边界：虽然每次运算都会约分，且配套源码 `code/src/ledger.rs` 的 `Rational::checked_add` 会在通分前先按 `gcd` 求最小公倍数（LCM）来延缓分母增长，但在**不归零、高频交替加仓与不规则手数部分平仓**的场景下，分母仍可能持续膨胀并最终触发 `i128` 溢出报错（因此代码在写入前必须先算完下一状态，失败时原子回滚；读取 `realized()` 也可能返回 `None`）。生产级高频做市账本若面临单日上万次不归零部分平仓，通常会改用**整数 FIFO/LIFO 批次队列**，或在更高精度固定子刻度（如 1/10,000 tick）显式舍入并单设“舍入差额科目”保持试算平衡。配套工程的 `Ledger` 仍是单账户单品种仓位子账，以复合 `ExecutionKey` 隔离幂等去重键空间（多账户/多品种系统须按 `(account, instrument)` 分别持有独立 `Ledger` 实例），并把成交价差盈亏与费用分列；这里未实现完整会计科目表或磁盘事务。
+不过固定宽度 `i128` 有理数也有明确的工程边界：虽然每次运算都会约分，且配套源码 `code/src/ledger.rs` 的 `Rational::checked_add` 会在通分前先按 `gcd` 求最小公倍数（LCM）来延缓分母增长，但在**不归零、高频交替加仓与不规则手数部分平仓**的场景下，分母仍可能持续膨胀并最终触发 `i128` 溢出报错（因此代码在写入前必须先算完下一状态，失败时原子回滚；读取 `realized()` 也可能返回 `None`）。生产级高频做市账本若面临单日上万次不归零部分平仓，通常会改用**整数 FIFO/LIFO 批次队列**，或在更高精度固定子刻度（如 1/10,000 tick）显式舍入并单设“舍入差额科目”保持试算平衡。配套工程的 `Ledger` 仍是单账户单品种仓位子账，以复合 `ExecutionKey` 隔离幂等去重键空间（首笔成功入账绑定 `(venue, account, instrument)`，后续错投会被拒绝；适配器必须保证同一子账的计价币种与 tick/lot 单位不变），并把成交价差盈亏与费用分列；这里未实现完整会计科目表或磁盘事务。
 
 ## 工程作业：audit_matches_the_six_receipts
 
@@ -208,7 +209,16 @@ cargo test --locked --manifest-path code/Cargo.toml --test project_workbook audi
 
 ## 5. 本地实践：分数成本
 
-配套源码：[code/src/ledger.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/ledger.rs)、[code/examples/ledger_round_trip.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/ledger_round_trip.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照关键差异：① 教学版 `realized()` 给出**扣除手续费后的累计已实现净盈亏**，而 `code/src/ledger.rs` 将**不含费用的价差已实现盈亏（`realized_price_pnl_quote`）**与**累计费用（`fees_quote`）**分开列账，便于独立核对毛盈亏与费率；② 完整工程采用 `BTreeMap<ExecutionKey, Fill>` 存储已入账成交，用于幂等去重与确定性对账校验和，并不在内存中另存一份 `journal` 副本；需要留意的是，该 `BTreeMap` 按 `ExecutionKey` 字典序而非真实成交时间排序，因此**不能直接遍历它来重放还原均价与反手盈亏**——历史重放必须依赖按时间/序号严格追加的外部事件日志。此外，`ledger_round_trip` 是纯断言验收示例，通过后以退出码 0 静默结束（无标准输出）。
+配套源码：[code/src/ledger.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/ledger.rs)、[code/examples/ledger_round_trip.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/examples/ledger_round_trip.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+
+<details>
+<summary>对照说明：教学片段 vs 配套源码 code/src/ledger.rs</summary>
+
+- <strong>口径拆分</strong>：教学版 `realized()` 给出<strong>扣费后的累计已实现净盈亏</strong>，而 `code/src/ledger.rs` 将<strong>不含费用的价差已实现盈亏（`realized_price_pnl_quote`）</strong>与<strong>累计费用（`fees_quote`）</strong>分开列账，便于独立核对毛盈亏与费率。
+- **幂等结构与流水边界**：完整工程使用 `BTreeMap<ExecutionKey, Fill>` 存储已入账成交，用于 <Term client:visible id="execution-key">ExecutionKey</Term> 去重与确定性 `state_checksum()` 核账，内存中不另存一份 `journal` 向量；注意该 `BTreeMap` 按 `ExecutionKey` 字典序而非成交时间排序，不可遍历它重放均价，历史重放须依赖外部按时序追加的 WAL 日志。
+- **术语边界**：本模块是借鉴 <Term client:visible id="double-entry">双式记账</Term> 恒等式校验思路的单账户单品种仓位子账，不含完整会计借贷科目表。`ledger_round_trip` 为纯断言验收示例，通过后以退出码 0 静默结束。
+
+</details>
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml ledger::tests

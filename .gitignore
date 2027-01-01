@@ -10,3 +10,6 @@
 .DS_Store
 *.swp
 .idea/
+
+# Navigation and progress indexes built from MDX and TSX
+/src/data/generated/

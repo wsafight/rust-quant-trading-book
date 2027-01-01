@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
 import ts from 'typescript';
-import { parse } from 'yaml';
+import { codeCards, labIds } from './content-ids.mjs';
+import { generate } from './generate-content.mjs';
 
+generate();
 const errors = [];
 
 function walk(dir, out = []) {
@@ -35,8 +36,8 @@ async function loadData(file) {
   return import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
 }
 
-const { CURRICULUM, STAGES } = await loadData('src/data/curriculum.ts');
-const { RUST_CURRICULUM, RUST_PARTS } = await loadData('src/data/rustCurriculum.ts');
+const { CURRICULUM, STAGES } = await import('../src/data/curriculum.ts');
+const { RUST_CURRICULUM, RUST_PARTS } = await import('../src/data/rustCurriculum.ts');
 const { GLOSSARY } = await loadData('src/data/glossary.ts');
 
 // 1. Verify slug sets match between curriculum files and MDX directories
@@ -47,59 +48,24 @@ for (const [name, slugs] of [['curriculum', curSlugs], ['rustCurriculum', rustCu
 }
 
 for (const slug of lessonFiles) {
-  if (!curSlugs.includes(slug)) errors.push(`Lesson MDX missing from curriculum.ts: ${slug}`);
+  if (!curSlugs.includes(slug)) errors.push(`Lesson MDX missing from scripts/content-order.mjs: ${slug}`);
 }
 for (const slug of curSlugs) {
   if (!lessonFiles.includes(slug)) errors.push(`curriculum.ts slug missing MDX file: ${slug}`);
 }
 for (const slug of rustFiles) {
-  if (!rustCurSlugs.includes(slug)) errors.push(`Rust chapter MDX missing from rustCurriculum.ts: ${slug}`);
+  if (!rustCurSlugs.includes(slug)) errors.push(`Rust chapter MDX missing from scripts/content-order.mjs: ${slug}`);
 }
 for (const slug of rustCurSlugs) {
   if (!rustFiles.includes(slug)) errors.push(`rustCurriculum.ts slug missing MDX file: ${slug}`);
 }
 
-// 2. Verify cross-book links and metadata sync between curriculum data and MDX frontmatter
-function checkMetadataSync(entries, mdxDir, linkKey, targetSet) {
-  for (const entry of entries) {
-    const { slug } = entry;
-    const dataLink = entry[linkKey];
-
-    if (dataLink && !targetSet.includes(dataLink)) {
-      errors.push(`Invalid ${linkKey}="${dataLink}" referenced by ${slug}`);
-    }
-
-    const mdxPath = path.join(mdxDir, `${slug}.mdx`);
-    if (!fs.existsSync(mdxPath)) continue;
-    const frontmatter = fs.readFileSync(mdxPath, 'utf8').match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
-    if (!frontmatter) {
-      errors.push(`Missing frontmatter: ${mdxPath}`);
-      continue;
-    }
-    let metadata;
-    try {
-      metadata = parse(frontmatter[1]);
-    } catch (error) {
-      errors.push(`Invalid YAML in ${mdxPath}: ${error.message}`);
-      continue;
-    }
-    for (const [key, value] of Object.entries(entry)) {
-      if (['slug', 'quantCore', 'status', 'rustLinkKind'].includes(key)) continue;
-      if (!isDeepStrictEqual(value, metadata?.[key])) {
-        errors.push(`${key} mismatch for ${slug}: data=${JSON.stringify(value)} vs mdx=${JSON.stringify(metadata?.[key])}`);
-      }
-    }
-    if ('rustLinkKind' in entry && entry.rustLinkKind && !['direct', 'related'].includes(entry.rustLinkKind)) {
-      errors.push(`Invalid rustLinkKind="${entry.rustLinkKind}" for ${slug}`);
-    }
-    if ((dataLink || '') !== (metadata?.[linkKey] || '')) {
-      errors.push(`${linkKey} mismatch for ${slug}`);
-    }
+// 2. Titles and targets are checked against the linked chapter in section 7.
+for (const lesson of CURRICULUM) {
+  if (lesson.rustLinkKind && !['direct', 'related'].includes(lesson.rustLinkKind)) {
+    errors.push(`Invalid rustLinkKind for ${lesson.slug}`);
   }
 }
-
-checkMetadataSync(CURRICULUM, 'src/content/lessons', 'rustChapterSlug', rustFiles);
-checkMetadataSync(RUST_CURRICULUM, 'src/content/rust-chapters', 'quantLessonSlug', lessonFiles);
 
 // 3. Verify every <Term id="..."> exists in glossary.ts
 const glossaryIds = new Set(GLOSSARY.map((entry) => entry.id));
@@ -136,16 +102,22 @@ for (const f of srcFiles.filter((p) => /\.(mdx|ts|tsx|astro)$/.test(p))) {
   }
 }
 
-// 5. Disallow hardcoded root-relative internal links that break under SITE_BASE
+// 5. Disallow hardcoded root-relative internal links that break under SITE_BASE.
+// Cover every route (lessons, rust, projects, review, progress, root) and both JSX and Markdown syntax.
+const rootRelativePatterns = [
+  /\]\(\/(?!\/)/g,
+  /(?:href|src|action)\s*=\s*(?:["']|\{\s*[`"'])\/(?!\/)/g,
+  /window\.location\.href\s*=\s*["']\/(?!\/)/g,
+  /location\.(?:assign|replace)\(\s*["']\/(?!\/)/g,
+];
 for (const f of srcFiles.filter((p) => /\.(mdx|ts|tsx|astro)$/.test(p))) {
-  const lines = fs.readFileSync(f, 'utf8').split('\n');
-  lines.forEach((line, idx) => {
-    if (/(\]\(\/(lessons|rust)|href=["']\/(lessons|rust|favicon)|window\.location\.href\s*=\s*["']\/)/.test(line)) {
-      if (!line.includes('withBase') && !line.includes('normalizedBase')) {
-        errors.push(`Hardcoded root-relative URL at ${f}:${idx + 1}: ${line.trim()}`);
-      }
+  const content = fs.readFileSync(f, 'utf8');
+  for (const pattern of rootRelativePatterns) {
+    for (const match of content.matchAll(pattern)) {
+      const line = content.slice(0, match.index).split('\n').length;
+      errors.push(`Hardcoded root-relative URL at ${f}:${line}: ${match[0].trim()}`);
     }
-  });
+  }
 }
 
 // 6. Verify every interactive lab registers a unique non-empty markLabComplete ID
@@ -157,7 +129,7 @@ const labIdToFile = new Map();
 for (const file of labFiles) {
   const full = path.join('src/components/labs', file);
   const txt = fs.readFileSync(full, 'utf8');
-  const ids = new Set([...txt.matchAll(/markLabComplete\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => m[1]));
+  const ids = labIds(txt);
   if (ids.size !== 1) {
     errors.push(`Lab must have exactly one unique markLabComplete("<id>") call: ${full}`);
   }
@@ -301,33 +273,8 @@ let checkedAnnotations = 0;
 const seenConceptIds = new Map();
 for (const slug of rustFiles) {
   const txt = fs.readFileSync(`src/content/rust-chapters/${slug}.mdx`, 'utf8');
-  for (const m of txt.matchAll(/<AnnotatedCode\b([\s\S]*?)\n\/>/g)) {
+  for (const { codeStr, annotations } of codeCards(txt)) {
     annotatedBlocks++;
-    const sf = ts.createSourceFile('ac.tsx', `<AnnotatedCode ${m[1]} />`, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-    const evalNode = (node) => {
-      if (!node) return undefined;
-      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
-      if (ts.isJsxExpression(node)) return evalNode(node.expression);
-      if (ts.isArrayLiteralExpression(node)) return node.elements.map(evalNode);
-      if (ts.isObjectLiteralExpression(node)) {
-        const obj = {};
-        for (const p of node.properties) {
-          if (ts.isPropertyAssignment(p)) obj[p.name.getText(sf)] = evalNode(p.initializer);
-        }
-        return obj;
-      }
-      return undefined;
-    };
-    const tag = sf.statements[0]?.expression;
-    if (!tag || !ts.isJsxSelfClosingElement(tag)) continue;
-    let codeStr = '';
-    let annotations = [];
-    for (const attr of tag.attributes.properties) {
-      if (!ts.isJsxAttribute(attr)) continue;
-      const name = attr.name.getText(sf);
-      if (name === 'code') codeStr = evalNode(attr.initializer) ?? '';
-      if (name === 'annotations') annotations = evalNode(attr.initializer) ?? [];
-    }
     const lines = codeStr.split('\n');
     for (const ann of annotations) {
       checkedAnnotations++;

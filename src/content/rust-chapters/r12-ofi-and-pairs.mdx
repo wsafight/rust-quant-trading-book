@@ -18,15 +18,16 @@ quantLessonTitle: "17：怎么从排队人群的变化，猜出未来几秒涨�
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
+import Term from '../../components/ui/Term';
 
-## 1. 工程痛点：裸浮点算 OFI 与无锁双腿为何频繁卡单？
+## 1. 工程痛点：裸浮点算 OFI 与零散布尔双腿为何频繁卡单？
 
-短周期微观结构策略（如订单流不平衡 OFI）与统计套利配对交易，在实盘里最常死于两类截然不同的工程缺陷：
+短周期微观结构策略（如<Term client:visible id="ofi">订单流不平衡 OFI</Term>）与统计套利配对交易，在实盘里最常死于两类截然不同的工程缺陷：
 
 1. **高频特征计算堆分配与分支遗漏**：OFI 每来一笔盘口更新就要计算一次买一/卖一队列变化。如果把历史快照塞进 `Vec` 反复分配、或者用层层嵌套的 `if / else if` 写价位对比，不仅微秒级延迟抖动严重，还极易漏掉“价位相等但挂单量变化”的分支；归一化时一旦盘口总量为 `0`，还会直接算出 `NaN`。
-2. **配对套利“瘸腿裸奔”（Legging Risk）**：配对策略本质是同时做多 A、做空 B 吃价差回归。普通代码常用两个布尔值 `has_leg_a: bool` 和 `has_leg_b: bool` 拼状态。实盘中一旦 A 腿成交了、B 腿却因为行情跳空一直没成交，且没有显式的单腿超时强平与协整破裂止损，原本号称“市场中性”的套利策略就会瞬间沦为毫无保护的单边方向性赌博。
+2. **配对套利“<Term client:visible id="legging-risk">瘸腿裸奔</Term>”（Legging Risk）**：配对策略本质是同时做多 A、做空 B 吃价差回归。普通代码常用两个布尔值 `has_leg_a: bool` 和 `has_leg_b: bool` 拼状态。实盘中一旦 A 腿成交了、B 腿却因为行情跳空一直没成交，且没有显式的单腿超时强平与<Term client:visible id="cointegration">协整</Term>破裂止损，原本号称“市场中性”的套利策略就会瞬间沦为毫无保护的单边方向性赌博。
 
-用 Rust 的 **`Copy` 栈结构体 + `Ordering` 三路匹配** 处理高频特征，再用 **带数据 `enum` 状态机** 锁死配对双腿生命周期，可以把这两类隐患一并消灭在编译期。
+用 Rust 的 **纯栈标量结构体（派生 `Copy`） + `Ordering` 三路匹配** 处理高频特征，再用 **带数据 `enum` 状态机** 锁死配对双腿生命周期，可以把这两类隐患一并消灭在编译期。
 
 ## 2. 核心 Rust 设计与在线语法点读
 
@@ -85,8 +86,8 @@ pub fn compute_normalized_ofi(prev: TopOfBook, curr: TopOfBook) -> Option<f64> {
     {
       id: "r12-stack-copy",
       match: "#[derive(Debug, Clone, Copy)]",
-      label: "栈上 Copy 零分配",
-      plain: "TopOfBook 仅含 4 个 i64（共 32 字节），实现 Copy 后直接按值在 CPU 寄存器/栈上传递，不触发任何堆内存分配。",
+      label: "栈值结构与 Copy 语义",
+      plain: "零堆分配来自 TopOfBook 字段全部是栈标量（4 个 i64 共 32 字节，无 Vec/Box/String），而非 Copy trait 本身——非 Copy 栈结构体按引用或 Move 传递同样零堆分配；派生 Copy 带来的是按值轻拷贝传递、免显式 clone() 的调用便利。",
       guard: "在每秒十万次盘口更新的热路径上保持恒定纳秒级延迟，避免堆分配器锁竞争与内存碎片引发的 P99 尖刺。",
       firstAppearance: true,
     },
@@ -109,7 +110,7 @@ pub fn compute_normalized_ofi(prev: TopOfBook, curr: TopOfBook) -> Option<f64> {
   ]}
 />
 
-再看配对套利的**双腿状态机**：把“单腿等待超时强平”和“协整 Z-score 破裂止损”直接编码进状态转移里，彻底杜绝非法布尔组合（本片段聚焦异常风控转移；正常的 `Flat -> SingleLegPending -> Hedged -> Flat` 开平仓成交转换由路由与回报层驱动）。
+再看配对套利的**双腿状态机**：把“单腿等待超时强平”和“协整 <Term client:visible id="z-score">Z-score</Term> 破裂止损”直接编码进状态转移里，彻底杜绝非法布尔组合（本片段聚焦异常风控转移；正常的 `Flat -> SingleLegPending -> Hedged -> Flat` 开平仓成交转换由路由与回报层驱动）。
 
 <AnnotatedCode
   client:visible
@@ -220,7 +221,16 @@ pub fn on_pair_tick(
 
 ## 5. 本地实践：单腿风险
 
-配套源码：[code/src/ofi.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/ofi.rs)、[code/src/pairs.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/pairs.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。对照口径差异：`code/src/ofi.rs` 提供未归一化整数版本——生产请优先使用与本章一致拒绝非正价/交叉盘口、非正顶档量并内部升维 `i128` 防溢出的 `try_compute_ofi`（另有演示用的 `compute_ofi` 采用饱和算术且不做盘口校验）；`code/src/pairs.rs` 将信号判定与单腿超时拆分为纯函数：`evaluate_spread`（以及带迟滞平仓带 `exit_z < entry_z` 的 `evaluate_spread_with_exit`——触发 `StopLossRegimeBreak` 协整破裂止损后会保持冷却锁定，直到 `|z| <= exit_z` 回归均值带才解锁回 `Flat`），`check_legging_timeout` 同时覆盖 `LegAFilledWaitingHedge` 与 `LegBFilledWaitingHedge`，采用纳秒时间戳并以严格大于（`>`）判定单腿超时，并在转入 `EmergencyFlattening { leg: PairLeg, remaining_lots }` 时保留究竟需要市价强平 A 腿还是 B 腿的完整上下文。
+配套源码：[code/src/ofi.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/ofi.rs)、[code/src/pairs.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/pairs.rs)。网页代码是独立教学片段；以下命令在仓库根目录执行，针对完整工程。
+
+<details>
+<summary>对照说明：教学片段 vs 配套源码 code/src/ofi.rs 与 pairs.rs</summary>
+
+- **OFI 整数实现（`ofi.rs`）**：源码提供未归一化整数版本——生产优先使用 `try_compute_ofi`（与本章一致拒绝非正价、交叉盘口、非正顶档量并升维 `i128` 防溢出）；另有演示用 `compute_ofi` 采用饱和算术且不做盘口校验。
+- **配对信号与迟滞解锁（`pairs.rs`）**：源码将信号判定与单腿超时拆为纯函数 `evaluate_spread`（以及带迟滞平仓带 `exit_z < entry_z` 的 `evaluate_spread_with_exit`——触发 `StopLossRegimeBreak` 协整破裂止损后保持冷却锁定，直到 `|z| <= exit_z` 回归均值带才解锁回 `Flat`）。
+- **单腿超时上下文（`pairs.rs`）**：`check_legging_timeout` 同时覆盖 `LegAFilledWaitingHedge` 与 `LegBFilledWaitingHedge`，采用纳秒时间戳并以严格大于（`>`）判定超时，并在转入 `EmergencyFlattening { leg: PairLeg, remaining_lots }` 时保留究竟要市价强平 A 腿还是 B 腿的完整上下文。
+
+</details>
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml ofi::tests

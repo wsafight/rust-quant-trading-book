@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { Delivery, Table, type Sheet } from './Workbook';
 
-const actions = [
-  '注入断档与撤单超时',
-  '模拟重启',
-  '查询撤单终态',
-  '补记遗漏成交',
-  '核对余额与仓位',
+const incidentActions = ['注入断档与撤单超时', '探测新单'] as const;
+// Intentionally shuffled recovery actions so learners must determine the safe sequence themselves.
+const recoveryActions = [
   '拉取快照并续接',
+  '补记遗漏成交',
   '解除急停',
-  '探测新单',
+  '查询撤单终态',
+  '模拟重启',
+  '核对余额与仓位',
 ] as const;
+const actions = [...incidentActions, ...recoveryActions] as const;
 type Action = (typeof actions)[number];
 const phases = ['运行', '故障锁定', '等待查单', '待补成交', '等待核账', '行情失效', '等待解锁', '已恢复'];
 const settings =
@@ -62,8 +63,6 @@ export function replay(actions: Action[]) {
 export default function Recovery() {
   const [log, setLog] = useState<Action[]>([]);
   const { phase, rows, rejected, accepted } = replay(log);
-  const lastInjectIndex = log.lastIndexOf('注入断档与撤单超时');
-  const deliveryKey = `${lastInjectIndex}-${rejected}`;
   const sheet: Sheet = {
     title: '操作时间线',
     columns: ['步', '动作', '处理结果', '状态', '本地持仓', '本地现金'],
@@ -77,13 +76,24 @@ export default function Recovery() {
       <p>
         查明撤单终态、补成交、核账、恢复行情，最后解锁。顺序错误也会写入时间线。再次注入会让本轮恢复失效。
       </p>
-      <div className="controls">
-        {actions.map((a) => (
-          <button className={a === '探测新单' ? 'action' : ''} key={a} onClick={() => setLog([...log, a])}>
-            {a}
-          </button>
-        ))}
-        <button onClick={() => setLog([])}>重置演练</button>
+      <div className="space-y-3 my-4">
+        <div className="controls">
+          <span className="text-xs font-semibold text-slate-500">故障与探测：</span>
+          {incidentActions.map((a) => (
+            <button className={a === '探测新单' ? 'action' : ''} key={a} onClick={() => setLog([...log, a])}>
+              {a}
+            </button>
+          ))}
+          <button onClick={() => setLog([])}>重置演练</button>
+        </div>
+        <div className="controls">
+          <span className="text-xs font-semibold text-slate-500">恢复动作（请按安全次序点击）：</span>
+          {recoveryActions.map((a) => (
+            <button key={a} onClick={() => setLog([...log, a])}>
+              {a}
+            </button>
+          ))}
+        </div>
       </div>
       <strong role="status">
         {phases[phase]} · 本轮拒单 {rejected} 次 · {rows.at(-1)?.[2] ?? '等待注入故障'}
@@ -92,7 +102,7 @@ export default function Recovery() {
       {accepted && !rejected && <p>缺少锁定期间的拒单证据，请再次注入并在解锁前探测。</p>}
       {accepted && rejected > 0 && (
         <Delivery
-          key={deliveryKey}
+          key={log.length}
           project="recovery"
           settings={settings}
           sheets={[sheet]}

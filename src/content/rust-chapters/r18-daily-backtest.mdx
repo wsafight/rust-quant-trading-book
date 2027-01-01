@@ -14,10 +14,11 @@ quantLessonTitle: "24：第一次回测：按天重算现金与持仓"
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
+import Term from '../../components/ui/Term';
 
 ## 在第六日执行第五日的决定
 
-初始现金 1,000。第 5 日快线在慢线上方，下一日以 107 买一手，单边 10 bps（1 bps = 1 基点 = 0.01% = 1/10,000，因此 10 bps = 0.1%）费用为 0.107，现金变 892.893，按 107 估值后权益 999.893。第 7 日涨至 110，权益 1,002.893。第 10 日按 102 卖出，权益 994.791。盘后读到 107 后再用 107 决定是否买入，会让规则提前一天。
+初始现金 1,000。第 5 日快线在慢线上方，下一日以 107 买一手，单边 10 <Term client:visible id="bps">bps</Term>（1 bps = 1 基点 = 0.01% = 1/10,000，因此 10 bps = 0.1%）费用为 0.107，现金变 892.893，按 107 估值后<Term client:visible id="equity">权益</Term> 999.893。第 7 日涨至 110，权益 1,002.893。第 10 日按 102 卖出，权益 994.791。盘后读到 107 后再用 107 决定是否买入，会让规则提前一天构成隐蔽的<Term client:visible id="look-ahead">时间穿越</Term>；同时每次方向变化产生一次<Term client:visible id="turnover">换仓</Term>，必须显式扣除交易成本并检验现金是否守恒。
 
 ## 一致的计量单位
 
@@ -104,7 +105,15 @@ pub fn run_daily_backtest(
 
 ## 本地实践
 
-在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)。对照实现差异：完整工程的 `trend::replay` 直接接收 `&impl Signal` 在单次循环内流式推进（无需先分配 `Vec<bool>` 中间数组，另提供复用缓冲区的 `replay_into` 供 R21 基准使用），且对 `i64 × u16` 升维到 `i128` 直接相乘免除不必要溢出分支；此外 `trend.rs` 有意保持独立自包含以降低入门门槛，没有耦合 Part 1–3 的 `crate::ledger::Ledger` 或 `crate::replay::Replay`（二者虽同名 `replay`，前者是日频单品种闭环，后者是微秒级全序事件调度器）。
+在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)。
+
+<details>
+<summary>对照说明：教学片段 vs 配套源码 code/src/trend.rs（含 replay 命名区分）</summary>
+
+- **单趟流式推进与缓冲区复用**：完整工程的 `trend::replay` 直接接收 `&impl Signal` 在单次循环内流式推进（无需先分配 `Vec<bool>` 中间数组），并另提供复用缓冲区的 `replay_into` 供 R21 基准使用；对 `i64 × u16` 升维到 `i128` 直接相乘免除不必要的溢出分支。
+- **与 `crate::replay::Replay` 同名但职责不同**：`trend.rs` 有意保持独立自包含以降低路线 A 门槛，没有耦合 Part 1–3 的 `crate::ledger::Ledger` 或 `crate::replay::Replay`——前者（`trend::replay`）是日频单品种闭环，后者（`crate::replay::Replay`）是微秒级多源全序事件调度器。
+
+</details>
 
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml delayed_fills_and_prefix_invariance

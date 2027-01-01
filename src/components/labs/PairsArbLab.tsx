@@ -176,7 +176,7 @@ export default function PairsArbLab() {
             <span>Spread Z-Score（虚线 = ±{entryZ.toFixed(1)}σ）</span>
             <span>{regimeBreak ? '⚠ 第 18 步后脱锚' : '正常平稳协整'}</span>
           </div>
-          <svg viewBox="0 0 480 120" className="w-full h-32">
+          <svg viewBox="0 0 480 120" className="w-full h-32" role="img" aria-label="配对价差 Z-Score 路径与开平仓阈值线">
             <line x1="10" y1={toY(0)} x2="470" y2={toY(0)} stroke="#64748b" strokeDasharray="3 3" strokeOpacity="0.45" />
             <line x1="10" y1={toY(entryZ)} x2="470" y2={toY(entryZ)} stroke="#f43f5e" strokeDasharray="4 4" strokeOpacity="0.65" />
             <line x1="10" y1={toY(-entryZ)} x2="470" y2={toY(-entryZ)} stroke="#10b981" strokeDasharray="4 4" strokeOpacity="0.65" />
@@ -191,7 +191,7 @@ export default function PairsArbLab() {
               终值 {sim.finalPnl >= 0 ? `+$${sim.finalPnl.toFixed(0)}` : `-$${Math.abs(sim.finalPnl).toFixed(0)}`}
             </span>
           </div>
-          <svg viewBox="0 0 480 110" className="w-full h-32">
+          <svg viewBox="0 0 480 110" className="w-full h-32" role="img" aria-label="配对策略累计盈亏曲线">
             <line x1="10" y1={toEqY(0)} x2="470" y2={toEqY(0)} stroke="#64748b" strokeDasharray="3 3" strokeOpacity="0.55" />
             <path d={eqPathD} fill="none" stroke={sim.finalPnl >= 0 ? '#10b981' : '#f43f5e'} strokeWidth="2.5" strokeLinejoin="round" />
           </svg>
