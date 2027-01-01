@@ -13,6 +13,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "check:study": "node scripts/check-study.mjs",
+    "check:external": "node scripts/check-external.mjs",
     "check:browser": "node scripts/check-browser.mjs",
     "check:site": "node scripts/check-site.mjs",
     "check:snippets": "node scripts/check-snippets.mjs",
