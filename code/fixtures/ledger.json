@@ -1,0 +1,8 @@
+[
+  {"id":"A", "lots":10,  "price":100, "fee":2, "equityAt100":99998},
+  {"id":"B", "lots":10,  "price":102, "fee":2, "equityAt100":99976},
+  {"id":"C", "lots":-15, "price":104, "fee":3, "equityAt100":100033},
+  {"id":"A", "lots":10,  "price":100, "fee":2, "equityAt100":100033},
+  {"id":"B", "lots":10,  "price":103, "fee":2, "equityAt100":100033},
+  {"id":"D", "lots":-8,  "price":102, "fee":2, "equityAt100":100047}
+]

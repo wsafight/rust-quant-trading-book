@@ -27,6 +27,7 @@ const cache = new Map();
 
 // Follow the project's TypeScript test convention, with TSX and Vite's ?raw fixtures.
 function load(file) {
+  if (file.endsWith('.json')) return JSON.parse(fs.readFileSync(file, 'utf8'));
   if (file.endsWith('?raw')) return { default: fs.readFileSync(file.slice(0, -4), 'utf8'), __esModule: true };
   if (!path.extname(file)) file += fs.existsSync(`${file}.ts`) ? '.ts' : '.tsx';
   if (cache.has(file)) return cache.get(file);
@@ -1390,4 +1391,10 @@ test('fees reconcile to actual ETF orders even at the commission boundary', () =
       assert.ok(Math.abs(r.fee - fee) < 1e-8 && r.net > 0);
     }
   }
+});
+
+test('ledger project and Rust consume the same six execution facts and expected equities', () => {
+  const receipts = load('code/fixtures/ledger.json');
+  const { audit } = load('src/components/projects/Ledger');
+  assert.deepEqual(audit(100).map(row => row.equity), receipts.map(row => row.equityAt100));
 });
