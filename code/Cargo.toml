@@ -21,3 +21,7 @@ harness = false
 [[bench]]
 name = "trend"
 harness = false
+
+[[bench]]
+name = "active_orders"
+harness = false
