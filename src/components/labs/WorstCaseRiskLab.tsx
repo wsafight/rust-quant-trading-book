@@ -79,6 +79,14 @@ export default function WorstCaseRiskLab() {
         projected,
       };
     }
+    if (worstLong > MAX_ABS_POS || worstShort < -MAX_ABS_POS) {
+      return {
+        status: strictlyReducing ? 'ALLOW' : 'REJECT',
+        plain: strictlyReducing ? '仅放行严格减仓，不代表原超限已解除。' : '拒绝下单：本单无法保证只减仓、不反手。',
+        engCode: strictlyReducing ? 'RiskDecision::Allow' : 'RiskRejectReason::ExistingExposure',
+        worstLong, worstShort, projected,
+      };
+    }
     if (newSide === 'buy' && worstLong + newQty > MAX_ABS_POS) {
       const avail = Math.max(0, MAX_ABS_POS - worstLong);
       return {
@@ -214,6 +222,9 @@ export default function WorstCaseRiskLab() {
           </div>
         </div>
 
+        {(verdict.worstLong > MAX_ABS_POS || verdict.worstShort < -MAX_ABS_POS) && (
+          <p role="alert" className="font-bold text-rose-600 dark:text-rose-400">已有敞口超限：先撤单、对账，禁止新增风险。</p>
+        )}
         <div
           className={`rounded-xl border px-4 py-3 text-xs space-y-1.5 ${
             verdict.status === 'ALLOW'

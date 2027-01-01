@@ -66,6 +66,7 @@ pub enum RiskRejectReason {
     TradingDisabled,
     StaleMarketData,
     UntradableBook,
+    ExistingExposure,
     PositionLimit,
 }
 
@@ -77,6 +78,7 @@ impl RiskRejectReason {
             Self::TradingDisabled => "trading_disabled",
             Self::StaleMarketData => "stale_market_data",
             Self::UntradableBook => "untradable_book",
+            Self::ExistingExposure => "existing_exposure",
             Self::PositionLimit => "position_limit",
         }
     }
@@ -148,10 +150,23 @@ pub fn check(intent: OrderIntent, snapshot: RiskSnapshot) -> RiskDecision {
     if !snapshot.book_tradable {
         return RiskDecision::Reject(RiskRejectReason::UntradableBook);
     }
+    let limit = i128::from(snapshot.max_abs_position_lots);
+    let (long, short) = (worst_long(snapshot), worst_short(snapshot));
+    if long > limit || short < -limit {
+        // Even if every same-side order executes, the full request must not flip the position.
+        let qty = i128::from(intent.qty.get());
+        let reducing = match intent.side {
+            Side::Buy => long + qty <= 0,
+            Side::Sell => short - qty >= 0,
+        };
+        if !reducing {
+            return RiskDecision::Reject(RiskRejectReason::ExistingExposure);
+        }
+    }
     let order_cap = intent.qty.get().min(snapshot.max_order_lots);
     let position_cap = match intent.side {
-        Side::Buy => i128::from(snapshot.max_abs_position_lots) - worst_long(snapshot),
-        Side::Sell => worst_short(snapshot) + i128::from(snapshot.max_abs_position_lots),
+        Side::Buy => limit - long,
+        Side::Sell => short + limit,
     }
     .clamp(0, i128::from(i64::MAX)) as i64;
     let allowed = order_cap.min(position_cap);
@@ -232,8 +247,32 @@ mod tests {
         assert_eq!(worst_long(extreme), i128::from(i64::MAX) * 2 + 1);
         assert_eq!(
             check(intent(Side::Buy, 1), extreme),
-            RiskDecision::Reject(RiskRejectReason::PositionLimit)
+            RiskDecision::Reject(RiskRejectReason::ExistingExposure)
         );
+    }
+
+    #[test]
+    fn existing_breach_requires_strict_reduction_on_either_side() {
+        for (side, sign) in [(Side::Sell, 1), (Side::Buy, -1)] {
+            let mut s = RiskSnapshot {
+                position_lots: 0,
+                active_buy_lots: if sign > 0 { 8 } else { 1 },
+                uncertain_buy_lots: if sign > 0 { 7 } else { 0 },
+                active_sell_lots: if sign < 0 { 8 } else { 1 },
+                uncertain_sell_lots: if sign < 0 { 7 } else { 0 },
+                ..base_snapshot()
+            };
+            let reject = RiskDecision::Reject(RiskRejectReason::ExistingExposure);
+            assert_eq!(check(intent(side, 3), s), reject);
+            s.position_lots = 4 * sign;
+            assert_eq!(check(intent(side, 3), s), RiskDecision::Allow);
+            assert_eq!(check(intent(side, 4), s), reject);
+            s.max_order_lots = 2;
+            assert_eq!(
+                check(intent(side, 3), s),
+                RiskDecision::Resize { max_qty_lots: 2 }
+            );
+        }
     }
 
     #[test]

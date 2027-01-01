@@ -1309,3 +1309,11 @@ test('eighth-pass audit optimization: labs, grading, ETF risk parity, review des
   );
   window.__quantPaletteQueue = [];
 });
+
+test('existing exposure breaches forbid opening the opposite side, not strict reductions', () => {
+  freshMount('labs/WorstCaseRiskLab');
+  setInput(0, 0); setInput(1, 8); setInput(3, 7); click('切换买卖');
+  assert.match(text(), /已有敞口超限.*拒绝下单.*ExistingExposure/);
+  setInput(0, 4);
+  assert.match(text(), /已有敞口超限.*仅放行严格减仓/);
+});

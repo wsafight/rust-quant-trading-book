@@ -73,3 +73,12 @@ fn risk_reducing_order_is_allowed_when_opposite_side_already_breached() {
         RiskDecision::Allow
     );
 }
+
+#[test]
+fn an_opposite_order_is_not_necessarily_reduce_only() {
+    let s = RiskSnapshot { kill_switch_armed: false, now_ms: 1, last_quote_ms: 1,
+        net_position: 0, open_buy_qty: 15, open_sell_qty: 1 };
+    let l = RiskLimits { max_abs_position: 10, max_quote_age_ms: 1 };
+    assert_eq!(pre_trade_check(s, l, -3), RiskDecision::Reject(RejectReason::PositionLimitExceeded));
+    assert_eq!(pre_trade_check(RiskSnapshot { net_position: 4, ..s }, l, -3), RiskDecision::Allow);
+}
