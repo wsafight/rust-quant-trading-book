@@ -139,7 +139,7 @@ cargo bench --locked --manifest-path code/Cargo.toml --bench trend
 cargo bench --locked --manifest-path code/Cargo.toml --bench parse_level
 ```
 
-分别记录 24 日基准（`trend/parse`、`trend/replay_alloc`、`trend/replay_reuse`）与 1,000 日规模对比组（`trend/scale/alloc/1000`、`trend/scale/reuse/1000`）的置信区间，观察序列放大后缓冲区复用的收益变化；尝试把 `Crossover` 的窗口求和改写为 O(1) 滑动和，先用测试验证前缀一致再复跑基准，切勿拿单次最小值作结论。
+分别记录 24 日基准（`trend/parse`、`trend/replay_alloc`、`trend/replay_reuse`）与 1,000 日规模对比组（`trend/scale/alloc/1000`、`trend/scale/reuse/1000`）的置信区间，观察序列放大后缓冲区复用的收益变化；配套 `Crossover::sequential` 为每次回放新建滚动和，逐步更新为 `O(1)`。用 `sequential_matches_reference_on_every_prefix` 对照直接求和，再测 `trend/scale/wide_100_500`。`active_orders` 只测未触价的行情帧，不可外推为成交吞吐量。
 
 <PredictQuiz
   quizId="R21"

@@ -144,10 +144,12 @@ fn report_reconciles() {
 ```bash
 cargo test --locked --manifest-path code/Cargo.toml --lib trend
 cargo test --locked --manifest-path code/Cargo.toml --test project_workbook compare_with_cash_and_delayed_entry
-cargo run --locked --manifest-path code/Cargo.toml --example trend_report -- --file code/fixtures/trend.csv
+run=$(mktemp -d)
+cargo run --locked --manifest-path code/Cargo.toml --example trend_report -- --file code/fixtures/trend.csv --baseline --manifest "$run/run.json" > "$run/marks.jsonl"
+cargo run --locked --manifest-path code/Cargo.toml --example trend_report -- --baseline --verify < "$run/marks.jsonl"
 ```
 
-练习：复制 `code/fixtures/trend.csv` 到临时路径，试着篡改一行价格后用 `--file` 重跑，观察入口校验与报告摘要如何同步反映变化。与主书毕业项目对照同一组数值，确保报告能让第三方从未取整日志独立复算。若想进一步掌握实盘级盘口、双式账本、OMS 乱序状态机、独立硬风控与 Tokio 背压，可点击文末链接开启进阶路线 B（R01–R14）。
+练习：复制 `code/fixtures/trend.csv` 到临时路径，试着篡改一行价格后用 `--file` 重跑，观察正整数改价仍可通过格式校验，而加上 `--baseline` 会因输入不再匹配 v1 而拒绝。与主书毕业项目对照同一组数值，确保报告能让第三方从未取整日志独立复算。若想进一步掌握实盘级盘口、双式账本、OMS 乱序状态机、独立硬风控与 Tokio 背压，可点击文末链接开启进阶路线 B（R01–R14）。
 
 <PredictQuiz
   quizId="R22"
