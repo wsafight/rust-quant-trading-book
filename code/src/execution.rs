@@ -14,11 +14,12 @@ pub enum SplitStrategy<'a> {
 
 /// Builds an exact integer parent-to-child slice schedule whose elements sum strictly to `total.get()`,
 /// distributing remainders fairly without truncating tail lots or overflowing intermediate products.
+/// Rejects TWAP schedules with more slices than lots. VWAP zero-weight slots are time buckets, not orders.
 pub fn build_schedule(total: QtyLots, strategy: SplitStrategy<'_>) -> Option<Vec<i64>> {
     let total_lots = u128::try_from(total.get()).ok()?;
     match strategy {
         SplitStrategy::Twap { slices } => {
-            if slices == 0 || slices > MAX_TWAP_SLICES {
+            if slices == 0 || slices > MAX_TWAP_SLICES || slices as u128 > total_lots {
                 return None;
             }
             let base = total_lots / (slices as u128);
@@ -437,6 +438,14 @@ mod tests {
                 }
             ),
             Some(vec![4, 3, 3])
+        );
+        assert_eq!(
+            build_schedule(qty(2), SplitStrategy::Twap { slices: 3 }),
+            None
+        );
+        assert_eq!(
+            build_schedule(qty(2), SplitStrategy::Twap { slices: 2 }),
+            Some(vec![1, 1])
         );
         assert_eq!(
             build_schedule(qty(10), SplitStrategy::Twap { slices: 0 }),

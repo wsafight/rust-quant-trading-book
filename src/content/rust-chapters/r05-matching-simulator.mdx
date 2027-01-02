@@ -188,8 +188,8 @@ impl SimMatcher {
 
 - **多订单调度与单调时钟下界**：完整工程按**价格优先 → 到达时间 → 接收序号**在多订单间共享每笔逐笔成交量，撤单生效前若已全额成交会自动抑制冗余 `CancelAck`；同时 `drain_reports` 会对所有已消费投递的报告（含 `NewAck`、`Fill`、`CancelAck` 等）推进单调时钟下界，杜绝后续注入早于已交付回报的“时间穿越”事件。
 - **L2Queue 队前量与打穿保护**：`FillModel::L2Queue` 在源码中为无字段变体，队前挂单量放在 `SimOrderRequest.queue_ahead_lots: i64` 并区分买卖主动方向（`aggressor`）；且当单笔市场成交量已被更优价挂单完全耗尽（`available_trade_lots <= 0`）时，价格打穿分支会直接原样保留 `queue_ahead_lots`，不会在零成交时误清零队前量。
-- **Maker / Taker 费率语义**：`SimulatedVenue::with_taker_fee_bps` 仅在 `FillModel::Touch` 模式下对**到达即跨价主动吃单**生效（收 <Term client:visible id="maker-taker">Taker 费</Term>并给对手最优价改善）；对先静置挂单后被市场触及的被动成交，以及 `TradeThrough` / `L2Queue` 模式下的被动成交，均按限价成交并收 Maker 费。
-- **整数手续费取整**：模拟手续费按 `value * fee_bps / 10_000` 整数向下整除，接实盘前须按目标交易所的最低收费或向上取整规则校准。
+- **Maker / Taker 费率语义**：`SimulatorConfig` 必须显式填写 `maker_fee_bps` 和 `taker_fee_bps`。后者 仅在 `FillModel::Touch` 模式下对**到达即跨价主动吃单**生效（收 <Term client:visible id="maker-taker">Taker 费</Term>并给对手最优价改善）；对先静置挂单后被市场触及的被动成交，以及 `TradeThrough` / `L2Queue` 模式下的被动成交，均按限价成交并收 Maker 费。
+- **整数手续费取整**：每笔成交按 `ceil(value × fee_bps / 10_000)` 向上取整到最小报价单位。零费率仍为零；小额分批成交可能比一次成交更贵。真实场所的收费单位、最低收费和舍入规则须另行核对。
 
 </details>
 

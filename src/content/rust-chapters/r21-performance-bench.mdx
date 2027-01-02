@@ -132,7 +132,7 @@ Found 4 outliers among 100 measurements (4.00%)
 
 ## 本地实践
 
-在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)、[code/benches/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/benches/trend.rs)、[code/benches/parse_level.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/benches/parse_level.rs)（独立单档 `"price,qty"` 解析微基准，未调用 `venue_fixture::parse_decimal`）。
+在仓库根目录执行。完整工程：[code/src/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/src/trend.rs)、[code/benches/trend.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/benches/trend.rs)、[code/benches/parse_level.rs](https://github.com/wsafight/rust-quant-trading-book/blob/main/code/benches/parse_level.rs)（调用 `venue_fixture::parse_decimal` 分别解析价格与数量，不含 JSON 解码）。
 
 ```bash
 cargo bench --locked --manifest-path code/Cargo.toml --bench trend

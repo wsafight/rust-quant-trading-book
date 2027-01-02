@@ -13,7 +13,7 @@ cargo test --locked --manifest-path code/Cargo.toml --all-features
 # 运行端到端离线交易演练 Demo
 cargo run --locked --manifest-path code/Cargo.toml --bin demo
 
-# 运行 Criterion 性能基准测试（trend 为真实引擎基准，parse_level 为最小解析对照）
+# 运行 Criterion 性能基准测试（trend 为真实引擎基准，parse_level 测量 `venue_fixture::parse_decimal`）
 cargo bench --locked --manifest-path code/Cargo.toml --bench trend
 cargo bench --locked --manifest-path code/Cargo.toml --bench parse_level
 cargo bench --locked --manifest-path code/Cargo.toml --bench active_orders
@@ -69,6 +69,7 @@ cargo bench --locked --manifest-path code/Cargo.toml --bench active_orders
 ## 边界说明
 
 - 章节保留自包含教学示例，不导入引擎源码；简化的范围在章节正文说明。引擎的 `TradeThrough` / `L2Queue` 按价格、到达时间和接收序号共享逐笔成交量，`Touch` 刻意保留不受逐笔成交量约束的乐观假设。
+- `SimulatorConfig` 必须显式设置挂单和吃单费率（bps）。模拟器每笔成交费用向上取整到一个 `tick × lot` 报价单位，零费率不收费。日频 `trend` 则以万分之一元为单位精确计费，不经过模拟器。TWAP 的切片数不得超过总手数，VWAP 空时间片不发单。
 - `queue_ahead_lots` 表示同价位外部排队量，不包含本模拟器的其他订单；同价订单共享外部队列消耗，自有订单按到达顺序分配剩余量。这是固定排队量模型，不推断撤单或隐藏流动性。
 - 行情旧包幂等忽略；**快照后的首帧增量**允许区间重叠（只要覆盖 `last_sequence + 1` 即可衔接），本项目对**稳态增量**额外要求（不等同于 Binance Spot 官方缺口条件 `U > L + 1`）：必须严格从 `last_sequence + 1` 连续开始；真正的缺口、无效区间与交叉盘口必须作废盘口并重新加载快照。
 - OMS 核对成交键与数量，账本进一步核对价格、方向与费用；冲突回报必须进入错误处理，不能按成功重传吞掉。

@@ -51,7 +51,7 @@ pub fn build_schedule(total_qty: u64, strategy: SplitStrategy<'_>) -> Option<Vec
         return None;
     }
     match strategy {
-        SplitStrategy::Twap { slices } if slices > 0 && slices <= 10_000 => {
+        SplitStrategy::Twap { slices } if slices > 0 && slices <= 10_000 && slices as u64 <= total_qty => {
             let base = total_qty / slices as u64;
             let rem = (total_qty % slices as u64) as usize;
             let mut plan = vec![base; slices];
@@ -96,7 +96,7 @@ pub fn build_schedule(total_qty: u64, strategy: SplitStrategy<'_>) -> Option<Vec
       id: 'r04-rem-dist',
       match: 'for slot in plan.iter_mut().take(rem)',
       label: '整数拆单防余数丢失',
-      plain: 'TWAP 入口将切片上限卡在 `slices <= 10_000` 以防配置错误触发超大 `Vec` 堆分配（OOM），并把整除后的余数 rem 逐个 +1 分摊给前 rem 个时间片；VWAP 则在 u128 受检算术下按累计目标量 target = (total_qty * cum_weight) / weight_sum 差分分配，避免把全部取整误差堆到最后一片造成尾部畸变。注意当总量小于时间片数或某片权重极小时，计划中可能出现 0 股切片，发单层在构造 QtyLots 前须跳过 0 切片。',
+      plain: 'TWAP 入口将切片上限卡在 `slices <= 10_000` 以防配置错误触发超大 `Vec` 堆分配（OOM），并把整除后的余数 rem 逐个 +1 分摊给前 rem 个时间片；VWAP 则在 u128 受检算术下按累计目标量 target = (total_qty * cum_weight) / weight_sum 差分分配，避免把全部取整误差堆到最后一片造成尾部畸变。TWAP 时间片多于总手数时直接返回 None；VWAP 某片权重极小时，计划中仍可能出现 0 股切片，发单层在构造 QtyLots 前须跳过 0 切片。',
       guard: '数学上严格保证 plan.iter().sum() == total_qty，既不会少买、买超或 u64 乘法溢出，也不会在尾盘突然甩出百倍异常大单。',
       firstAppearance: true,
     },
@@ -193,7 +193,7 @@ impl ParentOrder {
 <summary>对照说明：教学片段 vs 配套源码 code/src/execution.rs（含 VWAP 算法差异）</summary>
 
 - **VWAP 余数分配算法差异**：上方教学片段采用**累计目标差分法**（对 `total=10, weights=[1,1,1]` 产出 `[3, 3, 4]`）；而配套源码 `code/src/execution.rs` 采用**最大余数法（Hamilton Method）**（对同一输入产出 `[4, 3, 3]`，见 `execution.rs` 单测）。两种算法都严格满足总量守恒，但余数落点先后不同，对拍或验收时切勿混用。
-- **类型与生命周期扩展**：完整工程提供 `ParentExecution`、`ChildOrder`、`ChildState`、`new_child_capacity_lots()` 与撤单被拒恢复 `reject_cancel()`（使用 `i64` 与英式拼写 `Cancelled`）；发单层在执行切片计划时须跳过数量为 `0` 的空时间片。
+- **类型与生命周期扩展**：完整工程提供 `ParentExecution`、`ChildOrder`、`ChildState`、`new_child_capacity_lots()` 与撤单被拒恢复 `reject_cancel()`（使用 `i64` 与英式拼写 `Cancelled`）；发单层在执行 VWAP 切片计划时须跳过数量为 `0` 的空时间片。
 - **上游前提**：`execution.rs` 假定上游 OMS 已完成成交键幂等去重，并在确认最终 `CumQty` 后调用 `confirm_cancel`（若撤单后仍有迟到成交则调用 `reconcile_late_fill` 补记，若子单零成交被拒则调用 `reject_child` 释放额度）。`parent_execution` 示例运行成功时以退出码 0 静默结束。
 
 </details>

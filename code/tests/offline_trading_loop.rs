@@ -22,6 +22,7 @@ fn run_fill_before_ack() -> (OrderStatus, u64) {
         cancel_ack_latency_ns: 5,
         fill_report_latency_ns: 2,
         maker_fee_bps: 2,
+        taker_fee_bps: 10,
         fill_model: FillModel::L2Queue,
     };
     let mut venue = SimulatedVenue::new(config, "SIM", "paper", "BTC-USD");

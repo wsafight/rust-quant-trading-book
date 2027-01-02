@@ -19,7 +19,10 @@ pub struct SimulatorConfig {
     pub cancel_latency_ns: u64,
     pub cancel_ack_latency_ns: u64,
     pub fill_report_latency_ns: u64,
+    /// Passive rate, charged per fill and rounded up to a whole quote unit.
     pub maker_fee_bps: u32,
+    /// Required even when zero. Only immediately marketable Touch fills pay this rate.
+    pub taker_fee_bps: u32,
     pub fill_model: FillModel,
 }
 
@@ -187,7 +190,6 @@ struct WorkingOrder {
 #[derive(Debug)]
 pub struct SimulatedVenue {
     config: SimulatorConfig,
-    taker_fee_bps: u32,
     venue: String,
     account: String,
     instrument: String,
@@ -206,7 +208,6 @@ pub struct SimulatedVenue {
 impl SimulatedVenue {
     pub fn new(config: SimulatorConfig, venue: &str, account: &str, instrument: &str) -> Self {
         Self {
-            taker_fee_bps: config.maker_fee_bps,
             config,
             venue: venue.into(),
             account: account.into(),
@@ -224,13 +225,6 @@ impl SimulatedVenue {
 
     fn monotonic_floor_ns(&self) -> u64 {
         self.last_market_ns.max(self.last_committed_report_ns)
-    }
-
-    /// Configures an explicit taker fee rate for immediately marketable fills under `FillModel::Touch`.
-    /// (`FillModel::TradeThrough` and `FillModel::L2Queue` model passive limit orders matched against trades.)
-    pub fn with_taker_fee_bps(mut self, taker_fee_bps: u32) -> Self {
-        self.taker_fee_bps = taker_fee_bps;
-        self
     }
 
     pub fn submit(&mut self, request: SimOrderRequest, now_ns: u64) -> Result<(), SimulatorError> {
@@ -474,15 +468,11 @@ impl SimulatedVenue {
                 .ok_or(SimulatorError::ArithmeticOverflow)?;
             let execution_id = format!("sim-{execution}");
             let fee_bps = if is_taker {
-                self.taker_fee_bps
+                self.config.taker_fee_bps
             } else {
                 self.config.maker_fee_bps
             };
-            let fee_quote = i128::from(price.get())
-                .checked_mul(i128::from(qty.get()))
-                .and_then(|value| value.checked_mul(i128::from(fee_bps)))
-                .map(|value| value / 10_000)
-                .ok_or(SimulatorError::ArithmeticOverflow)?;
+            let fee_quote = fill_fee(price, qty, fee_bps)?;
             reports.push(TimedVenueReport {
                 at_ns: report_at_ns.expect("fills have a report time"),
                 client_order_id,
@@ -630,6 +620,18 @@ struct FillPreview {
     external_consumed_lots: i64,
 }
 
+// Split before multiplying so an intermediate bps numerator cannot overflow
+// when the rounded fee still fits. All operands are nonnegative.
+fn fill_fee(price: PriceTicks, qty: QtyLots, bps: u32) -> Result<i128, SimulatorError> {
+    let value = i128::from(price.get()) * i128::from(qty.get());
+    let rate = i128::from(bps);
+    let tail = (value % 10_000) * rate;
+    (value / 10_000)
+        .checked_mul(rate)
+        .and_then(|whole| whole.checked_add((tail + 9_999) / 10_000))
+        .ok_or(SimulatorError::ArithmeticOverflow)
+}
+
 fn preview_fill(
     model: FillModel,
     order: &WorkingOrder,
@@ -736,6 +738,7 @@ mod tests {
             cancel_ack_latency_ns: 5,
             fill_report_latency_ns: 2,
             maker_fee_bps: 2,
+            taker_fee_bps: 10,
             fill_model: model,
         }
     }
@@ -1253,9 +1256,25 @@ mod tests {
     }
 
     #[test]
+    fn fees_round_up_per_fill_without_overflowing_the_intermediate_product() {
+        assert_eq!(fill_fee(price(1), qty(1), 0), Ok(0));
+        assert_eq!(fill_fee(price(1), qty(1), 1), Ok(1));
+        assert_eq!(fill_fee(price(5000), qty(1), 2), Ok(1));
+        assert_eq!(fill_fee(price(5001), qty(1), 2), Ok(2));
+        let max = i64::MAX;
+        assert_eq!(
+            fill_fee(price(max), qty(max), 10_000),
+            Ok(i128::from(max).pow(2))
+        );
+        assert_eq!(
+            fill_fee(price(max), qty(max), u32::MAX),
+            Err(SimulatorError::ArithmeticOverflow)
+        );
+    }
+
+    #[test]
     fn crossing_touch_order_receives_price_improvement_and_taker_fee() {
-        let mut venue = SimulatedVenue::new(config(FillModel::Touch), "SIM", "paper", "BTC")
-            .with_taker_fee_bps(10);
+        let mut venue = SimulatedVenue::new(config(FillModel::Touch), "SIM", "paper", "BTC");
         venue
             .submit(request("cross-buy", Side::Buy, 10_500, 2), 10)
             .unwrap();
@@ -1286,9 +1305,8 @@ mod tests {
 
     #[test]
     fn passive_resting_touch_order_fills_at_limit_price_with_maker_fee() {
-        let mut cfg = config(FillModel::Touch);
-        cfg.maker_fee_bps = 2;
-        let mut venue = SimulatedVenue::new(cfg, "SIM", "paper", "BTC").with_taker_fee_bps(10);
+        let cfg = config(FillModel::Touch);
+        let mut venue = SimulatedVenue::new(cfg, "SIM", "paper", "BTC");
         venue
             .submit(request("passive-buy", Side::Buy, 10_000, 1), 10)
             .unwrap();

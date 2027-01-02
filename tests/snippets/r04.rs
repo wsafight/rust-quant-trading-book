@@ -32,3 +32,9 @@ fn vwap_avoids_tail_distortion_and_u64_mul_overflow() {
     };
     assert_eq!(parent.available_to_release(), 550);
 }
+
+#[test]
+fn twap_rejects_zero_lot_children() {
+    assert_eq!(build_schedule(2, SplitStrategy::Twap { slices: 3 }), None);
+    assert_eq!(build_schedule(2, SplitStrategy::Twap { slices: 2 }), Some(vec![1, 1]));
+}
