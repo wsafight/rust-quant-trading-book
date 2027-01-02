@@ -3,17 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import ts from 'typescript';
+import './node-loader.mjs';
 
-// Replace Vite's raw asset import only; compare all 24 rows without rounding NAV.
-const source = fs.readFileSync('src/lib/trend.ts', 'utf8').replace(
-  /import sample from '.*trend\.csv\?raw';/,
-  () => `const sample = ${JSON.stringify(fs.readFileSync('code/fixtures/trend.csv', 'utf8'))};`,
-);
-const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-});
-const { study } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+const { study } = await import('../src/lib/trend.ts');
 const args = ['run', '--quiet', '--locked', '--manifest-path', 'code/Cargo.toml', '--example', 'trend_report'];
 const log = execFileSync('cargo', args, { encoding: 'utf8' });
 let position = 0;

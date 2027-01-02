@@ -28,17 +28,9 @@ const rustFiles = fs
   .map((f) => f.replace(/\.mdx$/, ''))
   .sort();
 
-async function loadData(file) {
-  const source = fs.readFileSync(file, 'utf8');
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  });
-  return import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
-}
-
 const { CURRICULUM, STAGES } = await import('../src/data/curriculum.ts');
 const { RUST_CURRICULUM, RUST_PARTS } = await import('../src/data/rustCurriculum.ts');
-const { GLOSSARY } = await loadData('src/data/glossary.ts');
+const { GLOSSARY } = await import('../src/data/glossary.ts');
 
 // 1. Verify slug sets match between curriculum files and MDX directories
 const curSlugs = CURRICULUM.map((entry) => entry.slug).sort();
@@ -146,8 +138,8 @@ if (labFiles.length !== lessonFiles.length) {
 }
 
 // 7. Check the actual destinations, not just two copies of a stale link title.
-const { REVIEW } = await loadData('src/data/review.ts');
-const { optionOrder } = await loadData('src/lib/quiz.ts');
+const { REVIEW } = await import('../src/data/review.ts');
+const { optionOrder } = await import('../src/lib/quiz.ts');
 const usedLabs = new Set();
 const codes = new Set();
 const questions = new Set();
@@ -227,7 +219,7 @@ for (const item of notesTopics) {
 if (Math.max(...positions) > questions.size / 2) errors.push('One displayed answer position exceeds 50%');
 console.log(`Quiz positions A–D: ${positions.join(' / ')} (${questions.size} questions).`);
 
-const { EXERCISES } = await loadData('src/data/exercises.ts');
+const { EXERCISES } = await import('../src/data/exercises.ts');
 let numeric = 0, patches = 0;
 for (const [code, item] of Object.entries(EXERCISES)) {
   if (!codes.has(code) || !item.question?.trim() || questions.has(item.question) || !item.explanation?.trim()) {
@@ -246,7 +238,7 @@ for (const [code, item] of Object.entries(EXERCISES)) {
 if (numeric < 32 || patches < 12) errors.push('Missing calculation or code exercises');
 console.log(`${numeric} calculations, ${patches} code repairs; ${questions.size} total questions.`);
 
-const { PROJECTS } = await loadData('src/data/projects.ts');
+const { PROJECTS } = await import('../src/data/projects.ts');
 const readme = fs.readFileSync('README.md', 'utf8');
 if (PROJECTS.length < 5 || new Set(PROJECTS.map(p => p.id)).size !== PROJECTS.length) {
   errors.push('Missing projects or duplicate project IDs');
@@ -269,7 +261,7 @@ for (const label of [`${numeric} 道计算填空`, `${patches} 道 Rust 纠错�
 console.log(`Verified ${PROJECTS.length} project reading lists and README counts.`);
 
 // 8. Verify every AnnotatedCode annotation match actually tokenizes inside its code block (zero dead highlights)
-const { tokenizeLine } = await loadData('src/lib/codeTokens.ts');
+const { tokenizeLine } = await import('../src/lib/codeTokens.ts');
 let annotatedBlocks = 0;
 let checkedAnnotations = 0;
 const seenConceptIds = new Map();

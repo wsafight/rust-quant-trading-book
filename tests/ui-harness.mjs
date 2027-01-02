@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { after, beforeEach } from 'node:test';
 import { JSDOM } from 'jsdom';
-import ts from 'typescript';
+import '../scripts/node-loader.mjs';
 
 const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/' });
 const { window } = dom;
@@ -21,28 +21,10 @@ window.HTMLElement.prototype.scrollIntoView = () => {};
 const require = createRequire(import.meta.url);
 const { act, createElement } = require('react');
 const root = require('react-dom/client').createRoot(document.querySelector('#root'));
-const cache = new Map();
 
-// Follow the project's TypeScript test convention, with TSX and Vite's ?raw fixtures.
 function load(file) {
-  if (file.endsWith('.json')) return JSON.parse(fs.readFileSync(file, 'utf8'));
-  if (file.endsWith('?raw')) return { default: fs.readFileSync(file.slice(0, -4), 'utf8'), __esModule: true };
   if (!path.extname(file)) file += fs.existsSync(`${file}.ts`) ? '.ts' : '.tsx';
-  if (cache.has(file)) return cache.get(file);
-  const { outputText } = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
-    fileName: file,
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-      jsx: ts.JsxEmit.ReactJSX,
-      esModuleInterop: true,
-    },
-  });
-  const exports = {};
-  cache.set(file, exports);
-  const localRequire = (id) => (id.startsWith('.') ? load(path.join(path.dirname(file), id)) : require(id));
-  new Function('require', 'exports', outputText)(localRequire, exports);
-  return exports;
+  return require(path.resolve(file));
 }
 
 const progress = load('src/lib/progress.ts');

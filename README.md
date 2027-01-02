@@ -56,7 +56,7 @@
 
 ## 本地阅读与验证
 
-从仓库根目录执行。前端使用 Astro、React、MDX 和 Tailwind CSS。Node.js 需满足锁定版本的 Astro 要求（当前 `>=22.23.4`，推荐与 CI 一致使用 Node 24），`package.json` 的 `packageManager` 是 pnpm 唯一版本来源。Rust 可通过 [rustup](https://rustup.rs/) 安装，根目录工具链为 1.101.0；配套 crate 的最低版本为 1.85.0。首次安装依赖需要网络。
+从仓库根目录执行。前端使用 Astro、React、MDX 和 Tailwind CSS。Node.js 使用 24（见 `.nvmrc`，可运行 `nvm use`），`package.json` 的 `packageManager` 是 pnpm 唯一版本来源。Rust 可通过 [rustup](https://rustup.rs/) 安装，根目录工具链为 1.101.0；配套 crate 的最低版本为 1.85.0。首次安装依赖需要网络。
 
 ```bash
 git clone https://github.com/wsafight/rust-quant-trading-book.git

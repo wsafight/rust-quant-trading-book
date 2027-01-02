@@ -4,15 +4,8 @@ import test from 'node:test';
 import ts from 'typescript';
 import { JSDOM } from 'jsdom';
 
-async function loadModule(file) {
-  const { outputText } = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  });
-  return import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
-}
-
 test('Rust context respects deployment bases and complete route segments', async () => {
-  const { isRustPath } = await loadModule('src/lib/route.ts');
+  const { isRustPath } = await import('../src/lib/route.ts');
   for (const base of ['/', '/rust-quant-trading-book/', '/rust-quant-trading-book']) {
     const prefix = base.endsWith('/') ? base : `${base}/`;
     for (const route of ['', 'lessons/01-order-book-impact', 'rusty', 'rust-other/chapter']) {
@@ -41,7 +34,7 @@ test('Modal contains keyboard focus, isolates the background, and restores state
   const last = document.getElementById('last');
   const dialog = document.getElementById('dialog');
   try {
-    const { activateModal } = await loadModule('src/lib/modal.ts');
+    const { activateModal } = await import('../src/lib/modal.ts');
     trigger.focus();
     const release = activateModal(dialog, first);
     assert.equal(document.activeElement, first);
@@ -105,7 +98,7 @@ test('Progress persistence handles toggles, deduplication, reset, and malformed 
   }
 
   try {
-    const progress = await loadModule('src/lib/progress.ts');
+    const progress = await import('../src/lib/progress.ts');
     let eventCount = 0;
     dom.window.addEventListener(progress.PROGRESS_EVENT, () => {
       eventCount += 1;
@@ -194,7 +187,7 @@ test('Progress persistence handles toggles, deduplication, reset, and malformed 
 });
 
 test('Code tokenizer respects identifier boundaries and longest-match priority', async () => {
-  const { tokenizeLine } = await loadModule('src/lib/codeTokens.ts');
+  const { tokenizeLine } = await import('../src/lib/codeTokens.ts');
   const annotations = [
     { id: 'i64', match: 'i64', label: 'i64', plain: '', guard: '' },
     { id: 'ok', match: 'Ok', label: 'Ok', plain: '', guard: '' },
@@ -261,7 +254,7 @@ test('PredictQuiz option lengths across all MDX chapters stay balanced without l
 });
 
 test('Review stage exam options stay balanced without length giveaway', async () => {
-  const { REVIEW } = await loadModule('src/data/review.ts');
+  const { REVIEW } = await import('../src/data/review.ts');
   const entries = Object.entries(REVIEW);
   let strictlyLongest = 0;
   let correctLenSum = 0;

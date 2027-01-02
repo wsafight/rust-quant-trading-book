@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Choice, Delivery, Table, type Sheet } from './Workbook';
 
-import fills from '../../../code/fixtures/ledger.json';
+import fills from '../../../code/fixtures/ledger.json' with { type: 'json' };
 
 export function audit(mark: number) {
   let cash = 100000,
