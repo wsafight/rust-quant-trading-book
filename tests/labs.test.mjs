@@ -1190,3 +1190,17 @@ test('search indexes once, keeps exact codes ahead of reading order and updates 
   assert.equal(search(index, 'r02', [], ['r02-order-book-sync'])[0].done, true);
   assert.equal(results('r02')[0].done, false);
 });
+
+test('ledger conserves fractional allocations through full closes and both reversals', () => {
+  mount('labs/LedgerReconcileLab');
+  let cash = 100000, position = 0;
+  for (const [lots, price, fee] of [[10,100,2],[10,102,2],[10,100,2],[-15,104,3],[-15,104,3],[-15,104,3],[10,102,2],[10,100,2],[-15,104,3]]) {
+    click(lots < 0 ? '卖 15' : `买 10 @ ${price}`);
+    cash -= lots * price + fee;
+    position += lots;
+    assert.ok(text().includes('守恒闭环通过'));
+    const expected = (cash + position * 100).toFixed(2);
+    assert.equal(document.querySelectorAll('strong').length >= 2, true);
+    assert.deepEqual([...document.querySelectorAll('strong')].slice(-2).map(el => el.textContent), [expected, expected]);
+  }
+});

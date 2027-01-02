@@ -1,31 +1,29 @@
 import { useState } from 'react';
 import { markLabComplete } from '../../lib/progress';
 
-interface LedgerState {
-  initialCash: number;
-  cash: number;
-  position: number;
-  avgCost: number;
-  realizedPnl: number;
-  feesPaid: number;
-  seenKeys: string[];
-  markPrice: number;
+// All balances use 1/10,000 yuan. Only the display price is averaged.
+const SCALE = 10_000n;
+const initialCash = 100_000n * SCALE;
+function money(amount: bigint, digits = 2) {
+  const divisor = SCALE / 10n ** BigInt(digits);
+  const units = ((amount < 0n ? -amount : amount) + divisor / 2n) / divisor;
+  const text = units.toString().padStart(digits + 1, '0');
+  return `${amount < 0n ? '-' : ''}${text.slice(0, -digits)}.${text.slice(-digits)}`;
 }
 
-const INIT: LedgerState = {
-  initialCash: 100000,
-  cash: 100000,
+const INIT = {
+  cash: initialCash,
   position: 0,
-  avgCost: 0,
-  realizedPnl: 0,
-  feesPaid: 0,
-  seenKeys: [],
+  openCost: 0n,
+  realizedPnl: 0n,
+  feesPaid: 0n,
+  seenKeys: [] as string[],
   markPrice: 100,
 };
 
 export default function LedgerReconcileLab() {
-  const [state, setState] = useState<LedgerState>(INIT);
-  const [lastNote, setLastNote] = useState('点击下方成交按钮，观察双式账本的资金守恒恒等式。');
+  const [state, setState] = useState(INIT);
+  const [lastNote, setLastNote] = useState('点击下方成交按钮，观察仓位子账的资金守恒恒等式。');
   const [firstFill, setFirstFill] = useState<Parameters<typeof applyFill> | null>(null);
 
   const applyFill = (key: string, side: 'buy' | 'sell', qty: number, price: number, fee: number) => {
@@ -37,56 +35,36 @@ export default function LedgerReconcileLab() {
     }
 
     const signedQty = side === 'buy' ? qty : -qty;
-    const cashDelta = side === 'buy' ? -(qty * price) - fee : qty * price - fee;
-    let newPos = state.position;
-    let newAvg = state.avgCost;
-    let realizedDelta = 0;
-
-    if (state.position === 0 || Math.sign(state.position) === Math.sign(signedQty)) {
-      // Adding to same direction
-      const totalAbs = Math.abs(state.position) + qty;
-      newAvg = (Math.abs(state.position) * state.avgCost + qty * price) / totalAbs;
-      newPos = state.position + signedQty;
-    } else {
-      // Reducing or flipping direction
-      const closeQty = Math.min(Math.abs(state.position), qty);
-      realizedDelta =
-        state.position > 0
-          ? closeQty * (price - state.avgCost)
-          : closeQty * (state.avgCost - price);
-      newPos = state.position + signedQty;
-      if (newPos === 0) {
-        newAvg = 0;
-      } else if (Math.sign(newPos) !== Math.sign(state.position)) {
-        // Flipped! Remaining open position starts at current fill price
-        newAvg = price;
-      }
-    }
-
+    const unitPrice = BigInt(price) * SCALE;
+    const cost = BigInt(fee) * SCALE;
+    const position = state.position + signedQty;
+    const reducing = state.position * signedQty < 0;
+    const closing = reducing ? Math.min(Math.abs(state.position), qty) : 0;
+    // Round down the allocated cost, carrying the residual into the remaining
+    // position. The last close (including a reversal) releases every unit.
+    const closedCost = closing ? state.openCost * BigInt(closing) / BigInt(Math.abs(state.position)) : 0n;
+    const realizedDelta = BigInt(Math.sign(state.position)) * (unitPrice * BigInt(closing) - closedCost);
     setState({
       ...state,
-      cash: state.cash + cashDelta,
-      position: newPos,
-      avgCost: newAvg,
+      cash: state.cash - BigInt(signedQty) * unitPrice - cost,
+      position,
+      openCost: state.openCost - closedCost + BigInt(qty - closing) * unitPrice,
       realizedPnl: state.realizedPnl + realizedDelta,
-      feesPaid: state.feesPaid + fee,
+      feesPaid: state.feesPaid + cost,
       seenKeys: [...state.seenKeys, key],
     });
     setLastNote(
-      `记账成功 [${key}]：${side === 'buy' ? '买入' : '卖出'} ${qty} @ ${price}（手续费 ${fee}），已实现盈亏 ${realizedDelta >= 0 ? '+' : ''}${realizedDelta.toFixed(2)}`
+      `记账成功 [${key}]：${side === 'buy' ? '买入' : '卖出'} ${qty} @ ${price}（手续费 ${fee}），已实现盈亏 ${realizedDelta >= 0n ? '+' : ''}${money(realizedDelta)}`
     );
   };
 
-  const unrealized =
-    state.position === 0
-      ? 0
-      : state.position > 0
-        ? state.position * (state.markPrice - state.avgCost)
-        : Math.abs(state.position) * (state.avgCost - state.markPrice);
-
-  const equityByBook = state.cash + state.position * state.markPrice;
-  const equityByPnl = state.initialCash + state.realizedPnl + unrealized - state.feesPaid;
-  const conservationOk = Math.abs(equityByBook - equityByPnl) < 1e-6;
+  const lots = BigInt(Math.abs(state.position));
+  const avgCost = lots ? (state.openCost + lots / 2n) / lots : 0n;
+  const marketValue = BigInt(state.position) * BigInt(state.markPrice) * SCALE;
+  const unrealized = marketValue - BigInt(Math.sign(state.position)) * state.openCost;
+  const equityByBook = state.cash + marketValue;
+  const equityByPnl = initialCash + state.realizedPnl + unrealized - state.feesPaid;
+  const conservationOk = equityByBook === equityByPnl;
 
   return (
     <div className="my-8 rounded-2xl border border-sky-500/30 bg-white dark:bg-[#0e1520] shadow-lg overflow-hidden">
@@ -94,7 +72,7 @@ export default function LedgerReconcileLab() {
         <div className="flex items-center gap-2.5">
           <span className="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
           <span className="font-bold text-sm text-slate-900 dark:text-white">
-            交互实验室 · 双式成交账本与多空反手对账器
+            交互实验室 · 成交子账与多空反手对账器
           </span>
         </div>
         <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
@@ -158,40 +136,40 @@ export default function LedgerReconcileLab() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono">
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">
             <div className="text-[11px] font-sans text-slate-500">现金余额 (Cash)</div>
-            <div className="mt-1 text-base font-bold text-slate-900 dark:text-white">¥{state.cash.toFixed(1)}</div>
+            <div className="mt-1 text-base font-bold text-slate-900 dark:text-white">¥{money(state.cash, 1)}</div>
           </div>
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">
             <div className="text-[11px] font-sans text-slate-500">净持仓 / 持仓均价</div>
             <div className="mt-1 text-base font-bold text-slate-900 dark:text-white">
-              {state.position} @ {state.avgCost.toFixed(2)}
+              {state.position} @ {money(avgCost, 2)}
             </div>
           </div>
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3">
             <div className="text-[11px] font-sans text-slate-500">已实现 / 未实现 / 累计费</div>
             <div className="mt-1 text-sm font-bold">
               <span className={state.realizedPnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
-                {state.realizedPnl.toFixed(1)}
+                {money(state.realizedPnl, 1)}
               </span>
               <span className="text-slate-400"> / </span>
               <span className={unrealized >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
-                {unrealized.toFixed(1)}
+                {money(unrealized, 1)}
               </span>
               <span className="text-slate-400"> / </span>
               <span className="text-amber-600 dark:text-amber-400">
-                ¥{state.feesPaid.toFixed(1)}
+                ¥{money(state.feesPaid, 1)}
               </span>
             </div>
           </div>
           <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/8 p-3">
             <div className="text-[11px] font-sans text-slate-500">总权益 (Mark={state.markPrice})</div>
             <div className="mt-1 text-base font-bold text-emerald-700 dark:text-emerald-300">
-              ¥{equityByBook.toFixed(1)}
+              ¥{money(equityByBook, 1)}
             </div>
           </div>
         </div>
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0b1017] px-4 py-3 text-xs font-mono text-slate-700 dark:text-slate-300 space-y-1">
-          <div>权益恒等校验：Cash + Pos × Mark = <strong>{equityByBook.toFixed(2)}</strong> == Init + Realized + Unrealized − Fees = <strong>{equityByPnl.toFixed(2)}</strong>（累计费用 Fees = {state.feesPaid.toFixed(2)}）</div>
+          <div>权益恒等校验：Cash + Pos × Mark = <strong>{money(equityByBook, 2)}</strong> == Init + Realized + Unrealized − Fees = <strong>{money(equityByPnl, 2)}</strong>（累计费用 Fees = {money(state.feesPaid, 2)}）</div>
           <div className="text-slate-500 font-sans">{lastNote}</div>
         </div>
       </div>
