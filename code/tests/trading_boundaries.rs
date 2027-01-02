@@ -20,7 +20,7 @@ fn order() -> Order {
 }
 
 fn execution(id: &str) -> ExecutionKey {
-    ExecutionKey::new("SIM", "paper", "BTC-USD", id)
+    ExecutionKey::try_new("SIM", "paper", "BTC-USD", id).unwrap()
 }
 
 #[test]

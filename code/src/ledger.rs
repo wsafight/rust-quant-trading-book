@@ -17,7 +17,7 @@ impl Rational {
 
     pub fn new(numerator: i128, denominator: i128) -> Result<Self, LedgerError> {
         if denominator == 0 {
-            return Err(LedgerError::ArithmeticOverflow);
+            return Err(LedgerError::DivisionByZero);
         }
         let (numerator, denominator) = if denominator < 0 {
             (
@@ -106,7 +106,7 @@ impl Rational {
 
     pub fn checked_div_integer(self, value: i128) -> Result<Self, LedgerError> {
         if value == 0 {
-            return Err(LedgerError::ArithmeticOverflow);
+            return Err(LedgerError::DivisionByZero);
         }
         if self.numerator == 0 {
             return Ok(Self::ZERO);
@@ -162,6 +162,7 @@ pub enum ApplyOutcome {
 pub enum LedgerError {
     ScopeMismatch,
     NegativeFee,
+    DivisionByZero,
     ArithmeticOverflow,
     ConflictingExecution(ExecutionKey),
 }
@@ -171,11 +172,15 @@ impl fmt::Display for LedgerError {
         match self {
             Self::ScopeMismatch => f.write_str("ledger venue, account or instrument mismatch"),
             Self::NegativeFee => f.write_str("fill fee cannot be negative"),
+            Self::DivisionByZero => f.write_str("zero rational divisor"),
             Self::ArithmeticOverflow => f.write_str("ledger arithmetic overflow"),
             Self::ConflictingExecution(key) => write!(
                 f,
                 "execution key was reused with different facts: {}/{}/{}/{}",
-                key.venue, key.account, key.instrument, key.execution_id
+                key.venue(),
+                key.account(),
+                key.instrument(),
+                key.execution_id()
             ),
         }
     }
@@ -193,7 +198,9 @@ pub struct LedgerSnapshot {
     pub execution_count: usize,
 }
 
-/// Double-entry average-cost ledger with idempotent execution keys and exact rational PnL.
+/// Single-instrument cash and position ledger with exact average-cost PnL.
+/// Not a double-entry journal. Repeated partial closes may exhaust the reduced
+/// i128 numerator or denominator. Failed fills do not commit; stop and reconcile.
 ///
 /// ```
 /// use quant_engine::domain::{ExecutionKey, PriceTicks, QtyLots, Side};
@@ -201,7 +208,7 @@ pub struct LedgerSnapshot {
 ///
 /// let mut ledger = Ledger::new(100_000);
 /// let fill = Fill {
-///     key: ExecutionKey::new("SIM", "paper", "BTC-USD", "exec-1"),
+///     key: ExecutionKey::try_new("SIM", "paper", "BTC-USD", "exec-1").unwrap(),
 ///     side: Side::Buy,
 ///     price: PriceTicks::new(10_000).unwrap(),
 ///     qty: QtyLots::new(2).unwrap(),
@@ -242,9 +249,9 @@ impl Ledger {
     /// First successful fill binds this subledger. The adapter must keep tick/lot scales fixed.
     pub fn apply_fill(&mut self, fill: Fill) -> Result<ApplyOutcome, LedgerError> {
         if let Some((scope, _)) = self.executions.first_key_value() {
-            if scope.venue != fill.key.venue
-                || scope.account != fill.key.account
-                || scope.instrument != fill.key.instrument
+            if scope.venue() != fill.key.venue()
+                || scope.account() != fill.key.account()
+                || scope.instrument() != fill.key.instrument()
             {
                 return Err(LedgerError::ScopeMismatch);
             }
@@ -430,10 +437,10 @@ impl Ledger {
         }
         for (key, fill) in &self.executions {
             for value in [
-                key.venue.as_bytes(),
-                key.account.as_bytes(),
-                key.instrument.as_bytes(),
-                key.execution_id.as_bytes(),
+                key.venue().as_bytes(),
+                key.account().as_bytes(),
+                key.instrument().as_bytes(),
+                key.execution_id().as_bytes(),
             ] {
                 for &byte in value {
                     hash ^= u64::from(byte);
@@ -477,12 +484,45 @@ mod tests {
 
     fn fill(id: &str, side: Side, price_ticks: i64, qty_lots: i64, fee: i128) -> Fill {
         Fill {
-            key: ExecutionKey::new("SIM", "paper", "BTC-USD", id),
+            key: ExecutionKey::try_new("SIM", "paper", "BTC-USD", id).unwrap(),
             side,
             price: price(price_ticks),
             qty: qty(qty_lots),
             fee_quote: fee,
         }
+    }
+
+    #[test]
+    fn zero_divisor_is_not_an_overflow() {
+        assert_eq!(Rational::new(1, 0), Err(LedgerError::DivisionByZero));
+        assert_eq!(
+            Rational::ZERO.checked_div_integer(0),
+            Err(LedgerError::DivisionByZero)
+        );
+    }
+
+    #[test]
+    fn fractional_cost_growth_fails_atomically() {
+        let mut ledger = Ledger::new(100_000);
+        ledger
+            .apply_fill(fill("start", Side::Buy, 101, 1, 0))
+            .unwrap();
+        // Keep one lot with a fractional premium: after n rounds it is 1 / 2^n.
+        for n in 1..=128 {
+            for (side, price) in [(Side::Buy, 100), (Side::Sell, 100)] {
+                let before = ledger.snapshot();
+                let id = format!("{side:?}-{n}");
+                let next = fill(&id, side, price, 1, 0);
+                if let Err(error) = ledger.apply_fill(next.clone()) {
+                    assert_eq!(error, LedgerError::ArithmeticOverflow);
+                    assert!(n > 100);
+                    assert_eq!(ledger.snapshot(), before);
+                    assert!(!ledger.has_execution(&next.key));
+                    return;
+                }
+            }
+        }
+        panic!("unbounded denominator should exceed i128");
     }
 
     #[test]

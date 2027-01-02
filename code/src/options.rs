@@ -72,8 +72,8 @@ fn norm_pdf(x: f64) -> f64 {
 }
 
 /// Abramowitz & Stegun approximation for standard normal CDF (max error < 1.5e-7),
-/// computing the tail `0.5 * poly * exp(-ax^2)` directly so negative tails stay smooth
-/// and strictly monotone without `1.0 - (1.0 - tail)` catastrophic cancellation.
+/// computing the negative tail directly to reduce cancellation. The bound is
+/// absolute, not relative; extreme tails can underflow or lose significance.
 fn norm_cdf(x: f64) -> f64 {
     if x == 0.0 {
         return 0.5;
@@ -141,7 +141,7 @@ pub fn black_scholes_call_with_rate(input: OptionInputWithRate) -> Option<Option
 }
 
 /// Computes European Black-Scholes put price and Greeks directly from `K e^{-rT} N(-d2) - S N(-d1)`
-/// to avoid catastrophic cancellation in deep out-of-the-money puts.
+/// to reduce cancellation from parity. Deep OTM prices still inherit CDF approximation error.
 pub fn black_scholes_put_with_rate(input: OptionInputWithRate) -> Option<OptionGreeksWithRho> {
     let inp = input.validate()?;
     let sqrt_t = inp.time_years.sqrt();

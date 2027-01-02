@@ -87,20 +87,27 @@ impl ClientOrderId {
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ExecutionKey {
-    pub venue: String,
-    pub account: String,
-    pub instrument: String,
-    pub execution_id: String,
+    venue: String,
+    account: String,
+    instrument: String,
+    execution_id: String,
 }
 
 impl ExecutionKey {
-    pub fn new(venue: &str, account: &str, instrument: &str, execution_id: &str) -> Self {
-        Self {
-            venue: venue.into(),
-            account: account.into(),
-            instrument: instrument.into(),
-            execution_id: execution_id.into(),
-        }
+    pub fn venue(&self) -> &str {
+        &self.venue
+    }
+
+    pub fn account(&self) -> &str {
+        &self.account
+    }
+
+    pub fn instrument(&self) -> &str {
+        &self.instrument
+    }
+
+    pub fn execution_id(&self) -> &str {
+        &self.execution_id
     }
 
     /// Validated constructor for external adapters: rejects empty, whitespace-only, or untrimmed key components.
@@ -116,7 +123,12 @@ impl ExecutionKey {
         {
             return Err(DomainError::EmptyExecutionKeyField);
         }
-        Ok(Self::new(venue, account, instrument, execution_id))
+        Ok(Self {
+            venue: venue.into(),
+            account: account.into(),
+            instrument: instrument.into(),
+            execution_id: execution_id.into(),
+        })
     }
 }
 

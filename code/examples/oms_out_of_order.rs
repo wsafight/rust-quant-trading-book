@@ -6,7 +6,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let order = reduce(
         order,
         OrderEvent::Fill {
-            key: ExecutionKey::new("SIM", "paper", "BTC-USD", "fill-7"),
+            key: ExecutionKey::try_new("SIM", "paper", "BTC-USD", "fill-7")?,
             qty: QtyLots::new(10)?,
         },
     )?;

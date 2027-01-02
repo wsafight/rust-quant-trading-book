@@ -3,7 +3,7 @@ use quant_engine::ledger::{Fill, Ledger, Rational};
 
 fn fill(id: &str, side: Side, price: i64, qty: i64, fee: i128) -> Fill {
     Fill {
-        key: ExecutionKey::new("SIM", "paper", "BTC-USD", id),
+        key: ExecutionKey::try_new("SIM", "paper", "BTC-USD", id).unwrap(),
         side,
         price: PriceTicks::new(price).unwrap(),
         qty: QtyLots::new(qty).unwrap(),

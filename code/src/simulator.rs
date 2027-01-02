@@ -67,11 +67,26 @@ pub enum ReportError {
 
 impl fmt::Display for ReportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "report rejected: {self:?}")
+        match self {
+            Self::WrongOrder => f.write_str("report routed to a different order"),
+            Self::InconsistentExecution => {
+                f.write_str("OMS and ledger disagree on execution history")
+            }
+            Self::Oms(error) => write!(f, "OMS rejected report: {error}"),
+            Self::Ledger(error) => write!(f, "ledger rejected fill: {error}"),
+        }
     }
 }
 
-impl std::error::Error for ReportError {}
+impl std::error::Error for ReportError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Oms(error) => Some(error),
+            Self::Ledger(error) => Some(error),
+            Self::WrongOrder | Self::InconsistentExecution => None,
+        }
+    }
+}
 
 impl TimedVenueReport {
     /// In-memory commit only. On error retain this report for reconciliation.
@@ -139,6 +154,7 @@ pub struct VenueOrderTruth {
 pub enum SimulatorError {
     DuplicateClientOrderId(ClientOrderId),
     UnknownOrder(ClientOrderId),
+    InvalidExecutionScope,
     InvalidQueueAhead(i64),
     InvalidMarketTime { previous_ns: u64, received_ns: u64 },
     CrossedMarket { best_bid: i64, best_ask: i64 },
@@ -153,6 +169,7 @@ impl fmt::Display for SimulatorError {
                 write!(f, "duplicate client order id: {}", id.as_str())
             }
             Self::UnknownOrder(id) => write!(f, "unknown order: {}", id.as_str()),
+            Self::InvalidExecutionScope => f.write_str("invalid venue, account or instrument"),
             Self::InvalidQueueAhead(qty) => write!(f, "queue ahead cannot be negative: {qty}"),
             Self::InvalidMarketTime {
                 previous_ns,
@@ -194,6 +211,7 @@ pub struct SimulatedVenue {
     account: String,
     instrument: String,
     orders: BTreeMap<ClientOrderId, WorkingOrder>,
+    archived: BTreeSet<ClientOrderId>,
     /// Price levels are traversed in aggressor order, FIFO within each level.
     /// Monotone submission times and fixed latency make sequence order arrival order.
     active: BTreeMap<PriceTicks, BTreeMap<u64, ClientOrderId>>,
@@ -213,6 +231,7 @@ impl SimulatedVenue {
             account: account.into(),
             instrument: instrument.into(),
             orders: BTreeMap::new(),
+            archived: BTreeSet::new(),
             active: BTreeMap::new(),
             cancellations: BTreeSet::new(),
             reports: Vec::new(),
@@ -238,7 +257,9 @@ impl SimulatedVenue {
         if request.queue_ahead_lots < 0 {
             return Err(SimulatorError::InvalidQueueAhead(request.queue_ahead_lots));
         }
-        if self.orders.contains_key(&request.client_order_id) {
+        if self.orders.contains_key(&request.client_order_id)
+            || self.archived.contains(&request.client_order_id)
+        {
             return Err(SimulatorError::DuplicateClientOrderId(
                 request.client_order_id,
             ));
@@ -477,12 +498,13 @@ impl SimulatedVenue {
                 at_ns: report_at_ns.expect("fills have a report time"),
                 client_order_id,
                 report: VenueReport::Fill(Fill {
-                    key: ExecutionKey::new(
+                    key: ExecutionKey::try_new(
                         &self.venue,
                         &self.account,
                         &self.instrument,
                         &execution_id,
-                    ),
+                    )
+                    .map_err(|_| SimulatorError::InvalidExecutionScope)?,
                     side,
                     price,
                     qty,
@@ -547,6 +569,35 @@ impl SimulatedVenue {
         self.reports = pending;
         ready.sort_by_key(|report| (report.at_ns, report.sequence));
         ready
+    }
+
+    /// Drop terminal order details after the caller has archived the delivered reports.
+    /// Retain client IDs to prevent reuse. Archived orders can no longer be reconciled.
+    pub fn archive_terminal_orders(&mut self) -> usize {
+        let floor = self.monotonic_floor_ns();
+        let pending: BTreeSet<_> = self.reports.iter().map(|r| &r.client_order_id).collect();
+        let terminal: Vec<_> = self
+            .orders
+            .iter()
+            .filter_map(|(id, order)| {
+                let closed = order.remaining_lots == 0
+                    || order.cancel_effective_at_ns.is_some_and(|t| t <= floor);
+                (closed && !pending.contains(id)).then(|| id.clone())
+            })
+            .collect();
+        for id in &terminal {
+            self.deactivate(id);
+            if let Some(time) = self
+                .orders
+                .remove(id)
+                .and_then(|o| o.cancel_effective_at_ns)
+            {
+                self.cancellations.remove(&(time, id.clone()));
+            }
+        }
+        let count = terminal.len();
+        self.archived.extend(terminal);
+        count
     }
 
     pub fn reconcile(

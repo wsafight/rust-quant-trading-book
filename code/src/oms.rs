@@ -406,7 +406,7 @@ mod tests {
         order.apply_event(OrderEvent::Timeout).unwrap();
         order
             .apply_event(OrderEvent::Fill {
-                key: ExecutionKey::new("SIM", "paper", "BTC", "exec-1"),
+                key: ExecutionKey::try_new("SIM", "paper", "BTC", "exec-1").unwrap(),
                 qty: QtyLots::new(4).unwrap(),
             })
             .unwrap();

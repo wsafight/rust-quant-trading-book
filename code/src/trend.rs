@@ -1,6 +1,53 @@
 //! Small, deterministic close-to-close study. This is not an exchange simulator.
 use crate::domain::PriceTicks;
 
+/// Invalid study data, parameters or monetary state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrendError {
+    /// Expected day,close.
+    Header,
+    /// Missing close.
+    MissingClose,
+    /// Nonconsecutive day.
+    DaySequence,
+    /// Invalid close.
+    InvalidClose,
+    /// Nonpositive close.
+    NonpositiveClose,
+    /// No prices.
+    EmptySeries,
+    /// Invalid windows.
+    InvalidWindows,
+    /// Invalid study input.
+    InvalidStudy,
+    /// Cash overflow.
+    CashOverflow,
+    /// Insufficient cash.
+    InsufficientCash,
+    /// Equity overflow.
+    EquityOverflow,
+}
+
+impl std::fmt::Display for TrendError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Header => "expected day,close",
+            Self::MissingClose => "missing close",
+            Self::DaySequence => "nonconsecutive day",
+            Self::InvalidClose => "invalid close",
+            Self::NonpositiveClose => "nonpositive close",
+            Self::EmptySeries => "no prices",
+            Self::InvalidWindows => "invalid windows",
+            Self::InvalidStudy => "invalid study input",
+            Self::CashOverflow => "cash overflow",
+            Self::InsufficientCash => "insufficient cash",
+            Self::EquityOverflow => "equity overflow",
+        })
+    }
+}
+
+impl std::error::Error for TrendError {}
+
 pub const SAMPLE: &str = include_str!("../fixtures/trend.csv");
 
 /// Parses a canonical positive base-10 integer without leading zeros or heap allocation.
@@ -12,28 +59,28 @@ fn parse_strict_positive_usize(raw: &str) -> Option<usize> {
 }
 
 /// Only the two unquoted integer columns of the teaching fixture are accepted.
-pub fn prices(csv: &str) -> Result<Vec<PriceTicks>, &'static str> {
+pub fn prices(csv: &str) -> Result<Vec<PriceTicks>, TrendError> {
     let mut lines = csv.lines();
     if lines.next() != Some("day,close") {
-        return Err("expected day,close");
+        return Err(TrendError::Header);
     }
     let mut out = Vec::new();
     for (i, line) in lines.enumerate() {
-        let (day, price) = line.split_once(',').ok_or("missing close")?;
+        let (day, price) = line.split_once(',').ok_or(TrendError::MissingClose)?;
         if parse_strict_positive_usize(day) != Some(i + 1) {
-            return Err("nonconsecutive day");
+            return Err(TrendError::DaySequence);
         }
         if price.is_empty()
             || !price.bytes().all(|b| b.is_ascii_digit())
             || (price.len() > 1 && price.starts_with('0'))
         {
-            return Err("invalid close");
+            return Err(TrendError::InvalidClose);
         }
-        let value = price.parse().map_err(|_| "invalid close")?;
-        out.push(PriceTicks::new(value).map_err(|_| "nonpositive close")?);
+        let value = price.parse().map_err(|_| TrendError::InvalidClose)?;
+        out.push(PriceTicks::new(value).map_err(|_| TrendError::NonpositiveClose)?);
     }
     if out.is_empty() {
-        return Err("no prices");
+        return Err(TrendError::EmptySeries);
     }
     Ok(out)
 }
@@ -70,7 +117,7 @@ pub fn sma(history: &[PriceTicks], window: usize) -> Option<f64> {
     Some(sum as f64 / window as f64)
 }
 
-/// Exponential moving average seeded with the first price, using fixed-point-preserving updates.
+/// Exponential moving average seeded with the first price, using f64 updates.
 pub fn ema(history: &[PriceTicks], window: usize) -> Option<f64> {
     if window == 0 || history.is_empty() {
         return None;
@@ -109,7 +156,7 @@ fn rolling_indicators_match_hand_checks() {
     assert_eq!(sma(&p[..4], 5), None);
     assert!((sma(&p[..5], 5).unwrap() - 100.4).abs() < 1e-12);
     assert!((sma(&p[..5], 2).unwrap() - 102.5).abs() < 1e-12);
-    // Constant series stays exact under fixed-point EMA update.
+    // Constant series stays exact when the f64 EMA residual is zero.
     let flat = [PriceTicks::new(100).unwrap(); 8];
     assert_eq!(ema(&flat, 5), Some(100.0));
     assert_eq!(sample_std(&flat, 1), None);
@@ -143,9 +190,9 @@ pub struct Crossover {
 }
 
 impl Crossover {
-    pub fn new(fast: usize, slow: usize) -> Result<Self, &'static str> {
+    pub fn new(fast: usize, slow: usize) -> Result<Self, TrendError> {
         if fast == 0 || fast >= slow || slow > 10_000 {
-            return Err("invalid windows");
+            return Err(TrendError::InvalidWindows);
         }
         Ok(Self { fast, slow })
     }
@@ -228,7 +275,7 @@ pub fn replay(
     series: &[PriceTicks],
     signal: &impl Signal,
     cost_bps: u16,
-) -> Result<Vec<Mark>, &'static str> {
+) -> Result<Vec<Mark>, TrendError> {
     let mut log = Vec::with_capacity(series.len());
     replay_into(series, signal, cost_bps, &mut log)?;
     Ok(log)
@@ -242,7 +289,7 @@ pub fn replay_with_initial_into(
     cost_bps: u16,
     initial_cash: i128,
     out: &mut Vec<Mark>,
-) -> Result<(), &'static str> {
+) -> Result<(), TrendError> {
     out.clear();
     let result = append_marks(series, signal, cost_bps, initial_cash, out);
     if result.is_err() {
@@ -257,9 +304,9 @@ fn append_marks(
     cost_bps: u16,
     initial_cash: i128,
     out: &mut Vec<Mark>,
-) -> Result<(), &'static str> {
+) -> Result<(), TrendError> {
     if series.is_empty() || cost_bps > 10_000 || initial_cash <= 0 {
-        return Err("invalid study input");
+        return Err(TrendError::InvalidStudy);
     }
     out.reserve(series.len());
     let mut decide = signal.sequential();
@@ -272,15 +319,15 @@ fn append_marks(
         if target != long {
             fee = amount * i128::from(cost_bps);
             let delta = if target { -amount } else { amount } * SCALE - fee;
-            cash = cash.checked_add(delta).ok_or("cash overflow")?;
+            cash = cash.checked_add(delta).ok_or(TrendError::CashOverflow)?;
             if cash < 0 {
-                return Err("insufficient cash");
+                return Err(TrendError::InsufficientCash);
             }
             long = target;
         }
         let equity = cash
             .checked_add(if long { amount * SCALE } else { 0 })
-            .ok_or("equity overflow")?;
+            .ok_or(TrendError::EquityOverflow)?;
         out.push(Mark {
             day: i + 1,
             close: price.get(),
@@ -298,7 +345,7 @@ pub fn replay_into(
     signal: &impl Signal,
     cost_bps: u16,
     out: &mut Vec<Mark>,
-) -> Result<(), &'static str> {
+) -> Result<(), TrendError> {
     replay_with_initial_into(series, signal, cost_bps, INITIAL, out)
 }
 

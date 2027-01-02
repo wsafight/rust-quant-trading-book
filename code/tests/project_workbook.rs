@@ -29,7 +29,7 @@ fn audit_matches_the_six_receipts() {
     {
         let before = book.snapshot();
         let result = book.apply_fill(Fill {
-            key: ExecutionKey::new("SIM", "paper", "ABC", id),
+            key: ExecutionKey::try_new("SIM", "paper", "ABC", id).unwrap(),
             side: if lots > 0 { Side::Buy } else { Side::Sell },
             qty: QtyLots::new(lots.abs()).unwrap(),
             price: PriceTicks::new(price).unwrap(),

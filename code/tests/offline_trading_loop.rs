@@ -128,7 +128,7 @@ fn ledger_scope_is_bound_only_by_successful_fills() {
     use quant_engine::ledger::{Fill, LedgerError};
     let mut ledger = Ledger::new(1000);
     let mut fill = Fill {
-        key: ExecutionKey::new("venue", "account", "AAA", "1"),
+        key: ExecutionKey::try_new("venue", "account", "AAA", "1").unwrap(),
         side: Side::Buy,
         price: price(100),
         qty: qty(1),
@@ -138,7 +138,7 @@ fn ledger_scope_is_bound_only_by_successful_fills() {
         ledger.apply_fill(fill.clone()),
         Err(LedgerError::NegativeFee)
     );
-    fill.key.instrument = "BBB".into();
+    fill.key = ExecutionKey::try_new("venue", "account", "BBB", "1").unwrap();
     fill.fee_quote = 0;
     ledger.apply_fill(fill.clone()).unwrap();
     let before = ledger.snapshot();
@@ -147,7 +147,7 @@ fn ledger_scope_is_bound_only_by_successful_fills() {
         ("venue", "other", "BBB"),
         ("venue", "account", "AAA"),
     ] {
-        fill.key = ExecutionKey::new(venue, account, instrument, "2");
+        fill.key = ExecutionKey::try_new(venue, account, instrument, "2").unwrap();
         fill.side = Side::Sell;
         assert_eq!(
             ledger.apply_fill(fill.clone()),
@@ -180,4 +180,77 @@ fn late_fill_flags_excess_until_replacement_cancel_is_confirmed() {
     parent.confirm_cancel(&b).unwrap();
     assert_eq!(parent.risk(), ParentRisk::WithinTarget);
     assert_eq!(parent.new_child_capacity_lots(), 8);
+}
+
+#[test]
+fn trade_through_requires_an_external_print_and_preserves_archived_ids() {
+    use quant_engine::simulator::SimulatorError;
+    let config = SimulatorConfig {
+        send_latency_ns: 0,
+        new_ack_latency_ns: 0,
+        cancel_latency_ns: 0,
+        cancel_ack_latency_ns: 1,
+        fill_report_latency_ns: 2,
+        maker_fee_bps: 2,
+        taker_fee_bps: 10,
+        fill_model: FillModel::TradeThrough,
+    };
+    let mut venue = SimulatedVenue::new(config, "SIM", "paper", "BTC-USD");
+    let request = |id: &str, side| SimOrderRequest {
+        client_order_id: ClientOrderId::new(id).unwrap(),
+        side,
+        price: price(100),
+        qty: qty(1),
+        queue_ahead_lots: 0,
+    };
+    let buy = request("bid", Side::Buy);
+    let sell = request("ask", Side::Sell);
+    venue.submit(buy.clone(), 0).unwrap();
+    venue.submit(sell.clone(), 0).unwrap();
+    let quote = |at_ns, trade| MarketObservation {
+        at_ns,
+        best_bid: price(99),
+        best_ask: price(101),
+        trade,
+    };
+    let print = |p| {
+        Some(MarketTrade {
+            aggressor: Side::Sell,
+            price: price(p),
+            qty: qty(1),
+        })
+    };
+    venue.on_market(quote(1, None)).unwrap();
+    venue.on_market(quote(2, print(100))).unwrap();
+    assert!(
+        venue
+            .drain_reports(2)
+            .iter()
+            .all(|r| r.report == VenueReport::NewAck)
+    );
+    venue.on_market(quote(3, print(99))).unwrap();
+    assert_eq!(venue.archive_terminal_orders(), 0);
+    let mut order = Order::pending(buy.client_order_id.clone(), qty(1));
+    let mut ledger = Ledger::new(1000);
+    let reports = venue.drain_reports(5);
+    assert_eq!(reports.len(), 1);
+    reports[0].apply_to(&mut order, &mut ledger).unwrap();
+    assert_eq!(ledger.snapshot().cash_quote, 899);
+    assert_eq!(venue.archive_terminal_orders(), 1);
+    assert!(matches!(
+        venue.submit(buy, 5),
+        Err(SimulatorError::DuplicateClientOrderId(_))
+    ));
+    assert_eq!(
+        venue
+            .reconcile(&sell.client_order_id, 5)
+            .unwrap()
+            .filled_lots,
+        0
+    );
+    venue.cancel(&sell.client_order_id, 5).unwrap();
+    assert_eq!(venue.archive_terminal_orders(), 0);
+    venue.drain_reports(6);
+    assert_eq!(venue.archive_terminal_orders(), 1);
+    venue.on_market(quote(7, None)).unwrap();
 }

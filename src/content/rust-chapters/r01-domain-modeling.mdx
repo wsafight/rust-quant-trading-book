@@ -199,7 +199,7 @@ impl QtyLots {
 <summary>对照说明：教学片段 vs 配套源码 code/src/domain.rs</summary>
 
 - **构造与取值签名**：完整工程的 `PriceTicks::new` / `QtyLots::new` 返回带原因枚举的 `Result<Self, DomainError>`（而非 `Option`），取值方法为 `.get()`（而非 `.raw()`）。
-- **核心实体类型**：完整工程额外建模了 `Side`、`ClientOrderId` 与 <Term client:visible id="execution-key">ExecutionKey</Term>。处理外部不可信输入时应优先使用拒绝空串及首尾空白的 `ClientOrderId::new` 与 `ExecutionKey::try_new`，防止 `"ord-1"` 与 `" ord-1 "` 穿透幂等去重；`ExecutionKey::new` 仅用于内部模拟器或测试夹具保证字段非空的场景。
+- **核心实体类型**：完整工程额外建模了 `Side`、`ClientOrderId` 与 <Term client:visible id="execution-key">ExecutionKey</Term>。处理外部不可信输入时使用拒绝空串及首尾空白的 `ClientOrderId::new` 与 `ExecutionKey::try_new`，防止 `"ord-1"` 与 `" ord-1 "` 穿透幂等去重。成交键字段私有，构造后只能通过只读访问器读取。
 - **教学范式类型**：上方的 `MoneyTicks`、`TickDelta` 与 `calc_notional` 仅作为本章量纲设计范式展示，未单独放入 `code/src/domain.rs`。
 
 </details>

@@ -91,6 +91,7 @@ impl fmt::Display for RiskRejectReason {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[must_use = "apply the risk decision before submitting an order"]
 pub enum RiskDecision {
     Allow,
     Resize { max_qty_lots: i64 },
@@ -134,6 +135,7 @@ pub fn worst_short(snapshot: RiskSnapshot) -> i128 {
 /// };
 /// assert_eq!(check(intent, snapshot), RiskDecision::Resize { max_qty_lots: 2 });
 /// ```
+#[must_use = "do not bypass the risk gate"]
 pub fn check(intent: OrderIntent, snapshot: RiskSnapshot) -> RiskDecision {
     if let Err(error) = snapshot.validate() {
         return RiskDecision::Reject(match error {
