@@ -15,7 +15,7 @@ rustChapterSlug: "r00-getting-started"
 rustChapterTitle: "R00：第一次运行 Rust 量化工程"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import MarketBasicsLab from '../../components/labs/MarketBasicsLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -24,10 +24,10 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 很多人第一次打开股票或数字货币软件，看到满屏红红绿绿跳动的数字，第一反应是头晕。其实把花哨的界面剥掉，交易所的底层规则和楼下菜市场一模一样。
 
-想象一个专门买卖苹果的大市场，门口挂着一块巨大的实时黑板——在金融里，这块黑板就叫 <Term client:visible id="order-book">订单簿（Order Book）</Term>：
+想象一个专门买卖苹果的大市场，门口挂着一块巨大的实时黑板——在金融里，这块黑板就叫 <Term id="order-book">订单簿（Order Book）</Term>：
 
-- **黑板左边（买盘）**：写着所有想买苹果、但还在等便宜价的买家。出价最高的排在最上面，叫做 <Term client:visible id="bid-ask">买一</Term>（比如 100.0 元收 12 斤），出价略低的排在下面，依次叫买二、买三。
-- **黑板右边（卖盘）**：写着所有摆好摊位卖苹果的摊主。要价最便宜的排在最上面，叫做 **卖一**（比如 100.1 元卖 8 斤，其中 `0.1 元` 是报价的 <Term client:visible id="tick-size">最小价格变动单位 Tick</Term>），更贵的摊位依次叫卖二（100.2 元卖 15 斤）、卖三（100.5 元卖 25 斤）、卖四（100.9 元卖 40 斤）。
+- **黑板左边（买盘）**：写着所有想买苹果、但还在等便宜价的买家。出价最高的排在最上面，叫做 <Term id="bid-ask">买一</Term>（比如 100.0 元收 12 斤），出价略低的排在下面，依次叫买二、买三。
+- **黑板右边（卖盘）**：写着所有摆好摊位卖苹果的摊主。要价最便宜的排在最上面，叫做 **卖一**（比如 100.1 元卖 8 斤，其中 `0.1 元` 是报价的 <Term id="tick-size">最小价格变动单位 Tick</Term>），更贵的摊位依次叫卖二（100.2 元卖 15 斤）、卖三（100.5 元卖 25 斤）、卖四（100.9 元卖 40 斤）。
 
 > 记住两条最核心的撮合铁律：**价格优先、时间优先**（出价更高的买家排前面，同价位先挂单的先成交）；且连续竞价中正常撮合后的同一订单簿通常是**买一低于卖一**——一旦买价高于或等于卖一，双方当场成交走人，不会留在黑板上排队。
 
@@ -35,15 +35,15 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 来到这个菜市场买苹果，你只有两种点单方式：
 
-1. **<Term client:visible id="limit-order">限价单（Limit Order）</Term> = 写牌子排队等**
+1. **<Term id="limit-order">限价单（Limit Order）</Term> = 写牌子排队等**
    你说：“超过 100.0 元我绝对不买，我先在黑板左边排队，哪天有卖家愿意降价卖给我再成交。”
    - 好处：绝不会买贵。
    - 坏处：如果行情一路上涨，你可能干等一整天都买不到一斤。
 
-2. **<Term client:visible id="market-order">市价单（Market Order）</Term> = 不看价钱立刻抢**
+2. **<Term id="market-order">市价单（Market Order）</Term> = 不看价钱立刻抢**
    你说：“别管多少钱，我现在立刻就要带走 60 斤苹果！”
    - 好处：优先尝试立即成交。深度不足或触发价格保护时，可能只成交一部分，甚至一笔都没成交。
-   - 坏处：如果最便宜的卖一摊主手里只有 8 斤，买光他之后，你不得不顺着黑板往上买更贵的卖二、卖三——这就是交易圈常说的 <Term client:visible id="walk-the-book">吃穿盘口</Term>。
+   - 坏处：如果最便宜的卖一摊主手里只有 8 斤，买光他之后，你不得不顺着黑板往上买更贵的卖二、卖三——这就是交易圈常说的 <Term id="walk-the-book">吃穿盘口</Term>。
 
 ## 3. 动手体验：菜市场撮合体验台
 

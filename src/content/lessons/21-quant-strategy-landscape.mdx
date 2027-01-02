@@ -16,7 +16,7 @@ rustChapterSlug: "r14-e2e-boundaries"
 rustChapterTitle: "R14：全链路离线闭环与极端故障边界设计"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import StrategyLandscapeLab from '../../components/labs/StrategyLandscapeLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -29,11 +29,11 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 | 策略流派 | 一句话本质 | 最爱行情 | 最大天敌（何时挨打） |
 | --- | --- | --- | --- |
-| **<Term client:visible id="cta-trend">CTA 趋势跟踪</Term>** | 涨势确立追多、跌势确立追空，小亏多次换大赚一次 | 单边暴涨 / 暴跌 | 长期窄幅震荡来回打脸止损 |
-| **<Term client:visible id="multi-factor">多因子 / 指数增强</Term>** | 按股息、估值、质量等指标挑一篮子标的跑赢大盘 | 温和慢牛、结构分化 | 风格极端踩踏、全面熊市 |
-| **<Term client:visible id="grid-trading">网格震荡交易</Term>** | 划定区间，每跌一格买、每涨一格卖 | 宽幅横盘来回拉锯 | 单边暴跌接飞刀套死、单边大涨卖飞 |
-| **<Term client:visible id="cointegration">统计 / 期现套利</Term>** | 赚相关资产价差回归或 <Term client:visible id="funding-rate">资金费率</Term> | 震荡、正常流动市 | 协整破裂、<Term client:visible id="legging-risk">单腿风险</Term> |
-| **<Term client:visible id="market-maker">高频做市</Term> / <Term client:visible id="ofi">OFI</Term>** | 双边挂单吃价差与返佣、抓毫秒订单流 | 高换手震荡市 | <Term client:visible id="adverse-selection">逆向选择</Term>、网速与费率劣势 |
+| **<Term id="cta-trend">CTA 趋势跟踪</Term>** | 涨势确立追多、跌势确立追空，小亏多次换大赚一次 | 单边暴涨 / 暴跌 | 长期窄幅震荡来回打脸止损 |
+| **<Term id="multi-factor">多因子 / 指数增强</Term>** | 按股息、估值、质量等指标挑一篮子标的跑赢大盘 | 温和慢牛、结构分化 | 风格极端踩踏、全面熊市 |
+| **<Term id="grid-trading">网格震荡交易</Term>** | 划定区间，每跌一格买、每涨一格卖 | 宽幅横盘来回拉锯 | 单边暴跌接飞刀套死、单边大涨卖飞 |
+| **<Term id="cointegration">统计 / 期现套利</Term>** | 赚相关资产价差回归或 <Term id="funding-rate">资金费率</Term> | 震荡、正常流动市 | 协整破裂、<Term id="legging-risk">单腿风险</Term> |
+| **<Term id="market-maker">高频做市</Term> / <Term id="ofi">OFI</Term>** | 双边挂单吃价差与返佣、抓毫秒订单流 | 高换手震荡市 | <Term id="adverse-selection">逆向选择</Term>、网速与费率劣势 |
 
 > **机构全景补充**：上表聚焦个人与入门量化最常接触的 5 类策略；在大型机构实践中，**期权波动率交易**（如 <LessonLink slug="20-options-greeks-delta-gamma">20 课</LessonLink> / <LessonLink slug="20c-vertical-call-spread">20C 课</LessonLink>）、**事件驱动（并购、财报、指数调样）**与**系统化宏观**同样是核心板块。另外，静态网格主要流行于个人及加密零售市场而非机构主战场；多因子策略的资金容量也因大盘蓝筹与小微盘而相差百倍。
 
@@ -44,7 +44,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 在下面的匹配台里做这 3 个实验，帮你彻底跳出“寻找全天候圣杯”的执念：
 1. 在 **「单边大趋势」** 和 **「宽幅震荡」** 之间来回切换——观察 **CTA 趋势跟踪** 和 **网格震荡交易** 的柱子如何完全跷跷板式反转！
 2. 保持在 **「个人业余」** 身份下，点击卡片列表中的 **「高频做市 / 微观 Alpha」**——看为什么即便在震荡市适配度很高，个人散户也绝不该在毫秒级赛道和机构硬碰硬。
-3. 切到 **「流动性危机」**，再回想 <LessonLink slug="19-multi-strategy-correlation-risk-parity">19 课</LessonLink> 的 <Term client:visible id="risk-parity">风险平价</Term>——你会立刻明白专业基金为什么总要把“股票多因子 + 国债 + CTA 趋势”配在一起！
+3. 切到 **「流动性危机」**，再回想 <LessonLink slug="19-multi-strategy-correlation-risk-parity">19 课</LessonLink> 的 <Term id="risk-parity">风险平价</Term>——你会立刻明白专业基金为什么总要把“股票多因子 + 国债 + CTA 趋势”配在一起！
 
 <StrategyLandscapeLab client:visible />
 
@@ -60,7 +60,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
    在日线或 4 小时级别做清晰的规则化交易（回顾 <LessonLink slug="18b-trend-following-vs-mean-reversion">18B 趋势 vs 反转</LessonLink> 与 <LessonLink slug="18c-multi-factor-crowding-quake">18C 多因子踩踏</LessonLink>），严格执行 <LessonLink slug="06-quant-math-drawdown-kelly">06 课</LessonLink> 仓位管理，用 <LessonLink slug="08-event-driven-backtest-models">08</LessonLink> / <LessonLink slug="08b-survivorship-bias-data-traps">08B</LessonLink> / <LessonLink slug="09-multiple-testing-overfitting">09</LessonLink> 回测三部曲排除作弊与过拟合，并按 <LessonLink slug="20b-alpha-decay-live-monitoring">20B 课</LessonLink> 提前写死实盘下线红线。
 3. **两条坚决不碰的红线**：
    - 不拿普通高费率账户去跟托管机房拼毫秒级高频做市；
-   - 不在没经过小资金实盘对账（<LessonLink slug="07-double-entry-ledger-pnl">07 课</LessonLink>）和硬风控保护（将在下一阶段 Stage 6 的 <LessonLink slug="12-hard-risk-kill-switch">12 课</LessonLink> 详讲）的情况下，直接给自动程序上高倍 <Term client:visible id="leverage">杠杆</Term>。
+   - 不在没经过小资金实盘对账（<LessonLink slug="07-double-entry-ledger-pnl">07 课</LessonLink>）和硬风控保护（将在下一阶段 Stage 6 的 <LessonLink slug="12-hard-risk-kill-switch">12 课</LessonLink> 详讲）的情况下，直接给自动程序上高倍 <Term id="leverage">杠杆</Term>。
 
 <PredictQuiz
   quizId="21"

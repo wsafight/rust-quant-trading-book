@@ -999,7 +999,7 @@ test('CommandPalette replays queued opens, lazy-loads indexes, and keeps listbox
   window.__quantPaletteQueue = [];
 });
 
-test('AnnotatedCode and Term mark concepts explored and expose explanations', async () => {
+test('AnnotatedCode marks concepts explored and exposes explanations', async () => {
   mount('ui/AnnotatedCode', {
     title: '示例',
     code: 'let x: i64 = 1;',
@@ -1009,14 +1009,6 @@ test('AnnotatedCode and Term mark concepts explored and expose explanations', as
   assert.deepEqual(progress.loadProgress().exploredRustConcepts, ['r01-newtype']);
   assert.match(text(), /防止浮点误差/);
 
-  mount('ui/Term', { id: 'tick-size', children: '最小价格变动单位 Tick' });
-  click('最小价格变动单位 Tick');
-  assert.deepEqual(progress.loadProgress().exploredTerms, ['tick-size']);
-  // The glossary index is loaded on demand; wait for the dynamic import to settle.
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-  assert.match(text(), /每次有效报价变化的基本刻度/);
 });
 
 test('quiz controls stay focusable after answering and ExerciseQuiz moves focus to retry', () => {

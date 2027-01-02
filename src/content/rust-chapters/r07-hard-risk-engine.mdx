@@ -18,15 +18,15 @@ quantLessonTitle: "12：为什么专业团队都要装一个“红色急停按�
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 
 ## 1. 工程痛点：策略内嵌软风控为何总在极端行情失效？
 
 很多团队把风控写成策略里的几行 `if pos > max_pos { return; }`，这种“软风控”在极端行情下形同虚设，主要有三大致命漏洞：
 
-1. **只看当前持仓，漏算在途买单与 <Term client:visible id="uncertain-order">未知单（Uncertain）</Term>**：当前净持仓是 `0`，限额是 `100` 手。策略在 10 毫秒内连发 5 笔 80 手的买单，由于还没成交，每次查 `current_pos` 都是 `0`，于是 5 笔全部放行——1 秒后全部成交，净多头瞬间飙到 `400` 手，超过限额 300 手。
-2. **行情已经断流卡死（<Term client:visible id="stale">陈旧行情</Term>），风控却照常放单**：行情网关卡住了 5 秒，策略拿着过期的假价差疯狂扫单，风控如果只看金额不查行情新鲜度，就会眼睁睁看着账户在盲飞中失血。
-3. **风控和策略耦合，异常时默认放行（Fail-Open）**：为了“不影响交易机会”，有人在遇到行情缺失或算术异常时选择跳过检查放行。实盘里，**宁可漏赚十次，绝不多爆一次**，硬风控必须独立于策略，且严格执行 **<Term client:visible id="fail-closed">Fail-Closed</Term>** 与 <Term client:visible id="kill-switch">Kill Switch</Term> 急停保护。
+1. **只看当前持仓，漏算在途买单与 <Term id="uncertain-order">未知单（Uncertain）</Term>**：当前净持仓是 `0`，限额是 `100` 手。策略在 10 毫秒内连发 5 笔 80 手的买单，由于还没成交，每次查 `current_pos` 都是 `0`，于是 5 笔全部放行——1 秒后全部成交，净多头瞬间飙到 `400` 手，超过限额 300 手。
+2. **行情已经断流卡死（<Term id="stale">陈旧行情</Term>），风控却照常放单**：行情网关卡住了 5 秒，策略拿着过期的假价差疯狂扫单，风控如果只看金额不查行情新鲜度，就会眼睁睁看着账户在盲飞中失血。
+3. **风控和策略耦合，异常时默认放行（Fail-Open）**：为了“不影响交易机会”，有人在遇到行情缺失或算术异常时选择跳过检查放行。实盘里，**宁可漏赚十次，绝不多爆一次**，硬风控必须独立于策略，且严格执行 **<Term id="fail-closed">Fail-Closed</Term>** 与 <Term id="kill-switch">Kill Switch</Term> 急停保护。
 
 ---
 
@@ -201,7 +201,7 @@ pub fn pre_trade_check(
 <summary>对照说明：教学片段 vs 配套源码 code/src/risk.rs</summary>
 
 - **急停布尔极性相反**：教学片段用 `kill_switch_armed: bool`（`true` 拒单），完整工程签名 `check(OrderIntent, RiskSnapshot)` 采用 `enabled: bool`（`false` 触发 `RiskRejectReason::TradingDisabled` 拒单）。
-- **外部新鲜度与缩量机制**：完整工程由调用方传入 `book_fresh` / `book_tradable` 布尔状态、拆分 `active_*` 与 `uncertain_*` 挂单量计算 <Term client:visible id="worst-case-risk">最坏敞口</Term>，原先合规而本单超限时可返回 `Resize`；已有超限且不满足严格减仓时拒单并返回 `ExistingExposure`（生产若要求对超单笔上限的胖手指单直接整单拒收，应改为 `Reject`）。
+- **外部新鲜度与缩量机制**：完整工程由调用方传入 `book_fresh` / `book_tradable` 布尔状态、拆分 `active_*` 与 `uncertain_*` 挂单量计算 <Term id="worst-case-risk">最坏敞口</Term>，原先合规而本单超限时可返回 `Resize`；已有超限且不满足严格减仓时拒单并返回 `ExistingExposure`（生产若要求对超单笔上限的胖手指单直接整单拒收，应改为 `Reject`）。
 - **扩展预留**：`OrderIntent.price` 当前为价格笼子（Price Collar）与名义额上限扩展的预留字段（`risk::check` 暂未消费该字段），实盘网关还须叠加价格偏离与频率闸门。`hard_risk` 示例以退出码 0 静默验收。
 
 </details>

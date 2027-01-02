@@ -12,18 +12,18 @@ rustChapterSlug: "r03-double-entry-ledger"
 rustChapterTitle: "R03：双式记账、均价反手与幂等对账"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import GridInventoryLab from '../../components/labs/GridInventoryLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 1. 为什么网格软件天天弹出“卖出盈利”，总资金却越做越少？
 
-<Term client:visible id="grid-trading">网格交易</Term> 是散户最容易上头的自动化工具——软件界面上每天都是绿油油的“配对成功 +2 元”“胜率 100%”。但拆开 <LessonLink slug="07-double-entry-ledger-pnl">07 课的双式账本</LessonLink>，你会发现它只给你高亮了**半张账单**：
+<Term id="grid-trading">网格交易</Term> 是散户最容易上头的自动化工具——软件界面上每天都是绿油油的“配对成功 +2 元”“胜率 100%”。但拆开 <LessonLink slug="07-double-entry-ledger-pnl">07 课的双式账本</LessonLink>，你会发现它只给你高亮了**半张账单**：
 
 假设每跌 2 元买 1 份，反弹 2 元就卖出落袋：
-- 行情先从 100 跌到 98 买进，再弹回 100 卖出，账面显示 **<Term client:visible id="realized">已实现利润</Term> +2 元**（配对胜率 100%）；
-- 紧接着行情转入单边下跌，你在 98、96、94 各接了 1 份货；当价格跌到 90 时，这 3 份没卖掉的库存合计 **<Term client:visible id="unrealized">未实现浮亏</Term>** `(90−98) + (90−96) + (90−94) = −18` 元；
+- 行情先从 100 跌到 98 买进，再弹回 100 卖出，账面显示 **<Term id="realized">已实现利润</Term> +2 元**（配对胜率 100%）；
+- 紧接着行情转入单边下跌，你在 98、96、94 各接了 1 份货；当价格跌到 90 时，这 3 份没卖掉的库存合计 **<Term id="unrealized">未实现浮亏</Term>** `(90−98) + (90−96) + (90−94) = −18` 元；
 - 把两张账单合并：总权益净变动是 `+2 − 18 = −16` 元（尚未扣除双边手续费）！
 
 这就是我们在 <LessonLink slug="18b-trend-following-vs-mean-reversion">18B 课</LessonLink> 讲过的典型**负偏态**结构：已实现利润来自一格格小反弹，而风险悄悄堆在不断累积的未平仓库存里。

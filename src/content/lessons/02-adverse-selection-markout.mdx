@@ -15,16 +15,16 @@ rustChapterSlug: "r05-matching-simulator"
 rustChapterTitle: "R05：确定性撮合模拟器与 L2 排队模型"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import AdverseSelectionLab from '../../components/labs/AdverseSelectionLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 1. 金店老板的噩梦：刚按标价卖完金条，电视里就播报金价暴涨
 
-假设你在闹市区开了一家黄金回收与买卖店，这就是金融市场里的 <Term client:visible id="market-maker">做市商（Market Maker）</Term>。
+假设你在闹市区开了一家黄金回收与买卖店，这就是金融市场里的 <Term id="market-maker">做市商（Market Maker）</Term>。
 
-你的生意逻辑听起来稳赚不赔：同一时刻，门口挂两块牌子——**「500 元/克回收，502 元/克卖出」**。只要有人来卖、有人来买，一进一出稳稳赚取 `2 元` 的 <Term client:visible id="spread">买卖价差</Term>。
+你的生意逻辑听起来稳赚不赔：同一时刻，门口挂两块牌子——**「500 元/克回收，502 元/克卖出」**。只要有人来卖、有人来买，一进一出稳稳赚取 `2 元` 的 <Term id="spread">买卖价差</Term>。
 
 可有一天下午，怪事发生了：
 - 平时稀稀拉拉的柜台前，突然冲进来三个满头大汗的小伙子，二话不说按 `502 元` 把你店里所有金条一扫而空。
@@ -32,7 +32,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 那三个小伙子早就看手机知道了消息，专门趁你还没来得及改门口价格牌的那几秒钟，把你的便宜金条全抢走了。表面上你按自己定的“好价格”成交了，实际上每卖出一克就白白亏了 `13 元`！
 
-在交易世界里，这种<strong>“对方比你先知道行情变了，专挑你还没改价的瞬间和你成交”</strong>的现象，叫做 <Term client:visible id="adverse-selection">逆向选择（Adverse Selection）</Term>。
+在交易世界里，这种<strong>“对方比你先知道行情变了，专挑你还没改价的瞬间和你成交”</strong>的现象，叫做 <Term id="adverse-selection">逆向选择（Adverse Selection）</Term>。
 
 ---
 
@@ -52,7 +52,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 普通人复盘交易，只看**成交那一秒**：“哇，我挂的限价单成交了，还省了手续费，真棒！”
 
-但老练的交易员一定会多看一眼**成交之后的几秒到几分钟**——除了成交瞬间的 <Term client:visible id="effective-spread">有效价差</Term> 外，这个事后追踪盈亏的指标叫做 <Term client:visible id="markout">Markout（成交后盈亏）</Term>。记交易方向 `s`（买入为 `+1`，卖出为 `−1`）、成交价 `p_fill`、成交后间隔 `Δt` 时的市场中间价 `m(t + Δt)`，单份有符号 Markout 的计算公式非常简洁：
+但老练的交易员一定会多看一眼**成交之后的几秒到几分钟**——除了成交瞬间的 <Term id="effective-spread">有效价差</Term> 外，这个事后追踪盈亏的指标叫做 <Term id="markout">Markout（成交后盈亏）</Term>。记交易方向 `s`（买入为 `+1`，卖出为 `−1`）、成交价 `p_fill`、成交后间隔 `Δt` 时的市场中间价 `m(t + Δt)`，单份有符号 Markout 的计算公式非常简洁：
 
 `Markout(Δt) = s × [m(t + Δt) − p_fill]`
 
@@ -90,6 +90,6 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 4. 新手实盘避坑清单
 
-- **别迷信“挂限价单就能白捡便宜”**：用 <Term client:visible id="limit-order">限价单</Term> 确实能省下吃单滑点，但你接盘的往往是急着砸盘的人，一定要结合成交后的走势（Markout）看自己是不是一直在“接飞刀”。
+- **别迷信“挂限价单就能白捡便宜”**：用 <Term id="limit-order">限价单</Term> 确实能省下吃单滑点，但你接盘的往往是急着砸盘的人，一定要结合成交后的走势（Markout）看自己是不是一直在“接飞刀”。
 - **重大消息公布前先撤掉静止挂单**：比如财报发布、美联储议息或突发新闻前，别把挂单傻傻留在盘口上——你改价的手速永远拼不过专业机构，留下单子就等于给抢跑者发红包。
 - **成交太痛快时反而要警觉**：当你挂在偏离当前价的位置却被瞬间吃光，第一反应不是庆祝“捡漏了”，而是立刻检查是不是突发了重大利空或利好。下一篇 <LessonLink slug="03-order-types-twap-vwap">03 课</LessonLink>，我们来看大单拆成小单慢慢买究竟能不能省钱。

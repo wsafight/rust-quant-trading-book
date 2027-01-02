@@ -15,7 +15,7 @@ rustChapterSlug: "r07-hard-risk-engine"
 rustChapterTitle: "R07：独立硬风控、最坏敞口与 Kill Switch"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import WorstCaseRiskLab from '../../components/labs/WorstCaseRiskLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -31,10 +31,10 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 - 你给账户定死规矩：**最多只能拿 10 份货**；
 - 当前手里已经买到 **4 份**；
-- 盘口上还挂着 **3 份**没成交的买单，另外还有 **2 份**因为网络卡顿处于 <LessonLink slug="11-oms-state-machine">11 课 OMS</LessonLink> 讲过的 <Term client:visible id="uncertain-order">未知状态</Term> 的买单；
+- 盘口上还挂着 **3 份**没成交的买单，另外还有 **2 份**因为网络卡顿处于 <LessonLink slug="11-oms-state-machine">11 课 OMS</LessonLink> 讲过的 <Term id="uncertain-order">未知状态</Term> 的买单；
 - 如果风控只看“手里只有 4 份”，放行了你新下的 5 份买单——下一秒行情暴跌，把你挂着的 3 份、未知的 2 份和新下的 5 份**一口气全砸成交了**，你的持仓瞬间飙到 **14 份**，直接撞穿红线！
 
-所以，专业机构从不指望“策略自己乖乖守规矩”，而是在发单前设了一道完全独立的安检门：用 <Term client:visible id="worst-case-risk">最坏敞口（Worst-Case Risk）</Term> 算账，并且配上一颗随时能一巴掌拍下去的工厂级 <Term client:visible id="kill-switch">红色急停按钮（Kill Switch）</Term>。
+所以，专业机构从不指望“策略自己乖乖守规矩”，而是在发单前设了一道完全独立的安检门：用 <Term id="worst-case-risk">最坏敞口（Worst-Case Risk）</Term> 算账，并且配上一颗随时能一巴掌拍下去的工厂级 <Term id="kill-switch">红色急停按钮（Kill Switch）</Term>。
 
 ---
 
@@ -57,13 +57,13 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 专业的独立硬风控（Hard Risk）也是一样的逻辑。在任何一笔新订单发往交易所之前，它必须依次通过 **4 道“默认拒绝（只要有一项可疑就直接拦下）”的运行时铁门**，并由第 5 条组织架构铁律兜底：
 
 1. **第一道门：红色急停开关有没有被拍下？**
-   一旦触发 <Term client:visible id="kill-switch">Kill Switch 急停</Term>（比如单日亏超上限、程序异常、人工发现不对劲），所有新增风险请求一概无条件拦截，只允许「撤单」或**绝不反手的严格减仓单**。
+   一旦触发 <Term id="kill-switch">Kill Switch 急停</Term>（比如单日亏超上限、程序异常、人工发现不对劲），所有新增风险请求一概无条件拦截，只允许「撤单」或**绝不反手的严格减仓单**。
 2. **第二道门：你看到的行情还是新鲜的吗？**
    如果行情已经卡住好几秒没更新了，就像蒙着眼睛过马路——安检门必须立刻**拒绝自动化策略通道的一切新报价**，同时**继续放行撤单请求**，避免盘口残留的旧挂单沦为全市场逆向选择的活靶子。
 3. **第三道门：防乌龙指与失控发单（单笔上限 + 价格笼子 + 下单频率限制）**
    专门防胖手指和死循环 Bug：平时每次买 1 份，突然要买 100 份直接拦截；报单价偏离当前市场中间价过远（**价格笼子 Price Collar**）或 1 秒内狂发几十笔同向小单（**频率限制 Rate Limit**）同样当场拒收。
 4. **第四道门：算清楚「最坏情况」会不会超仓？**
-   <Term client:visible id="worst-case-risk">最坏敞口</Term> 有一条反直觉的铁律：**买卖两边的挂单 <Term client:visible id="exposure">风险敞口</Term> 绝不能互相抵消！**
+   <Term id="worst-case-risk">最坏敞口</Term> 有一条反直觉的铁律：**买卖两边的挂单 <Term id="exposure">风险敞口</Term> 绝不能互相抵消！**
    - 算「最坏多头」时，假设你所有挂着的买单、未知买单**全部成交**，而所有卖单**一个都没成交**；
    - 算「最坏空头」时，反过来假设所有卖单**全部成交**，而买单**一个都没成交**。
    先查原有两侧。若已超限，报警、撤单并对账；新单只有在同向在途单全部成交也不会反手的严格减仓情形下才可能放行。试把持仓改成 0，在途买 8、未知买 7，再卖 3：原有多头上界仍是 15，卖单反而可能开空。原有敞口合规时，本单导致越界则缩量（Resize）或拒绝（Reject）。

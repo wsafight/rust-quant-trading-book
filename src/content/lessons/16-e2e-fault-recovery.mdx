@@ -15,7 +15,7 @@ rustChapterSlug: "r14-e2e-boundaries"
 rustChapterTitle: "R14：全链路离线闭环与极端故障边界设计"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import E2eFaultRecoveryLab from '../../components/labs/E2eFaultRecoveryLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -30,10 +30,10 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 2. 动手体验：亲手注入断网与撤单超时，验证锁定拒单与三步恢复
 
-下面的交互演练台真实维护了系统运行模式、盘口状态、<Term client:visible id="uncertain-order">未知单（Uncertain）</Term> 敞口与三步核对闸门。按这个顺序动手试一遍：
+下面的交互演练台真实维护了系统运行模式、盘口状态、<Term id="uncertain-order">未知单（Uncertain）</Term> 敞口与三步核对闸门。按这个顺序动手试一遍：
 
 1. 点击 **「⚡ 注入断网与撤单超时」**——系统瞬间进入 `LOCKED`，盘口作废且遗留 2 手撤单超时未知单。
-2. 先点 **「发送探测单（+1 手）」** 验证锁定期间 <Term client:visible id="kill-switch">硬风控急停</Term> 坚决拒单；再故意试点一次 **「申请解锁恢复」**——亲眼看到在未核对完成前系统如何按 <Term client:visible id="fail-closed">Fail-Closed（默认关闭）</Term> 原则拒绝开闸！
+2. 先点 **「发送探测单（+1 手）」** 验证锁定期间 <Term id="kill-switch">硬风控急停</Term> 坚决拒单；再故意试点一次 **「申请解锁恢复」**——亲眼看到在未核对完成前系统如何按 <Term id="fail-closed">Fail-Closed（默认关闭）</Term> 原则拒绝开闸！
 3. 依次点击 **「① 查单补记终态」→「② 核对账户权益」→「③ 重建盘口快照」**，全部绿灯后再点 **「申请解锁恢复」** 并再次 **「发送探测单（+1 手）」** 完成闭环验收。
 
 <E2eFaultRecoveryLab client:visible />
@@ -42,9 +42,9 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 3. 重启恢复三步曲：先锁死增险，再按顺序清场
 
-1. **第一步：默认保持急停锁定**——程序重启后默认禁止一切新增风险，仅保留只读查询与 <Term client:visible id="reconciliation">对账</Term> 通道；网络重连成功绝不能自动解除急停。
+1. **第一步：默认保持急停锁定**——程序重启后默认禁止一切新增风险，仅保留只读查询与 <Term id="reconciliation">对账</Term> 通道；网络重连成功绝不能自动解除急停。
 2. **第二步：查明全部订单终态与账实余额**——按原始委托号向交易所查清每一笔在途单的成交、撤单状态与剩余挂单（务必区分策略委托与保护性止损单，不能无差别全撤）；补记全部遗漏成交后，把本地现金、持仓与费用同交易所对平。
-3. **第三步：确认行情连续且新鲜再人工解锁**——重拉最新全量快照、续接连续增量并核对心跳时间戳；核对期间若又收到新成交，必须折返第二步重新核账。只有本轮恢复的全部检查项通过，才允许人工解除 <Term client:visible id="kill-switch">急停</Term>。
+3. **第三步：确认行情连续且新鲜再人工解锁**——重拉最新全量快照、续接连续增量并核对心跳时间戳；核对期间若又收到新成交，必须折返第二步重新核账。只有本轮恢复的全部检查项通过，才允许人工解除 <Term id="kill-switch">急停</Term>。
 
 <PredictQuiz
   quizId="16"

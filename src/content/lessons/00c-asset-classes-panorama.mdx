@@ -16,7 +16,7 @@ rustChapterSlug: "r13-portfolio-and-options"
 rustChapterTitle: "R13：风险平价组合权重与 Black-Scholes Greeks"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import AssetClassesLab from '../../components/labs/AssetClassesLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -29,33 +29,33 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 | 风险层级 | 代表品种 | 你到底买了什么？ | 在量化交易里的角色 |
 | --- | --- | --- | --- |
-| **第 1 层：防守底仓** | <Term client:visible id="treasury-bond">国债</Term> | 把钱借给国家，定期收利息、到期还本金 | 无风险利率基准、股市暴跌时的**避险安全气囊** |
-| **第 2 层：稳健收息** | <Term client:visible id="dividend">红利股 / 红利指数</Term> | 挑一堆赚钱稳、舍得年年分现金的公司 | 经典**股息率因子策略**，靠分红对抗震荡市 |
-| **第 3 层：一篮子拼盘** | <Term client:visible id="fund-etf">基金与 ETF</Term> | 大家凑钱按规则买一篮子股/债，分散单只踩雷 | 量化最常用的**低成本现货载体**与跨市场套利标的 |
-| **第 4 层：放大镜** | <Term client:visible id="leverage">杠杆与衍生品</Term> | 借钱放大仓位（或买期货/永续/期权合约） | 提高资金利用率、做空对冲，但方向错了会**强制爆仓** |
+| **第 1 层：防守底仓** | <Term id="treasury-bond">国债</Term> | 把钱借给国家，定期收利息、到期还本金 | 无风险利率基准、股市暴跌时的**避险安全气囊** |
+| **第 2 层：稳健收息** | <Term id="dividend">红利股 / 红利指数</Term> | 挑一堆赚钱稳、舍得年年分现金的公司 | 经典**股息率因子策略**，靠分红对抗震荡市 |
+| **第 3 层：一篮子拼盘** | <Term id="fund-etf">基金与 ETF</Term> | 大家凑钱按规则买一篮子股/债，分散单只踩雷 | 量化最常用的**低成本现货载体**与跨市场套利标的 |
+| **第 4 层：放大镜** | <Term id="leverage">杠杆与衍生品</Term> | 借钱放大仓位（或买期货/永续/期权合约） | 提高资金利用率、做空对冲，但方向错了会**强制爆仓** |
 
 ---
 
 ## 2. 逐个拆解：它们到底怎么赚钱，又怕什么？
 
 ### ① 国债：国家打的“官方欠条”
-买 <Term client:visible id="treasury-bond">国债</Term>，本质上不是买公司股份，而是**借钱给国家**。
+买 <Term id="treasury-bond">国债</Term>，本质上不是买公司股份，而是**借钱给国家**。
 - **怎么赚钱**：一是持有期间按约定收票面利息（贴现国债则按折价到期兑付，中长期附息国债常见半年或按年付息）；二是当市场降息或股市大跌、大家避险时，老国债价格会上涨。
 - **隐藏风险**：**国债（尤其是 10 年、30 年长期国债）并不是无波动保本工具**——一旦遇上通胀抬头或加息周期，老国债价格同样会出现明显回撤（我们在 <LessonLink slug="05d-interest-rates-asset-pricing">05D 课</LessonLink> 用「久期」细讲）。
 - **为什么量化离不开它**：评估策略的夏普比率（<LessonLink slug="06d-performance-ratios">06D 课</LessonLink>）要先扣除无风险基准收益；在 <LessonLink slug="19-multi-strategy-correlation-risk-parity">19 课</LessonLink> 的多策略组合里，国债常用于对冲权益尾部风险。
 
 ### ② 红利：靠稳健盈利与现金分红穿越周期
-买普通成长股，往往赌的是“公司以后规模翻倍、股价暴涨”；而买 <Term client:visible id="dividend">红利（高股息资产）</Term>，看重的是公司盈利稳定、现金流充沛且持续分红（例如年股息率 4%~6%）。
+买普通成长股，往往赌的是“公司以后规模翻倍、股价暴涨”；而买 <Term id="dividend">红利（高股息资产）</Term>，看重的是公司盈利稳定、现金流充沛且持续分红（例如年股息率 4%~6%）。
 - **分红不是额外收益**：假定只有现金分红，除息前收盘 10 元、每股分 0.5 元，除息参考价为 9.5 元。实际成交价由市场形成，除息日也未必是现金发放日。回测要区分分红权益与可用现金，并按投资者身份、交易渠道和适用日期核对税务规则。本例不计税，也不假设一定填权。
 - **隐藏坑点**：如果一家公司基本面恶化，表面股息率虽高，但股价大跌且无力填权，分红根本补不回本金损失（圈内叫“高息陷阱”）。因此更稳妥的做法通常是买一篮子**红利指数 / 红利 ETF**。
 
 ### ③ 基金与 ETF：别把鸡蛋放进一只股票的篮子
-单买一家公司的股票，哪怕基本面再好，也可能遇到突发黑天鹅。**<Term client:visible id="fund-etf">基金</Term>** 就是把大家的钱凑一起，按规则买几十上百只股票或债券：
+单买一家公司的股票，哪怕基本面再好，也可能遇到突发黑天鹅。**<Term id="fund-etf">基金</Term>** 就是把大家的钱凑一起，按规则买几十上百只股票或债券：
 - **场外公募基金**：每天收盘后按净值申购赎回一次，适合长期定投，但盘中不能随时按秒交易。
 - **ETF（交易所交易基金）**：可在交易所盘口**像普通股票一样按秒实时撮合**（有买一卖一和订单簿深度），主流是追踪沪深 300、红利、国债等指数的被动型 ETF，海外市场也有规模庞大的主动管理型 ETF。它们是量化程序最常用的低成本现货载体。
 
 ### ④ 杠杆：不是独立资产，而是“风险放大器”
-我们在 <LessonLink slug="00b-trading-language-basics">00B</LessonLink> 算过账：<Term client:visible id="leverage">杠杆</Term> 本身不创造价值，只是借钱放大波动。
+我们在 <LessonLink slug="00b-trading-language-basics">00B</LessonLink> 算过账：<Term id="leverage">杠杆</Term> 本身不创造价值，只是借钱放大波动。
 - 把 **国债、红利、宽基 ETF** 放在现货账户，哪怕短期跌 20%，只要标的没退市，你拿得住就能等它修复、还能继续收息收红利；
 - 一旦加上 5 倍、10 倍杠杆，同样跌 20%，**还没等到行情反弹，账户就已经被强平归零了**。
 

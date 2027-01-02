@@ -18,7 +18,7 @@ quantLessonTitle: "15：平时网速很快，为什么暴跌那天软件直接�
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 
 ## 1. 工程痛点：无界通道与缺省超时为何在暴跌中拖垮内存？
 
@@ -28,7 +28,7 @@ import Term from '../../components/ui/Term';
 2. **把本地超时当成“交易所没收到”**：用 `tokio::time::timeout` 等下单回报超时后，很多代码直接认为“订单失败了，赶紧再下一单”。但 `timeout` 只表示**本地等待窗口到期**，请求可能已经在交易所撮合成交，盲目重发就是双倍开仓事故。
 3. **跨任务借用编译不过或数据共享失控**：在 `tokio::spawn` 中试图借用栈上局部变量，或者把整本大状态用锁到处传，导致异步调度器被阻塞，P99 延迟直线飙升。
 
-高可靠异步管线的核心纪律是：**通道必须<Term client:visible id="queue-capacity">有界</Term>（显式<Term client:visible id="backpressure">背压</Term>策略）**、**超时必须转为 <Term client:visible id="uncertain-order">Uncertain 风险态</Term>**、**跨任务只传递拥有所有权的轻量消息**。同时也要认清 Tokio 的工程适用边界：工作窃取（work-stealing）异步运行时非常适合 I/O 密集的交易所网关、风控/对账控制面以及中低频策略管线；但在微秒/纳秒级超低延迟撮合热路径上，业界通常会避开通用异步调度器，改用绑核忙轮询（pinned busy-poll）线程、无锁 SPSC 环形缓冲区与内核旁路网络栈。
+高可靠异步管线的核心纪律是：**通道必须<Term id="queue-capacity">有界</Term>（显式<Term id="backpressure">背压</Term>策略）**、**超时必须转为 <Term id="uncertain-order">Uncertain 风险态</Term>**、**跨任务只传递拥有所有权的轻量消息**。同时也要认清 Tokio 的工程适用边界：工作窃取（work-stealing）异步运行时非常适合 I/O 密集的交易所网关、风控/对账控制面以及中低频策略管线；但在微秒/纳秒级超低延迟撮合热路径上，业界通常会避开通用异步调度器，改用绑核忙轮询（pinned busy-poll）线程、无锁 SPSC 环形缓冲区与内核旁路网络栈。
 
 ## 2. 核心 Rust 设计与在线语法点读
 

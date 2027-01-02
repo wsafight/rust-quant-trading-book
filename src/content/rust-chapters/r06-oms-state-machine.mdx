@@ -18,7 +18,7 @@ quantLessonTitle: "11：点了下单转圈圈，千万别连点两次！"
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 
 ## 1. 工程痛点：乱序回报与超时重发为何让订单失控？
 
@@ -26,7 +26,7 @@ import Term from '../../components/ui/Term';
 
 1. **成交回报比挂单确认（Ack）先到**：许多交易所的撮合通道和网关通道分离，你的订单刚发出还在 `PendingNew`，还没收到 `Ack`，就已经收到了一笔 `Fill`。如果状态机死板地拒绝“未确认订单的成交”，账本就会漏单！
 2. **迟到的撤单拒绝把终态改回活跃态**：订单已经全部成交进入 `Filled` 终态，20 毫秒后才飘来一条早先发出的 `Ack` 或 `CancelReject`。如果直接覆盖状态字段，死单复活，策略或风控会对着已经结束的订单继续撤单或重复扣额度。
-3. **下单超时后直接当成“失败”重发**：发出订单后 3 秒没回音，并不代表交易所没收到——可能只是回包丢了。此时贸然判为失败并重下第二单，一旦两笔都成交就是灾难性双倍持仓。正确做法是转入 **<Term client:visible id="uncertain-order">Uncertain（未知风险锁）</Term>**，在人工或对账查询确认前，风控必须按最坏情况计入敞口。
+3. **下单超时后直接当成“失败”重发**：发出订单后 3 秒没回音，并不代表交易所没收到——可能只是回包丢了。此时贸然判为失败并重下第二单，一旦两笔都成交就是灾难性双倍持仓。正确做法是转入 **<Term id="uncertain-order">Uncertain（未知风险锁）</Term>**，在人工或对账查询确认前，风控必须按最坏情况计入敞口。
 
 ---
 
@@ -38,8 +38,8 @@ Rust 的带数据枚举（Algebraic Data Types）配合编译器强制的 `match
 <summary>架构取舍：教学版 enum + Move 与配套源码 code/src/oms.rs 的区别</summary>
 
 - **为什么生产 `code/src/oms.rs` 用扁平 `struct Order` + `&mut self`？** 教学版 `apply(self, event) -> Result<Self, _>` 适合展示编译期穷尽匹配与 Move 语义，但在报错时会消耗原状态；生产 `Order` 内含 `HashMap<ExecutionKey, QtyLots>` 去重表，热路径绝不能为了防脏包而每次 `.clone()`。因此配套源码改用先只读校验、通过后再原子修改的零拷贝 `Order::apply_event(&mut self, event)`（出错时原订单毫发无损），拆出 `OrderStatus`、`cancel_pending` 与 `uncertain_origin` 字段，末尾以 `_ => Err(IllegalTransition)` 拦截非法转移并配合 `trading_boundaries.rs` 边界测试回归兜底。
-- **关键语义差异：`Cancelled` 后收到迟到成交的处理**：上方教学版对 `(Canceled, Fill)` 直接返回 `Err` 交给外层对账；而配套源码 `code/src/oms.rs`（以及 `trading_boundaries.rs` 的 `cancelled_late_fill_that_completes_order_becomes_filled`）选择**在 OMS 内直接记账吸收 `Cancelled` 后的合法迟到成交**——若仍为部分成交则保留 `Cancelled` 状态并累加 `filled_qty`，若迟到成交恰好把订单全部填满（`filled_qty == total_qty`）则会把终态晋升改写为 `Filled`！这是生产中按最终权威 <Term client:visible id="cumulative-fill">CumQty</Term> 收敛乱序回报的常见策略。
-- **生产版补齐的事件与拼写**：完整工程采用英式 `Cancelled`，额外支持 <Term client:visible id="execution-key">ExecutionKey</Term> 幂等/冲突检测、`PendingCancel`、`CancelReject` 以及权威 REST 查单解锁事件 `ReconcileWorking`（即便 `CancelReject` 丢包也能清除陈旧 `cancel_pending` 解锁 `Uncertain`）；撤单后迟到成交由 `code/src/execution.rs` 的 `reconcile_late_fill` 同步补记父单额度。
+- **关键语义差异：`Cancelled` 后收到迟到成交的处理**：上方教学版对 `(Canceled, Fill)` 直接返回 `Err` 交给外层对账；而配套源码 `code/src/oms.rs`（以及 `trading_boundaries.rs` 的 `cancelled_late_fill_that_completes_order_becomes_filled`）选择**在 OMS 内直接记账吸收 `Cancelled` 后的合法迟到成交**——若仍为部分成交则保留 `Cancelled` 状态并累加 `filled_qty`，若迟到成交恰好把订单全部填满（`filled_qty == total_qty`）则会把终态晋升改写为 `Filled`！这是生产中按最终权威 <Term id="cumulative-fill">CumQty</Term> 收敛乱序回报的常见策略。
+- **生产版补齐的事件与拼写**：完整工程采用英式 `Cancelled`，额外支持 <Term id="execution-key">ExecutionKey</Term> 幂等/冲突检测、`PendingCancel`、`CancelReject` 以及权威 REST 查单解锁事件 `ReconcileWorking`（即便 `CancelReject` 丢包也能清除陈旧 `cancel_pending` 解锁 `Uncertain`）；撤单后迟到成交由 `code/src/execution.rs` 的 `reconcile_late_fill` 同步补记父单额度。
 
 </details>
 

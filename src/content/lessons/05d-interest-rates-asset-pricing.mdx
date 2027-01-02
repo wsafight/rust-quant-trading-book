@@ -15,7 +15,7 @@ rustChapterSlug: "r13-portfolio-and-options"
 rustChapterTitle: "R13：风险平价组合权重与 Black-Scholes Greeks"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import RateGravityLab from '../../components/labs/RateGravityLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -30,7 +30,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 - 如果银行无风险存款利率只有 **1%**，你存 `90.5` 块钱 10 年后才变成 100 块，所以这张欠条今天值 **`90.5` 元**；
 - 如果央行疯狂加息，无风险利率飙到 **6%**，你存 `55.8` 块钱 10 年后就能拿 100 块——**那张一模一样的欠条，今天瞬间只值 `55.8` 元**！
 
-这就是 **<Term client:visible id="discount-rate">无风险利率与折现率</Term>** 的威力：**利率越高，未来的钱折回到今天就越不值钱**；反过来，降息就像把地心引力关小，几乎所有长期资产的估值都会一起往上飘。
+这就是 **<Term id="discount-rate">无风险利率与折现率</Term>** 的威力：**利率越高，未来的钱折回到今天就越不值钱**；反过来，降息就像把地心引力关小，几乎所有长期资产的估值都会一起往上飘。
 
 ---
 
@@ -47,13 +47,13 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 3. 记住「久期」这个词，你看新闻的格局立刻不一样
 
-金融里把资产对利率变化的敏感度，叫做 **<Term client:visible id="bond-duration">久期（Duration）</Term>**——其中 **麦考利久期（Macaulay Duration）** 定义为 **“各期现金流按现值加权的平均回收年限”**（区别于简单的静态回本年限），而在估算债券价格涨跌幅时严格对应的是 **修正久期（Modified Duration）**：
+金融里把资产对利率变化的敏感度，叫做 **<Term id="bond-duration">久期（Duration）</Term>**——其中 **麦考利久期（Macaulay Duration）** 定义为 **“各期现金流按现值加权的平均回收年限”**（区别于简单的静态回本年限），而在估算债券价格涨跌幅时严格对应的是 **修正久期（Modified Duration）**：
 
 1. **现金 / 货币基金（久期 ≈ 0）**：随时能取，几乎不受价格波动影响；加息时利息反而涨。
-2. **长期 <Term client:visible id="treasury-bond">国债</Term>（久期 ≈ 8~20 年）**：
+2. **长期 <Term id="treasury-bond">国债</Term>（久期 ≈ 8~20 年）**：
    - **麦考利久期与修正久期**：前面“10 年后一次性还 100 元”的零息欠条麦考利久期恰好等于 10 年；真实 10 年期附息国债中途每半年/每年派息，现值加权回收年限缩短到约 `8.5 年`。记到期收益率为 `y`、每年付息次数为 `k`，则修正久期 `D_mod = D_mac / (1 + y/k)`——在 3% 左右基准利率下与麦考利久期很接近（本台示例取 `D_mod ≈ 8.5`），按一阶线性估算，利率每变 `1 个百分点`，债价约反向变动 `8.5%`。
    - <strong>二阶凸性修正</strong>：真实债价还带有二阶<strong>凸性（Convexity）</strong>项 `ΔP/P ≈ −D_mod·Δy + ½·C·(Δy)²`。取 `D_mod = 8.5, C = 70`，因 `½ × 70 × (1%)² = 0.35%`，按百分点变动 `Δr = 100·Δy` 写即 `−8.5 × Δr + 0.35 × Δr²`：因此利率从 `3.0%` 升 `+2.5` 个百分点至 `5.5%` 时，估算跌幅约 `−19.1%` 而非线性外推的 `−21.25%`。30 年期超长国债波动甚至堪比股票，高位买长债遇到加息同样会两位数回撤。
-3. **<Term client:visible id="dividend">红利股</Term> vs 高成长科技股与加密资产**：
+3. **<Term id="dividend">红利股</Term> vs 高成长科技股与加密资产**：
    - 红利公司近期现金分红占比更高，且名义盈利常随通胀有一定缓冲，相对高估值成长股久期更短、加息周期更抗跌（注意：永续股票的纯折现久期本身并不短于国债，抗跌主要来自相对久期优势与分子端盈利支撑）；
    - 高成长科技股利润大头在 5~10 年后，隐含久期极长，利率一抬头估值杀得最狠；
    - <strong>加密资产（如 BTC 等）</strong>通常不产生票息或现金流，既缺乏近端现金流缓冲，又高度依赖美元全球流动性与风险偏好——暴力加息抬高了持有无息资产的机会成本并抽走流动性，因此常与高久期科技股同步承压。

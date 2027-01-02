@@ -13,7 +13,7 @@ rustChapterTitle: "R13：风险平价组合权重与 Black-Scholes Greeks"
 optional: true
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import CallSpreadLab from '../../components/labs/CallSpreadLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -37,7 +37,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 3. 到期折线之外的 3 个实盘边界
 
-1. **到期图不等于到期前的实时盈亏**：在到期日之前，两腿仍各自携带时间价值与不同的隐含波动率（波动率微笑/偏斜），真实市价曲线是一条平滑的 S 型曲线。离到期尚远或标的远离两执行价时，两腿的 <Term client:visible id="greeks">Delta / Gamma / Vega</Term> 会大幅相互抵消；**但若临近到期且标的价格停在买入执行价 `K₁=100` 附近，买腿正 Gamma 会剧烈飙升；反过来若停在卖出执行价 `K₂=110` 附近，卖腿负 Gamma 会剧烈飙升而实值买腿 Gamma 趋近于 0，此时组合局部对冲难度与单腿裸卖平值看涨期权无异**。
+1. **到期图不等于到期前的实时盈亏**：在到期日之前，两腿仍各自携带时间价值与不同的隐含波动率（波动率微笑/偏斜），真实市价曲线是一条平滑的 S 型曲线。离到期尚远或标的远离两执行价时，两腿的 <Term id="greeks">Delta / Gamma / Vega</Term> 会大幅相互抵消；**但若临近到期且标的价格停在买入执行价 `K₁=100` 附近，买腿正 Gamma 会剧烈飙升；反过来若停在卖出执行价 `K₂=110` 附近，卖腿负 Gamma 会剧烈飙升而实值买腿 Gamma 趋近于 0，此时组合局部对冲难度与单腿裸卖平值看涨期权无异**。
 2. **严防“单腿成交”打破风险封顶**：价差组合只有在两腿同时成交后才锁死上下边界；如果只买进或只卖出了其中一条腿，账户就暴露在裸期权风险下（类似 <LessonLink slug="18-pairs-trading-cross-exchange-arb">18 课的单腿风险</LessonLink>）。
 3. **到期交割与指派风险**：本例忽略了保证金占用、双边手续费、合约乘数以及美式期权可能提前被行权指派的摩擦。
 

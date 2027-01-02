@@ -16,7 +16,7 @@ rustChapterTitle: "R10：Tokio 异步管线、有界背压与超时边界"
 optional: true
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import BackpressureLatencyLab from '../../components/labs/BackpressureLatencyLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -31,10 +31,10 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 - 平时市场风平浪静，每秒只跳 200 次价格，你的交易软件流畅得像丝绸；
 - 突然一条重磅新闻砸下来，全市场同时抢跑，每秒涌进来 **20,000 条**行情更新！
-- 如果软件把这 20,000 条旧报价全都老老实实排成长队，一条一条慢慢消化——结果就是软件内存爆满、直接卡死，或者你屏幕上看到的 <Term client:visible id="order-book">订单簿</Term> 其实是 **3 秒前的老黄历**！
-- 你对着 3 秒前的价格疯狂下单，实际上早就被手快的对手盘收割，承受巨大的 <Term client:visible id="slippage">滑点</Term> 和 <Term client:visible id="adverse-selection">逆向选择</Term> 亏损。
+- 如果软件把这 20,000 条旧报价全都老老实实排成长队，一条一条慢慢消化——结果就是软件内存爆满、直接卡死，或者你屏幕上看到的 <Term id="order-book">订单簿</Term> 其实是 **3 秒前的老黄历**！
+- 你对着 3 秒前的价格疯狂下单，实际上早就被手快的对手盘收割，承受巨大的 <Term id="slippage">滑点</Term> 和 <Term id="adverse-selection">逆向选择</Term> 亏损。
 
-这就是为什么行内人从不吹嘘“平均延迟多快”，而是死死盯住 <Term client:visible id="p99-latency">P99 长尾延迟</Term>——也就是**最慢的那 1% 极端时刻，你的系统到底卡了多久**。
+这就是为什么行内人从不吹嘘“平均延迟多快”，而是死死盯住 <Term id="p99-latency">P99 长尾延迟</Term>——也就是**最慢的那 1% 极端时刻，你的系统到底卡了多久**。
 
 ---
 
@@ -43,7 +43,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 在下面的模拟器里，你可以亲手制造一场“暴跌日行情洪峰”，对比三种不同的排队管理方式：
 
 1. 先保持在 **「无界队列（FIFO）」** 模式（默认洪峰 `4,000` 已高于消费上限 `2,500`），先把洪峰调回 `2,000` 观察正常个位数毫秒延迟，再一路拉高到超过吞吐上限——看队列积压量和 P99 延迟是怎么像滚雪球一样飙升并埋下内存耗尽（OOM）隐患的。
-2. 依次切换到 **「有界阻塞（<Term client:visible id="backpressure">反压 / 背压</Term>）」**（<Term client:visible id="queue-capacity">有界队列容量</Term>在 64 条处封顶、不丢消息但反压上游，注意卡片 P50 与 P99 均按端到端边界统计）与 **「丢旧保新（L1 Latest-Only）」**（队列封顶 16 条，牺牲过期旧帧在默认吞吐下把 P99 压回个位数毫秒）——对比三种机制的代价。
+2. 依次切换到 **「有界阻塞（<Term id="backpressure">反压 / 背压</Term>）」**（<Term id="queue-capacity">有界队列容量</Term>在 64 条处封顶、不丢消息但反压上游，注意卡片 P50 与 P99 均按端到端边界统计）与 **「丢旧保新（L1 Latest-Only）」**（队列封顶 16 条，牺牲过期旧帧在默认吞吐下把 P99 压回个位数毫秒）——对比三种机制的代价。
 3. 切回 **「无界队列」** 并把 **行情洪峰速率** 调到接近 **策略线程吞吐上限**（比如 `2,250–2,400`，负载 90%–96%）——即使平均速率尚未超过处理上限，也会看到排队论里经典的“冰球杆”延迟陡增与瞬时积压。
 
 <BackpressureLatencyLab client:visible />

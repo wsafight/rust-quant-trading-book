@@ -14,7 +14,7 @@ quantLessonTitle: "00A：用菜市场看懂交易所与订单簿"
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 
 ## 从一次报错认识 Cargo
 
@@ -28,7 +28,7 @@ import Term from '../../components/ui/Term';
 
 传 `&[i64]` 只借出只读视图，不移动原向量。同一份数据可以有多个共享借用，或一个独占的可变借用，不能同时兼有。共享借用结束后，原所有者才能再修改向量；如果函数返回的引用还在使用，借用可能持续到函数返回之后。
 
-假设采集器持有 `Vec<i64>`，研究函数只需看最后一个价格。传 `&[i64]` 只借用不移动，返回后采集器仍能 `tape.push(...)`。对空输入，直接下标索引会 panic；返回 `Result` 能让调用方选择等待、记录或停机（落实 <Term client:visible id="fail-closed">Fail-Closed</Term> 边界）。这里把坏价格与暂时缺数据分开，后续 R01 再把 <Term client:visible id="tick-size">最小价格变动单位（Tick）</Term> 合法性放进类型。
+假设采集器持有 `Vec<i64>`，研究函数只需看最后一个价格。传 `&[i64]` 只借用不移动，返回后采集器仍能 `tape.push(...)`。对空输入，直接下标索引会 panic；返回 `Result` 能让调用方选择等待、记录或停机（落实 <Term id="fail-closed">Fail-Closed</Term> 边界）。这里把坏价格与暂时缺数据分开，后续 R01 再把 <Term id="tick-size">最小价格变动单位（Tick）</Term> 合法性放进类型。
 
 ## 代码点读：借用切片
 

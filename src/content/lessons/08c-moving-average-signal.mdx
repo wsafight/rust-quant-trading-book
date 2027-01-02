@@ -12,7 +12,7 @@ rustChapterSlug: "r16-rolling-indicators"
 rustChapterTitle: "R16：滚动窗口：SMA、EMA 和标准差"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import MovingAverageLab from '../../components/labs/MovingAverageLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -21,10 +21,10 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 很多初学者眼里的“策略”只是一句模糊口号：“跌多了就买、势头强就拿。”但在量化研究里，任何想法必须先翻译成**不留歧义的明确规则**，才能在历史数据上接受检验。
 
-我们拿最经典的 <Term client:visible id="moving-average">双均线</Term> 作为全书第一套完整规则：
+我们拿最经典的 <Term id="moving-average">双均线</Term> 作为全书第一套完整规则：
 - **核心假设**：当短期均价强于近期均价时，上涨势头更可能延续；
 - **参数与仓位规则**：快线取 `2 日`、慢线取 `5 日`；当快线**严格大于**慢线时，目标仓位为 `1 手`，其余情况（小于或相等）均为 `0 手`；只做多、不加杠杆，对比基准是零利率现金；
-- **<Term client:visible id="warmup">预热期</Term> 与时间对齐**：前 4 天还凑不齐 5 日慢线（预热期），不允许下单。假设前 5 日收盘价为 `100、99、98、101、104`：第 5 日收盘后算出快线 `(101 + 104) ÷ 2 = 102.5`、慢线 `502 ÷ 5 = 100.4`，触发做多信号。由于教学数据只有日收盘价，**本例约定在第 6 日收盘执行买入**（注意对 2/5 日这种超短均线，拖到次日收盘会带来明显执行滞后，实盘若有开盘价最早可在第 6 日开盘或集合竞价执行），绝不能把第 5 日的涨幅算成策略收益，否则就会踩进后文 <LessonLink slug="08-event-driven-backtest-models">08 课</LessonLink> 将详拆的 <Term client:visible id="look-ahead">前视偏差（未来函数）</Term> 错误。
+- **<Term id="warmup">预热期</Term> 与时间对齐**：前 4 天还凑不齐 5 日慢线（预热期），不允许下单。假设前 5 日收盘价为 `100、99、98、101、104`：第 5 日收盘后算出快线 `(101 + 104) ÷ 2 = 102.5`、慢线 `502 ÷ 5 = 100.4`，触发做多信号。由于教学数据只有日收盘价，**本例约定在第 6 日收盘执行买入**（注意对 2/5 日这种超短均线，拖到次日收盘会带来明显执行滞后，实盘若有开盘价最早可在第 6 日开盘或集合竞价执行），绝不能把第 5 日的涨幅算成策略收益，否则就会踩进后文 <LessonLink slug="08-event-driven-backtest-models">08 课</LessonLink> 将详拆的 <Term id="look-ahead">前视偏差（未来函数）</Term> 错误。
 
 ## 2. 动手体验：让信号反转，并观察「目标仓位」和「下单动作」的区别
 

@@ -12,21 +12,21 @@ rustChapterSlug: "r17-strategy-interface"
 rustChapterTitle: "R17：策略接口：信号、目标仓位与订单"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import FreezeRuleLab from '../../components/labs/FreezeRuleLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 1. 一份能交给同伴完整复算的冻结规则
 
-从本课开始，我们将用最后六课走完一套端到端量化研究工作流：围绕同一份手工编写的 24 日收盘序列，把在 <LessonLink slug="08c-moving-average-signal">08C 课</LessonLink> 学过的 <Term client:visible id="moving-average">双均线</Term> 想法落地成一份可复核的策略报告。
+从本课开始，我们将用最后六课走完一套端到端量化研究工作流：围绕同一份手工编写的 24 日收盘序列，把在 <LessonLink slug="08c-moving-average-signal">08C 课</LessonLink> 学过的 <Term id="moving-average">双均线</Term> 想法落地成一份可复核的策略报告。
 
 > **为什么特意选用一套简单规则而非“炫技模型”？** 本阶段训练的是科研与工程纪律，不是寻找历史暴利参数的比赛——哪怕策略在样本外输给现金，只要流程零作弊、账目严丝合缝，27 课完全允许（且鼓励）交出一份诚实的“不支持原假设”报告。
 
 本次研究的冻结契约如下：
 - **资金与仓位约束**：初始资金 `1,000` 元，空仓不计息，最多持 `1` 手，不做空、不借钱、不追加本金。对比基准是零利率现金。
 - **信号规则**：以第 `t` 日收盘及之前的价格计算 2 日快线与 5 日慢线。历史不足 5 日或两线相等时目标仓位为 `0`，快线严格大于慢线时为 `1`。
-- **执行与成本**：第 `t` 日收盘产生信号，一律在第 **`t + 1` 日收盘**成交，每边总成本固定 `10` <Term client:visible id="bps">bps</Term>。持仓不变不收费；期末按收盘价估值，不虚构额外成交。
+- **执行与成本**：第 `t` 日收盘产生信号，一律在第 **`t + 1` 日收盘**成交，每边总成本固定 `10` <Term id="bps">bps</Term>。持仓不变不收费；期末按收盘价估值，不虚构额外成交。
 - **样本切分**：第 1–12 日为开发段；第 13–24 日为保留验证段，直接延续第 12 日末的真实持仓与现金（不重注资）。若保留验证段相对现金净收益不为正，则本段未支持假设。
 
 <details>

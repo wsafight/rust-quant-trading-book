@@ -12,7 +12,7 @@ rustChapterSlug: "r19-performance"
 rustChapterTitle: "R19：绩效归因：成本、回撤和样本长度"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import PerformanceRatiosLab from '../../components/labs/PerformanceRatiosLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -21,9 +21,9 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 光说“这个策略一年赚了 12%”完全不够——是一路稳稳爬坡赚的，还是先腰斩再反弹碰巧赚的？专业绩效报告用三个经典比率分别度量不同维度的风险（下例假设无出入金、月收益已扣费，且无风险利率和最低可接受收益均先取 `0`，实盘评估时须先按 <LessonLink slug="05d-interest-rates-asset-pricing">05D 课</LessonLink> 减去无风险利率）：
 
-- **<Term client:visible id="sharpe">夏普比率（Sharpe）</Term>**：分子为月均超额收益（`月均收益 − r_f`），分母为月度**超额收益样本标准差**（自由度 `n − 1`；当无风险利率按常数计入时等于总收益标准差），再乘 `√12` 年化。优点是通用，缺点是把“超预期大涨”和“暴跌”一视同仁当作波动惩罚。
-- **<Term client:visible id="sortino">Sortino 比率</Term>**：分子为超越最低可接受收益（`MAR`）的平均超额收益（`月均收益 − MAR`，注意它与夏普分子的 `r_f` 概念不同，本例因同取 `0` 而数值重合）；分母只惩罚低于 `MAR` 的下行月份——按 Sortino & Price 原定义，通用<Term client:visible id="downside-deviation">下行偏差</Term>为 `√[ (1/n) × Σ min(rᵢ − MAR, 0)² ]`（采用全样本 `1/n` 而非 `n − 1`，且 `MAR = 0` 时正收益置零但仍保留在总期数 `n` 中），再按 `√12` 年化。
-- **<Term client:visible id="calmar">Calmar 比率</Term>**：用<Term client:visible id="cagr">年化复合收益（CAGR）</Term>除以 <Term client:visible id="drawdown">最大回撤</Term> 绝对值（行业惯例常采用 **36 个月 / 3 年** 滚动窗口，本例仅 12 个月，须显式标明为单年口径）。需注意按月末净值采样的最大回撤会漏掉月内更深的盘中低谷。
+- **<Term id="sharpe">夏普比率（Sharpe）</Term>**：分子为月均超额收益（`月均收益 − r_f`），分母为月度**超额收益样本标准差**（自由度 `n − 1`；当无风险利率按常数计入时等于总收益标准差），再乘 `√12` 年化。优点是通用，缺点是把“超预期大涨”和“暴跌”一视同仁当作波动惩罚。
+- **<Term id="sortino">Sortino 比率</Term>**：分子为超越最低可接受收益（`MAR`）的平均超额收益（`月均收益 − MAR`，注意它与夏普分子的 `r_f` 概念不同，本例因同取 `0` 而数值重合）；分母只惩罚低于 `MAR` 的下行月份——按 Sortino & Price 原定义，通用<Term id="downside-deviation">下行偏差</Term>为 `√[ (1/n) × Σ min(rᵢ − MAR, 0)² ]`（采用全样本 `1/n` 而非 `n − 1`，且 `MAR = 0` 时正收益置零但仍保留在总期数 `n` 中），再按 `√12` 年化。
+- **<Term id="calmar">Calmar 比率</Term>**：用<Term id="cagr">年化复合收益（CAGR）</Term>除以 <Term id="drawdown">最大回撤</Term> 绝对值（行业惯例常采用 **36 个月 / 3 年** 滚动窗口，本例仅 12 个月，须显式标明为单年口径）。需注意按月末净值采样的最大回撤会漏掉月内更深的盘中低谷。
 
 ## 2. 动手体验：把一次亏损集中到一个月
 

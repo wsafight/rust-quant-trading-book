@@ -15,7 +15,7 @@ rustChapterSlug: "r01-domain-modeling"
 rustChapterTitle: "R01：强类型领域建模与零浮点刻度"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import VolatilityDragLab from '../../components/labs/VolatilityDragLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -30,7 +30,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 `(1 + Lu) × (1 − Lu/(1+u)) = 1 − L(L−1)u²/(1+u)`。
 
-只要两天内净值保持正数，这就给出了该路径下的 <Term client:visible id="volatility-drag">波动率拖累</Term>。推广到持有时长为 `T`（年）、标的年化波动率为 `σ` 的连续波动行情，按 Itô 引理 / 二阶泰勒展开，严格成立的是**对数复合收益近似**：
+只要两天内净值保持正数，这就给出了该路径下的 <Term id="volatility-drag">波动率拖累</Term>。推广到持有时长为 `T`（年）、标的年化波动率为 `σ` 的连续波动行情，按 Itô 引理 / 二阶泰勒展开，严格成立的是**对数复合收益近似**：
 
 `ln(V_T / V_0) ≈ L · ln(S_T / S_0) − ½ L(L − 1) σ² T`
 
@@ -39,13 +39,13 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 ## 2. 分开做两个实验
 
 1. 把第一天涨幅从默认 `4%` 调到 `2%` 再提到 `6%`，第二天按 `−u/(1+u)` 精确回落回原点。比较同样 120 天后，1 倍、2 倍和 3 倍产品净值的差异。
-2. 切到期货实验，把默认的 `1.5%` 升水调到 `1.8%`（假设每月初远月比现货高 1.8%，月底收敛到不变的现货价）。先估算年末净值，再把升水改成负值体验 <Term client:visible id="backwardation">贴水（Backwardation）</Term>。
+2. 切到期货实验，把默认的 `1.5%` 升水调到 `1.8%`（假设每月初远月比现货高 1.8%，月底收敛到不变的现货价）。先估算年末净值，再把升水改成负值体验 <Term id="backwardation">贴水（Backwardation）</Term>。
 
 <VolatilityDragLab client:visible />
 
 ## 3. 远月更贵，不等于换仓时扣了手续费
 
-现货和临近交割的合约都是 100，下一张合约报价 102。这个例子里的 <Term client:visible id="contango-roll">升水</Term> 是两份报价之差。平旧仓、开新仓不等于当场损失 2。若新合约后来跌到 100，持有期间每单位才亏 2；如果它涨到 105，每单位反而赚 3。
+现货和临近交割的合约都是 100，下一张合约报价 102。这个例子里的 <Term id="contango-roll">升水</Term> 是两份报价之差。平旧仓、开新仓不等于当场损失 2。若新合约后来跌到 100，持有期间每单位才亏 2；如果它涨到 105，每单位反而赚 3。
 
 实验每月把期货名义敞口重置为净资产的 1 倍，允许分数合约，忽略保证金利息、交易费和滑点。设每月初远月相对现货溢价为 c，月底收敛，则月收益为 `100 / [100 × (1+c)] − 1`，一年后净值为 `100 / (1+c)¹²`。这不是对真实基金逐月换仓日程的复刻。
 
@@ -79,5 +79,5 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 4. 核对产品说明与避坑清单
 
-- **核对重置周期、融资利率与持仓清单**：确认 <Term client:visible id="fund-etf">ETF</Term> 跟踪的是现货、期货指数还是每日杠杆目标，再查重置频率、隐含融资利率、持仓月份与实际管理费。
+- **核对重置周期、融资利率与持仓清单**：确认 <Term id="fund-etf">ETF</Term> 跟踪的是现货、期货指数还是每日杠杆目标，再查重置频率、隐含融资利率、持仓月份与实际管理费。
 - **把期货升贴水与换仓手续费分开算**：不要把期货曲线收敛、<LessonLink slug="05-perpetual-funding-liquidation">永续合约资金费</LessonLink> 和基金管理费当成同一笔成本。下一篇 <LessonLink slug="05c-etf-premium-arbitrage">05C 课</LessonLink>，我们再看另一种常让 ETF 投资者踩坑的隐形陷阱——跨境 ETF 高溢价接盘。

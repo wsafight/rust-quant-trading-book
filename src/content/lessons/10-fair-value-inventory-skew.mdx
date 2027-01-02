@@ -15,14 +15,14 @@ rustChapterSlug: "r12-ofi-and-pairs"
 rustChapterTitle: "R12：微观结构 OFI 特征与配对单腿状态机"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import InventorySkewLab from '../../components/labs/InventorySkewLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 1. 傍晚六点的水果摊：最生动的做市商课堂
 
-假设你在菜市场开了一家草莓批发摊，既从果农手里收草莓（挂买价），又卖给顾客（挂卖价）——在金融市场里，这种同时报出买价和卖价、靠赚取中间 <Term client:visible id="spread">买卖价差</Term> 谋生的角色，就叫 <Term client:visible id="market-maker">做市商（Market Maker）</Term>。
+假设你在菜市场开了一家草莓批发摊，既从果农手里收草莓（挂买价），又卖给顾客（挂卖价）——在金融市场里，这种同时报出买价和卖价、靠赚取中间 <Term id="spread">买卖价差</Term> 谋生的角色，就叫 <Term id="market-maker">做市商（Market Maker）</Term>。
 
 白天行情平稳时，你 **100 元收、101 元卖**，来回赚 1 块钱差价，日子非常舒服。
 
@@ -34,7 +34,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 - 卖价更有吸引力，吸引自然买家优先买走你的库存；
 - 买价压得很低，避免继续接新货进来。
 
-这套根据手里压货多少来主动歪斜报价的自救手法，在量化里叫做 <Term client:visible id="inventory-skew">库存偏斜（Inventory Skew）</Term>。
+这套根据手里压货多少来主动歪斜报价的自救手法，在量化里叫做 <Term id="inventory-skew">库存偏斜（Inventory Skew）</Term>。
 
 在经典 **Avellaneda-Stoikov** 做市模型里，这套直觉被写成两行极其简洁的公式：
 - **公允价 / 保留价（Reservation Price）**：`r = Mid − q · γ · σ² · (T − t)`。其中 `Mid` 是市场中间价，`q` 是当前库存（正为多头、负为空头），`γ` 是你的风险厌恶系数，`σ` 是**算术布朗运动下的绝对价格波动率**（单位为 `元/√时间`，区别于后文百分比年化波动率），`T − t` 是剩余做市时长。手里多头压货越多（`q > 0`），你心里愿意成交的保留价 `r` 就比市场中间价压得越低；
@@ -52,8 +52,8 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 ## 3. 专业做市商活下来的 3 条保命铁律
 
 1. **绝不和市场赌单边方向**：做市商赚的是“一收一卖的流转费”，而不是囤货赌大涨。仓库里货一多，第一任务就是把库存降回 0 附近。
-2. **用报价引导成交，而不是等亏大了再割肉**：通过温和下移报价吸引自然买家，比恐慌时直接用 <Term client:visible id="market-order">市价单</Term> 砸盘割肉省钱得多。
-3. **风大浪急时自动拉宽价差，甚至直接暂停报价**：在 Avellaneda-Stoikov 框架下，波动率 `σ` 飙升意味着持有存货期间的**存货价格方差风险**急剧放大，因此必须拉宽价差补偿持仓风险；实盘里波动飙升往往还伴随知情资金扫盘的 <Term client:visible id="adverse-selection">逆向选择</Term> 风险（Glosten-Milgrom 机制），双重压力下更应果断拉宽价差或触发风控暂停报价。
+2. **用报价引导成交，而不是等亏大了再割肉**：通过温和下移报价吸引自然买家，比恐慌时直接用 <Term id="market-order">市价单</Term> 砸盘割肉省钱得多。
+3. **风大浪急时自动拉宽价差，甚至直接暂停报价**：在 Avellaneda-Stoikov 框架下，波动率 `σ` 飙升意味着持有存货期间的**存货价格方差风险**急剧放大，因此必须拉宽价差补偿持仓风险；实盘里波动飙升往往还伴随知情资金扫盘的 <Term id="adverse-selection">逆向选择</Term> 风险（Glosten-Milgrom 机制），双重压力下更应果断拉宽价差或触发风控暂停报价。
 
 <PredictQuiz
   quizId="10"

@@ -14,7 +14,7 @@ quantLessonTitle: "15：平时网速很快，为什么暴跌那天软件直接�
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 
 ## 同一秒数可能回答不同问题
 
@@ -128,7 +128,7 @@ Found 4 outliers among 100 measurements (4.00%)
 
 - **先正确、后加速**：任何性能优化提交都必须先通过全部单元与回归测试，确保输出按位不变。
 - **把解析、计算与堆分配拆开计时**：在循环外准备好固定输入，必要时分别测量“首次分配版”与“复用缓冲区版”，且只在基准调用点使用 `black_box`。
-- **不把微基准数字当线上 P99**：微基准不覆盖网络抖动、内核调度、通道<Term client:visible id="queue-capacity">队列容量</Term>打满触发的<Term client:visible id="backpressure">背压</Term>、锁竞争、缺页中断（Page Fault）与 CPU 缓存冷启动（Rust 无 GC 停顿，但同样受操作系统与内存层次影响），只能用于定位纯 CPU/内存热点。
+- **不把微基准数字当线上 P99**：微基准不覆盖网络抖动、内核调度、通道<Term id="queue-capacity">队列容量</Term>打满触发的<Term id="backpressure">背压</Term>、锁竞争、缺页中断（Page Fault）与 CPU 缓存冷启动（Rust 无 GC 停顿，但同样受操作系统与内存层次影响），只能用于定位纯 CPU/内存热点。
 
 ## 本地实践
 

@@ -1,0 +1,13 @@
+---
+interface Props { id: string }
+const { id } = Astro.props;
+---
+<button
+  type="button"
+  data-term={id}
+  aria-expanded="false"
+  aria-haspopup="dialog"
+  aria-controls="term-popover"
+  class="inline rounded px-1 py-0.5 font-medium text-emerald-700 dark:text-emerald-300 underline decoration-emerald-500/60 decoration-dashed underline-offset-4 hover:bg-emerald-500/10 transition-colors cursor-pointer"
+  title="点击查看白话解释"
+><slot>{id}</slot></button>

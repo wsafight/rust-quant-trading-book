@@ -12,7 +12,7 @@ rustChapterSlug: "r13-portfolio-and-options"
 rustChapterTitle: "R13：风险平价组合权重与 Black-Scholes Greeks"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import RebalanceLab from '../../components/labs/RebalanceLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -25,7 +25,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 2. 动手体验：日历检查 vs 阈值容忍带
 
-按季末或月末检查不代表每次都要动手交易——频繁 <Term client:visible id="rebalance">再平衡</Term> 调回 60.00% 只会白交手续费。实务中常设一道 **<Term client:visible id="rebalance-band">再平衡容忍带</Term>（Rebalance Band）**：
+按季末或月末检查不代表每次都要动手交易——频繁 <Term id="rebalance">再平衡</Term> 调回 60.00% 只会白交手续费。实务中常设一道 **<Term id="rebalance-band">再平衡容忍带</Term>（Rebalance Band）**：
 - 若容忍带为 `±5` 个百分点，股票占比 `64.29%` 偏离 `4.29` 个百分点，尚在带内无需动手；
 - 若容忍带收紧为 `±3` 个百分点，则立刻触发调仓。
 
@@ -35,7 +35,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 3. 算清双边成本与「无额外现金时的扣费闭环」
 
-上面卖出 4,800 元股票再买入 4,800 元债券，双边绝对成交额合计 `9,600` 元；按每边 `10` <Term client:visible id="bps">bps</Term> 计费，费用为 `9.60` 元（详见 <LessonLink slug="08d-execution-costs">08D 课</LessonLink> <Term client:visible id="turnover">换手率</Term> 口径）。容忍带太窄会徒增换手成本，太宽则放任风险漂移，比较方案时需同时记录触发次数、偏离时长和扣费后净值。
+上面卖出 4,800 元股票再买入 4,800 元债券，双边绝对成交额合计 `9,600` 元；按每边 `10` <Term id="bps">bps</Term> 计费，费用为 `9.60` 元（详见 <LessonLink slug="08d-execution-costs">08D 课</LessonLink> <Term id="turnover">换手率</Term> 口径）。容忍带太窄会徒增换手成本，太宽则放任风险漂移，比较方案时需同时记录触发次数、偏离时长和扣费后净值。
 
 ### 没有额外现金时，目标净值也要先扣费
 

@@ -12,7 +12,7 @@ rustChapterSlug: "r17-strategy-interface"
 rustChapterTitle: "R17：策略接口：信号、目标仓位与订单"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import MomentumRankingLab from '../../components/labs/MomentumRankingLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -22,7 +22,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 “动量（强者恒强）”是学术与实务界研究最久的经典异象之一，但同一个名字底下藏着**两种截然不同的比较对象**：
 
 假设过去一段观察期内，三只资产 A、B、C 分别下跌了 `−4%`、`−8%`、`−12%`：
-- <strong><Term client:visible id="cross-sectional">横截面动量（Cross-Sectional Momentum）</Term></strong>问的是“<strong>横向比谁相对最强</strong>”——答案是 A（跌得最少，排名第 1）。如果规则要求只做多并始终持有排名第 1 名，那么在全市场普跌熊市里，你依然被迫满仓承担大盘下跌风险（基准风险）；
+- <strong><Term id="cross-sectional">横截面动量（Cross-Sectional Momentum）</Term></strong>问的是“<strong>横向比谁相对最强</strong>”——答案是 A（跌得最少，排名第 1）。如果规则要求只做多并始终持有排名第 1 名，那么在全市场普跌熊市里，你依然被迫满仓承担大盘下跌风险（基准风险）；
 - **时间序列动量（Time-Series / 绝对动量）**问的是“**跟自己过去比是否跑赢现金门槛**”——在零利率简化演示里门槛为 `0%`，因此 A、B、C 过去收益全为负时，只做多规则会选择**全部空仓持有现金**（在真实高利率环境下，经典时间序列动量 TSMOM 比较的是扣除无风险利率后的**超额收益** `r_t − r_f > 0`；若允许做空，则顺势做空，接近 <LessonLink slug="18b-trend-following-vs-mean-reversion">18B 课的 CTA 趋势跟踪</LessonLink>）。
 
 ## 2. 动手体验：把大盘整体上下平移，观察谁的决策在变
@@ -37,7 +37,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 1. **为什么股票动量常“跳过最近 1 个月”（例如经典的 12−1 个月动量）？**
    **股票市场**在最近 1–4 周内常因资金短期超买超卖和做市流动性冲击出现**短期反转**（刚猛涨一周的股票下周反而易回吐），跳过最近一个月可避免把短期噪音混进中长期趋势里；不过该规律主要来自股票个股横截面，在商品期货、外汇或部分宽基 ETF 上，1 个月内反而经常呈现短期趋势延续，不可一概照搬。
-2. **明确仓位与波动率缩放**：时间序列规则经常处于空仓状态，直接拿它和满仓的横截面规则比绝对收益不公平，必须同时报告**平均风险敞口**、现金利息和按波动率调整后的 <Term client:visible id="sharpe">夏普比率</Term>。
+2. **明确仓位与波动率缩放**：时间序列规则经常处于空仓状态，直接拿它和满仓的横截面规则比绝对收益不公平，必须同时报告**平均风险敞口**、现金利息和按波动率调整后的 <Term id="sharpe">夏普比率</Term>。
 3. **区分只做多（Long-Only）与多空对冲（Long-Short）**：横截面动量也可以“买第 1 名 + 卖空最后 1 名”剥离大盘风险，但这会新增融券借币费、卖空限制与逼空风险，不能和只做多结果混谈。
 4. **控制换手与动量崩盘**：动量因子是 <LessonLink slug="18c-multi-factor-crowding-quake">18C 多因子选股</LessonLink> 的常见成员，但市场从暴跌突然 V 型反转时，前期暴跌股会猛烈反弹、前期强势股补跌，引发著名的“动量崩盘”。
 

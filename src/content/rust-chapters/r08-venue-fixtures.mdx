@@ -18,7 +18,7 @@ quantLessonTitle: "13：不同交易所规则五花八门，新手最容易在�
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 
 ## 1. 工程痛点：手写浮点解码与缺少固定样本回归为何一上实盘就崩？
 
@@ -26,7 +26,7 @@ import Term from '../../components/ui/Term';
 
 普通脚本最常见的偷懒写法是：先 `s.parse::<f64>()` 转成浮点数，再乘以 `100.0` 四舍五入转整数。这在实盘里至少会埋下三颗雷：
 
-1. **二进制浮点漂移**：`"100.15"` 经过 `f64` 再乘 `100.0`，在部分边界值上会变成 `10014.999999999998`，直接强转 `as i64` 就少了一跳（1 <Term client:visible id="tick-size">Tick</Term>）。
+1. **二进制浮点漂移**：`"100.15"` 经过 `f64` 再乘 `100.0`，在部分边界值上会变成 `10014.999999999998`，直接强转 `as i64` 就少了一跳（1 <Term id="tick-size">Tick</Term>）。
 2. **静默截断超精度脏数据**：假如标的最小变动价位是 `0.01`（2 位小数），交易所协议升级或配置错位突然推来了 `"100.155"`。`round()` 会悄悄把它吞掉变成 `10016`，你的盘口和交易所真实撮合价从此偏离半跳。
 3. **动态数组越界与缺字段**：如果把一档盘口反序列化成 `Vec<String>`，当交易所推来残缺的 `["68420.50"]` 或多塞了订单计数 `["68420.50", "1.250", "3"]` 时，下标索引要么 `panic`，要么静默忽略协议变更。
 

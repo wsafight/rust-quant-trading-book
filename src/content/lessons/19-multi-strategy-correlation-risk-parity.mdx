@@ -15,7 +15,7 @@ rustChapterSlug: "r13-portfolio-and-options"
 rustChapterTitle: "R13：风险平价组合权重与 Black-Scholes Greeks"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import PortfolioRiskParityLab from '../../components/labs/PortfolioRiskParityLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -41,8 +41,8 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 在下面的对比台里，你可以亲眼看到“按金额平分”和“按风险平分”在平时与暴跌日的巨大差别：
 
 1. 先看默认状态下的风险占比图：虽然三个策略各分了 `1/3` 的资金，但高波动的策略 C（默认演示设 `32%`，你也可以拖到上文故事里的 `36%`；共同相关系数 `0.15`）一个人就吞掉了整个组合 **77.1%** 的总风险！
-2. 对比旁边的 <Term client:visible id="risk-parity">风险平价（Risk Parity）</Term> 方案——看它如何自动给脾气温和的策略 A 多分点钱、给脾气暴躁的策略 C 少分点钱，让三个策略对总波动的贡献真正做到势均力敌，顺便观察 <Term client:visible id="sharpe">夏普比率</Term> 的变化（本实验按无风险利率 `r_f = 0` 计算，内置三策略期望年化收益分别为 `A: 14%、B: 16%、C: 24%`——注意策略 A 的独立夏普本就远高于 C，因此这里风险平价的夏普抬升同时来自“风险均衡”与“增配高夏普的稳健策略”；真实资产配置中，若低波动债券的独立夏普并不高，风险平价未必自动抬升夏普，还常需评估低成本融资杠杆与息差约束）。
-3. 最后先点击右上角的 **「模拟黑天鹅相关性崩塌」**（仅把相关性拉高到 `0.92`，保持 `1.7σ` 倍数不变）——独立看清纯相关性飙升如何放大组合波动与压力损失；再点旁边的 **「切换尾部倍数：1.7σ → 2.8σ」** 叠加极端肥尾冲击（注意该估算衡量单期情景冲击，区别于路径依赖的历史 <Term client:visible id="drawdown">最大回撤</Term>）；最后点击 **「检验 IVW ≠ 真 ERC（A/B 相关 0.85）」**，亲眼看看一旦相关性不再对称，简单的逆波动率权重（IVW）如何因重复计算 A/B 共同风险而偏离真正的等风险贡献（ERC）解！
+2. 对比旁边的 <Term id="risk-parity">风险平价（Risk Parity）</Term> 方案——看它如何自动给脾气温和的策略 A 多分点钱、给脾气暴躁的策略 C 少分点钱，让三个策略对总波动的贡献真正做到势均力敌，顺便观察 <Term id="sharpe">夏普比率</Term> 的变化（本实验按无风险利率 `r_f = 0` 计算，内置三策略期望年化收益分别为 `A: 14%、B: 16%、C: 24%`——注意策略 A 的独立夏普本就远高于 C，因此这里风险平价的夏普抬升同时来自“风险均衡”与“增配高夏普的稳健策略”；真实资产配置中，若低波动债券的独立夏普并不高，风险平价未必自动抬升夏普，还常需评估低成本融资杠杆与息差约束）。
+3. 最后先点击右上角的 **「模拟黑天鹅相关性崩塌」**（仅把相关性拉高到 `0.92`，保持 `1.7σ` 倍数不变）——独立看清纯相关性飙升如何放大组合波动与压力损失；再点旁边的 **「切换尾部倍数：1.7σ → 2.8σ」** 叠加极端肥尾冲击（注意该估算衡量单期情景冲击，区别于路径依赖的历史 <Term id="drawdown">最大回撤</Term>）；最后点击 **「检验 IVW ≠ 真 ERC（A/B 相关 0.85）」**，亲眼看看一旦相关性不再对称，简单的逆波动率权重（IVW）如何因重复计算 A/B 共同风险而偏离真正的等风险贡献（ERC）解！
 
 <PortfolioRiskParityLab client:visible />
 
@@ -52,7 +52,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 1. **算出每份风险的来源**
 
-   设权重向量为 w，<Term client:visible id="covariance">协方差矩阵</Term>为 Σ，对角线写各自方差，其他格写 `相关系数 × 两个波动率的乘积`。组合方差为 `wᵀΣw`。策略 C 的 <Term client:visible id="risk-contribution">风险贡献</Term> 占比为 `w_C × (Σw)_C / (wᵀΣw)`。等权时共同因子可以约掉。
+   设权重向量为 w，<Term id="covariance">协方差矩阵</Term>为 Σ，对角线写各自方差，其他格写 `相关系数 × 两个波动率的乘积`。组合方差为 `wᵀΣw`。策略 C 的 <Term id="risk-contribution">风险贡献</Term> 占比为 `w_C × (Σw)_C / (wᵀΣw)`。等权时共同因子可以约掉。
 
    把 C 的波动调到 36%，相关性调到 0：`36² / (8² + 12² + 36²) ≈ 86.2%`。恢复相关性 0.15，C 的贡献占比变成 80.3%。即使这个占比下降，整个组合的波动却在上升。
 
@@ -85,4 +85,4 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 - **别把“买了 5 只同类股票或 5 个同涨同跌的币”当成分散投资**：如果它们一跌全跌、一涨全涨，那只是把鸡蛋放进了 5 个用胶水粘在一起的篮子。
 - **给激进资产少分钱，给稳健资产多分钱**：想买高波动标的博高收益没问题，但它的资金占比必须压低，别让它一次回撤就把你其他稳健资产一年的收益全赔光。
-- **暴跌日最值钱的资产，往往是手里没加杠杆的现金与 <Term client:visible id="treasury-bond">国债</Term>**：回想 <LessonLink slug="00c-asset-classes-panorama">00C 课</LessonLink> 里的股债搭配，当全市场相关性飙升、股票类 <Term client:visible id="fund-etf">ETF</Term> 一起跳水时，只有低波动避险底仓和充足现金垫底，才能让你活过台风、甚至捡到打折的筹码。
+- **暴跌日最值钱的资产，往往是手里没加杠杆的现金与 <Term id="treasury-bond">国债</Term>**：回想 <LessonLink slug="00c-asset-classes-panorama">00C 课</LessonLink> 里的股债搭配，当全市场相关性飙升、股票类 <Term id="fund-etf">ETF</Term> 一起跳水时，只有低波动避险底仓和充足现金垫底，才能让你活过台风、甚至捡到打折的筹码。

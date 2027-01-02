@@ -86,6 +86,18 @@ try {
     }
   }
   assert.ok(sliders >= 110);
+  await lesson('01');
+  const terms = page.locator('button[data-term]');
+  assert.ok(await terms.count() > 1);
+  assert.equal(await page.locator('astro-island button[data-term]').count(), 0);
+  const trigger = page.locator('button[data-term="bid-ask"]').first();
+  await trigger.press('Enter');
+  const popover = page.locator('#term-popover');
+  await popover.getByText(/买一是当前所有买家/).waitFor();
+  assert.equal(await popover.evaluate(el => document.activeElement === el), true);
+  await page.keyboard.press('Escape');
+  assert.equal(await trigger.evaluate(el => document.activeElement === el), true);
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
   await lesson('12');
   const controls = page.getByRole('slider');
   await hydrate(controls.first());
@@ -147,6 +159,7 @@ try {
   const backup = page.waitForEvent('download');
   await click('导出学习记录');
   const json = JSON.parse(readFileSync(await (await backup).path(), 'utf8'));
+  assert.ok(json.progress.exploredTerms.includes('bid-ask'));
   assert.ok(json.progress.completedProjects.includes('trend'));
   assert.ok(json.progress.completedLabs.includes('project-27'));
   await visit(`${base}/`);

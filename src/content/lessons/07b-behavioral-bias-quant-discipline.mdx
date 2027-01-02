@@ -15,7 +15,7 @@ rustChapterSlug: "r07-hard-risk-engine"
 rustChapterTitle: "R07：独立硬风控、最坏敞口与 Kill Switch"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import BehavioralBiasLab from '../../components/labs/BehavioralBiasLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -27,8 +27,8 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 在下面的 60 笔模拟中，试着比较胜率与最终权益。只要少数大亏超过了多次小赚的总额，高胜率也可能亏钱。这个实验说明一种机制，不能推断真实交易者的胜率分布。
 
 先看两种可能影响决策的行为偏差：
-1. **<Term client:visible id="disposition-effect">处置效应</Term>**（源自前景理论的反射效应与心理账户，常与损失厌恶并称）：账面浮盈 200 块时变得厌恶风险，极度害怕“到嘴的鸭子飞了”赶紧落袋；账面浮亏 200 块时反而变得爱赌一把，觉得“不卖就不算真亏”，死活不肯止损一路扛成巨亏！
-2. **<Term client:visible id="gamblers-fallacy">赌徒谬误</Term>与递增补仓（马丁策略）**：股票已经连跌 5 天，大脑本能误以为独立下跌后反弹概率必然飙升（赌徒谬误），于是采取越亏越加仓的摊平下注法——只要碰上一次真正的基本面崩盘或单边熊市，可能耗尽可用资金。
+1. **<Term id="disposition-effect">处置效应</Term>**（源自前景理论的反射效应与心理账户，常与损失厌恶并称）：账面浮盈 200 块时变得厌恶风险，极度害怕“到嘴的鸭子飞了”赶紧落袋；账面浮亏 200 块时反而变得爱赌一把，觉得“不卖就不算真亏”，死活不肯止损一路扛成巨亏！
+2. **<Term id="gamblers-fallacy">赌徒谬误</Term>与递增补仓（马丁策略）**：股票已经连跌 5 天，大脑本能误以为独立下跌后反弹概率必然飙升（赌徒谬误），于是采取越亏越加仓的摊平下注法——只要碰上一次真正的基本面崩盘或单边熊市，可能耗尽可用资金。
 
 ---
 

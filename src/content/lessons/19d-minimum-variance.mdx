@@ -13,18 +13,18 @@ rustChapterTitle: "R13：风险平价组合权重与 Black-Scholes Greeks"
 optional: true
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import MinimumVarianceLab from '../../components/labs/MinimumVarianceLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 1. 先写清优化目标，再谈“哪个权重才最优”
 
-很多投资者把 <Term client:visible id="risk-parity">风险平价</Term> 和「最小方差组合」混为一谈，其实两者目标完全不同：
-- **<Term client:visible id="minimum-variance">最小方差（Minimum Variance）</Term>**：目标函数是让整个组合的**总方差最低**，不介意把绝大部分权重压给最稳的资产；
+很多投资者把 <Term id="risk-parity">风险平价</Term> 和「最小方差组合」混为一谈，其实两者目标完全不同：
+- **<Term id="minimum-variance">最小方差（Minimum Variance）</Term>**：目标函数是让整个组合的**总方差最低**，不介意把绝大部分权重压给最稳的资产；
 - **风险平价（ERC）**：目标是让每个资产对组合总风险的**贡献相等**（见 <LessonLink slug="19-multi-strategy-correlation-risk-parity">19 课</LessonLink>）。
 
-设资产 A 年化波动率 `10%`、资产 B 为 `20%`，权重分别为 `w` 和 `1 − w`，<Term client:visible id="covariance">协方差</Term> `c = ρσ_Aσ_B`，组合方差为 `V(w) = w²σ_A² + (1 − w)²σ_B² + 2w(1 − w)c`。对 `w` 求导令其为零，得到无约束闭式解：
+设资产 A 年化波动率 `10%`、资产 B 为 `20%`，权重分别为 `w` 和 `1 − w`，<Term id="covariance">协方差</Term> `c = ρσ_Aσ_B`，组合方差为 `V(w) = w²σ_A² + (1 − w)²σ_B² + 2w(1 − w)c`。对 `w` 求导令其为零，得到无约束闭式解：
 
 `w* = (σ_B² − c) ÷ (σ_A² + σ_B² − 2c)`
 

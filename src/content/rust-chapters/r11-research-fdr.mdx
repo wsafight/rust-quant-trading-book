@@ -18,11 +18,11 @@ quantLessonTitle: "09：挑了 100 套参数选出最赚的，是真规律还是
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 
 ## 1. 工程痛点：裸 p 值筛选与 NaN 污染为何造出假夏普？
 
-做因子挖掘或参数扫描时，团队常常一口气回测 200 个策略变体，然后挑出 <Term client:visible id="p-value">p 值</Term>小于 `0.05` 的几个上线。但就算所有策略全是纯随机噪音，测试 200 次也会凭运气冒出大约 10 个“显著”<Term client:visible id="false-positive">假阳性</Term>（典型多重检验<Term client:visible id="overfitting">过拟合</Term>）。因此研究管线必须引入<strong><Term client:visible id="fdr">多重检验校正（如 Benjamini-Hochberg FDR）</Term></strong>来控制假发现率。
+做因子挖掘或参数扫描时，团队常常一口气回测 200 个策略变体，然后挑出 <Term id="p-value">p 值</Term>小于 `0.05` 的几个上线。但就算所有策略全是纯随机噪音，测试 200 次也会凭运气冒出大约 10 个“显著”<Term id="false-positive">假阳性</Term>（典型多重检验<Term id="overfitting">过拟合</Term>）。因此研究管线必须引入<strong><Term id="fdr">多重检验校正（如 Benjamini-Hochberg FDR）</Term></strong>来控制假发现率。
 
 但在用 Rust 写统计过滤函数时，如果不懂 IEEE-754 浮点的坑，很容易写出表面能跑、实则暗藏地雷的代码：
 

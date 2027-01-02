@@ -12,16 +12,16 @@ rustChapterSlug: "r11-research-fdr"
 rustChapterTitle: "R11：多重检验 FDR 与数值稳定性边界"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import RankIcLab from '../../components/labs/RankIcLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 1. 怎么给“选股信号准不准”打一个客观分数？
 
-在进入 <LessonLink slug="18c-multi-factor-crowding-quake">18C 多因子选股</LessonLink> 之前，先解决一个最核心的衡量问题：我们用某个 <Term client:visible id="alpha-factor">Alpha 因子</Term> 在同一天给 5 只（或全市场 5,000 只）股票打了分，怎么用单一数字衡量“打分越高的股票，下一期是不是真的涨得越多”？
+在进入 <LessonLink slug="18c-multi-factor-crowding-quake">18C 多因子选股</LessonLink> 之前，先解决一个最核心的衡量问题：我们用某个 <Term id="alpha-factor">Alpha 因子</Term> 在同一天给 5 只（或全市场 5,000 只）股票打了分，怎么用单一数字衡量“打分越高的股票，下一期是不是真的涨得越多”？
 
-答案是 **<Term client:visible id="rank-ic">Rank IC（斯皮尔曼秩相关系数）</Term>**——它不直接拿原始分数和涨幅做线性相关（容易被某一只暴涨 200% 的极端股票带偏），而是先把信号分数和下一期真实收益**各自转换成名次排名**，再算排名的一致性：
+答案是 **<Term id="rank-ic">Rank IC（斯皮尔曼秩相关系数）</Term>**——它不直接拿原始分数和涨幅做线性相关（容易被某一只暴涨 200% 的极端股票带偏），而是先把信号分数和下一期真实收益**各自转换成名次排名**，再算排名的一致性：
 - 完美预测（打分排名 `1, 2, 3, 4, 5`，下期收益排名也是 `1, 2, 3, 4, 5`）：`Rank IC = +1.0`；
 - 完全反向：`Rank IC = −1.0`；
 - 毫无关系：`Rank IC ≈ 0`。
@@ -34,15 +34,15 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 `Rank IC = 1 − 6 × Σd² ÷ [n(n² − 1)]`
 
-当 `n = 5` 且完全无并列时，分母为 `5 × 24 = 120`。只把第 1 名和第 5 名对调（`d` 分别为 `+4` 和 `−4`），`Σd² = 32`，`Rank IC` 立刻跌到 `1 − 192 / 120 = −0.6`；而只对调相邻两名的影响就小得多。**注意：`1 − 6Σd² ÷ [n(n² − 1)]` 仅在完全无并列时成立**；一旦出现相同分数（并列），必须先为并列项赋予 <Term client:visible id="tied-rank">平均秩（Midranks）</Term>，再直接对两组名次序列套用**标准皮尔逊（Pearson）相关系数公式**计算，而不能继续套用上述简化通式。所有股票打分完全相同时分母无方差，Rank IC 未定义。
+当 `n = 5` 且完全无并列时，分母为 `5 × 24 = 120`。只把第 1 名和第 5 名对调（`d` 分别为 `+4` 和 `−4`），`Σd² = 32`，`Rank IC` 立刻跌到 `1 − 192 / 120 = −0.6`；而只对调相邻两名的影响就小得多。**注意：`1 − 6Σd² ÷ [n(n² − 1)]` 仅在完全无并列时成立**；一旦出现相同分数（并列），必须先为并列项赋予 <Term id="tied-rank">平均秩（Midranks）</Term>，再直接对两组名次序列套用**标准皮尔逊（Pearson）相关系数公式**计算，而不能继续套用上述简化通式。所有股票打分完全相同时分母无方差，Rank IC 未定义。
 
 <RankIcLab client:visible />
 
 ## 3. 把单日打分变成扎实的研究记录
 
 - **多期与延迟衰减测试**：逐日保留当时真实可交易的股票池（排除停牌、一字涨跌停，防 <LessonLink slug="08b-survivorship-bias-data-traps">08B 幸存者偏差</LessonLink>），分别用下一日、第五日以及**延迟 1 日才成交**的收益算 Rank IC。如果当日 IC 很高、延迟 1 天立刻归零，优先检查是不是报价滞后或买不进去的伪信号。
-- **看均值，更看稳定性（ICIR）与真实量级**：单天 IC 偶然高达 0.4 毫无意义（本课 5 只股票仅为方便手算，远不足以做统计显著性检验；在真实全市场股票截面里，有效单因子的日频 Rank IC 均值通常仅在 `0.02–0.05` 左右）。通常需跨数百个交易日计算 IC 均值与标准差之比（未年化 <Term client:visible id="icir">ICIR</Term>），比较不同调仓频率时再乘以 `√年调仓期数`（如日频乘 `√252`）做年化折算——**前提是各期收益标签非重叠且近似独立**；如果按日频滚动测“未来 5 日”重叠标签并直接乘 `√252`，会因强序列自相关显著高估年化 ICIR（此时应按实际非重叠调仓频次 `√50` 或 Newey-West 修正标准误折算）。
-- **高 IC 不等于一定能赚钱**：IC 只衡量排序一致性，既不反映头尾组收益绝对幅度，也没有扣除 <Term client:visible id="turnover">换手</Term> 与 <LessonLink slug="08d-execution-costs">交易成本</LessonLink>。
+- **看均值，更看稳定性（ICIR）与真实量级**：单天 IC 偶然高达 0.4 毫无意义（本课 5 只股票仅为方便手算，远不足以做统计显著性检验；在真实全市场股票截面里，有效单因子的日频 Rank IC 均值通常仅在 `0.02–0.05` 左右）。通常需跨数百个交易日计算 IC 均值与标准差之比（未年化 <Term id="icir">ICIR</Term>），比较不同调仓频率时再乘以 `√年调仓期数`（如日频乘 `√252`）做年化折算——**前提是各期收益标签非重叠且近似独立**；如果按日频滚动测“未来 5 日”重叠标签并直接乘 `√252`，会因强序列自相关显著高估年化 ICIR（此时应按实际非重叠调仓频次 `√50` 或 Newey-West 修正标准误折算）。
+- **高 IC 不等于一定能赚钱**：IC 只衡量排序一致性，既不反映头尾组收益绝对幅度，也没有扣除 <Term id="turnover">换手</Term> 与 <LessonLink slug="08d-execution-costs">交易成本</LessonLink>。
 
 ## 4. 检查你的判断
 

@@ -18,17 +18,17 @@ quantLessonTitle: "08：为什么“历史回测年化 200%”，一买真钱就
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 
 ## 1. 工程痛点：乐观触价撮合与乱序时钟为何造出假回测？
 
-几乎所有“<Term client:visible id="backtest">回测</Term>年化 200%、实盘第一天就亏钱”的策略，罪魁祸首都是撮合模拟器过于乐观，犯了三个典型错误：
+几乎所有“<Term id="backtest">回测</Term>年化 200%、实盘第一天就亏钱”的策略，罪魁祸首都是撮合模拟器过于乐观，犯了三个典型错误：
 
-1. **一触价就默认全额成交（Touch 幻想）**：你在买一价 100.00 挂了 10 手<Term client:visible id="limit-order">限价单</Term>，其实你前面已经排着 500 手别人的单子。市场上刚刚成交了 1 手 100.00，简陋回测器就欢天喜地给你算成交了——实际在实盘里，你根本没轮到队头。
-2. **忽略单调时钟，允许“<Term client:visible id="look-ahead">未来数据穿越</Term>”**：历史日志里偶尔夹杂乱序时间戳，如果撮合器不强制检验时间单调递增，策略就会用未来的成交价给过去的挂单撮合，造出惊人的虚假收益。
+1. **一触价就默认全额成交（Touch 幻想）**：你在买一价 100.00 挂了 10 手<Term id="limit-order">限价单</Term>，其实你前面已经排着 500 手别人的单子。市场上刚刚成交了 1 手 100.00，简陋回测器就欢天喜地给你算成交了——实际在实盘里，你根本没轮到队头。
+2. **忽略单调时钟，允许“<Term id="look-ahead">未来数据穿越</Term>”**：历史日志里偶尔夹杂乱序时间戳，如果撮合器不强制检验时间单调递增，策略就会用未来的成交价给过去的挂单撮合，造出惊人的虚假收益。
 3. **非确定性撮合导致 Bug 无法复现**：用随机 UUID 或系统当前时间给成交回报编号，跑两次回测结果都不一样，排查策略缺陷如同大海捞针。
 
-真正靠谱的离线撮合器，必须支持按需切换保守/激进成交假设（`Touch`、`TradeThrough`、`L2Queue`），并且做到**同一份输入流跑 100 次，输出 100% <Term client:visible id="deterministic-replay">比特级一致</Term>**。
+真正靠谱的离线撮合器，必须支持按需切换保守/激进成交假设（`Touch`、`TradeThrough`、`L2Queue`），并且做到**同一份输入流跑 100 次，输出 100% <Term id="deterministic-replay">比特级一致</Term>**。
 
 ---
 
@@ -188,7 +188,7 @@ impl SimMatcher {
 
 - **多订单调度与单调时钟下界**：完整工程按**价格优先 → 到达时间 → 接收序号**在多订单间共享每笔逐笔成交量，撤单生效前若已全额成交会自动抑制冗余 `CancelAck`；同时 `drain_reports` 会对所有已消费投递的报告（含 `NewAck`、`Fill`、`CancelAck` 等）推进单调时钟下界，杜绝后续注入早于已交付回报的“时间穿越”事件。
 - **L2Queue 队前量与打穿保护**：`FillModel::L2Queue` 在源码中为无字段变体，队前挂单量放在 `SimOrderRequest.queue_ahead_lots: i64` 并区分买卖主动方向（`aggressor`）；且当单笔市场成交量已被更优价挂单完全耗尽（`available_trade_lots <= 0`）时，价格打穿分支会直接原样保留 `queue_ahead_lots`，不会在零成交时误清零队前量。
-- **Maker / Taker 费率语义**：`SimulatorConfig` 必须显式填写 `maker_fee_bps` 和 `taker_fee_bps`。后者 仅在 `FillModel::Touch` 模式下对**到达即跨价主动吃单**生效（收 <Term client:visible id="maker-taker">Taker 费</Term>并给对手最优价改善）；对先静置挂单后被市场触及的被动成交，以及 `TradeThrough` / `L2Queue` 模式下的被动成交，均按限价成交并收 Maker 费。
+- **Maker / Taker 费率语义**：`SimulatorConfig` 必须显式填写 `maker_fee_bps` 和 `taker_fee_bps`。后者 仅在 `FillModel::Touch` 模式下对**到达即跨价主动吃单**生效（收 <Term id="maker-taker">Taker 费</Term>并给对手最优价改善）；对先静置挂单后被市场触及的被动成交，以及 `TradeThrough` / `L2Queue` 模式下的被动成交，均按限价成交并收 Maker 费。
 - **整数手续费取整**：每笔成交按 `ceil(value × fee_bps / 10_000)` 向上取整到最小报价单位。零费率仍为零；小额分批成交可能比一次成交更贵。真实场所的收费单位、最低收费和舍入规则须另行核对。
 
 </details>

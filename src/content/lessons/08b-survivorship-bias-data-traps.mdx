@@ -15,7 +15,7 @@ rustChapterSlug: "r15-market-data"
 rustChapterTitle: "R15：把历史行情变成有约束的输入"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import SurvivorshipBiasLab from '../../components/labs/SurvivorshipBiasLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -24,7 +24,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 二战时盟军统计返航轰炸机的弹孔，发现机翼中弹最多、发动机几乎没弹孔，有人提议“给机翼加厚装甲”。统计学家沃德立刻喊停：**“发动机中弹的飞机全都坠毁回不来了，你只统计了活下来的幸存者！”**
 
-量化 <Term client:visible id="backtest">回测</Term> 里最隐蔽、杀伤力最大的数据毒药，正是 **<Term client:visible id="survivorship-bias">幸存者偏差（Survivorship Bias）</Term>**：
+量化 <Term id="backtest">回测</Term> 里最隐蔽、杀伤力最大的数据毒药，正是 **<Term id="survivorship-bias">幸存者偏差（Survivorship Bias）</Term>**：
 - 许多免费股票数据接口，只提供 **“今天仍然在交易所挂牌”** 的公司名单。
 - 过去 10 年里财务造假退市、破产清零的几百家公司，早已被默默删出了列表。
 - 当你写了一个“买最便宜的小盘股”策略在这样的数据库里回测，**所有原本会让你血本无归的退市暴雷股全都凭空消失了**，剩下的全是“跌深反弹没死掉的幸运儿”，回测曲线自然一路飙升！
@@ -50,13 +50,13 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 | 2024 三季报 | 2024-09-30 | 2024-10-29 收盘后 | 是 |
 | 退市公告 | 2025-06-01 生效 | 2025-05-15 收盘后 | 否 |
 
-按每个决策时点过滤 `available_at ≤ decision_time`，只取当时最新可用版本（这就是 **<Term client:visible id="point-in-time">时点一致（Point-in-Time）</Term>** 原则）；更正公告不能倒填原表。股票池则按当日有效的纳入、剔除记录重建。退市前持仓按实际回收或保守假设单列，不能直接删行。
+按每个决策时点过滤 `available_at ≤ decision_time`，只取当时最新可用版本（这就是 **<Term id="point-in-time">时点一致（Point-in-Time）</Term>** 原则）；更正公告不能倒填原表。股票池则按当日有效的纳入、剔除记录重建。退市前持仓按实际回收或保守假设单列，不能直接删行。
 
 ## 3. 避开数据毒药，回测前必查这 3 件事
 
 1. **必须使用“含已退市标的”的全历史数据库（Point-in-Time）**
    测 2016 年的行情，就只能用 2016 年当时真实可买的股票池，绝不能用 2025 年最新筛选后的沪深 300 或标普 500 成分股名单——否则等于站在未来提前把十倍大牛股挑进了 2016 年的篮子。
-2. **股票回测必须分清 <Term client:visible id="forward-adjustment">前复权、后复权与不复权</Term> 的各自职责**
+2. **股票回测必须分清 <Term id="forward-adjustment">前复权、后复权与不复权</Term> 的各自职责**
    拆股前 1 股值 100 元，「10 送 10 股」除权后变成 2 股、每股 50 元，总资产仍是 100 元一分没变——但如果直接拿未复权价算日收益，系统会在除权日误报一次 **`−50%` 假暴跌**；反之如果把总回报复权价和分红现金重复计账，又会多算一次收益。三种复权口径必须严格分工：
    - **前复权**：以“今天”的价格为锚倒推改写历史，**天生包含未来分红信息**（每次新分红都会重写历史价格导致回测不可复现，等额前复权还会出现负价），**只适合当下看盘对齐视觉，不适合跨期历史回测**；
    - **等比后复权 / Point-in-Time 动态复权**：以历史起点为锚向后累计复权，无未来函数且价格恒正，用于计算连续收益率与跨除权日的技术指标（注意：多年送转会把老股的后复权价格放大至数百上千元，因此做「绝对低价股筛选」如股价 `< 5` 元时，同样不能直接用后复权，应使用不复权原始价）；

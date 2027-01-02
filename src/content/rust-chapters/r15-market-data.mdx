@@ -14,15 +14,15 @@ quantLessonTitle: "23：准备数据：让坏行情在入口停下"
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 
 ## 一行 CSV 需要满足哪些条件？
 
-打开 `code/fixtures/trend.csv`。第一行是 `day,close`，接下来是 24 个合成交易日，首日 100、末日 99。`day` 是从 1 开始的会话编号，不是日历。把第三行改成与第二行相同的编号，滚动窗口就会重复一日；缺行会让 5 日均线跨过缺口变成“6 个自然日内的 5 条残缺样本”；而多余空格、尾随逗号或非正收盘价若被静默忽略，回测时间线就会发生隐形漂移。自动排序无法判断哪一行是真的，因此入口契约选择 **<Term client:visible id="fail-closed">Fail-Closed</Term>（故障即封闭：宁可拒绝整批脏数据，绝不凑合继续跑）**：任一行不满足协议，整批数据直接拒绝。
+打开 `code/fixtures/trend.csv`。第一行是 `day,close`，接下来是 24 个合成交易日，首日 100、末日 99。`day` 是从 1 开始的会话编号，不是日历。把第三行改成与第二行相同的编号，滚动窗口就会重复一日；缺行会让 5 日均线跨过缺口变成“6 个自然日内的 5 条残缺样本”；而多余空格、尾随逗号或非正收盘价若被静默忽略，回测时间线就会发生隐形漂移。自动排序无法判断哪一行是真的，因此入口契约选择 **<Term id="fail-closed">Fail-Closed</Term>（故障即封闭：宁可拒绝整批脏数据，绝不凑合继续跑）**：任一行不满足协议，整批数据直接拒绝。
 
 ## 什么时候换存储格式？
 
-这份文件只有两个无引号整数字段。通用 CSV 可能有引号、逗号和换行，应交给专用解析器（如 `csv` crate）。列较多、历史跨度达到数年时，可用 Parquet 保存强类型列与行组统计，通过 Polars 的惰性扫描只读时间和价格两列。格式转换前后必须核对行数、首末时间、空值数量与复权口径，并警惕已退市标的被删掉引发的<Term client:visible id="survivorship-bias">幸存者偏差</Term>以及财务/行情字段是否满足<Term client:visible id="point-in-time">时点一致（Point-in-Time）</Term>。此工程不依赖 Polars，也不模拟停牌和公司行动，对应入口实现在 `code/src/trend.rs` 的 `prices` 函数中，并通过最小正价格新类型 <Term client:visible id="tick-size">`PriceTicks`</Term>（把原始 `i64` 包起来、仅放行严格正数）守住入口类型边界。
+这份文件只有两个无引号整数字段。通用 CSV 可能有引号、逗号和换行，应交给专用解析器（如 `csv` crate）。列较多、历史跨度达到数年时，可用 Parquet 保存强类型列与行组统计，通过 Polars 的惰性扫描只读时间和价格两列。格式转换前后必须核对行数、首末时间、空值数量与复权口径，并警惕已退市标的被删掉引发的<Term id="survivorship-bias">幸存者偏差</Term>以及财务/行情字段是否满足<Term id="point-in-time">时点一致（Point-in-Time）</Term>。此工程不依赖 Polars，也不模拟停牌和公司行动，对应入口实现在 `code/src/trend.rs` 的 `prices` 函数中，并通过最小正价格新类型 <Term id="tick-size">`PriceTicks`</Term>（把原始 `i64` 包起来、仅放行严格正数）守住入口类型边界。
 
 ## 路线 A 语法台阶：`String` vs `&str` 与错误类型演化
 

@@ -15,14 +15,14 @@ rustChapterSlug: "r02-order-book-sync"
 rustChapterTitle: "R02：L2 订单簿深度与增量同步作废"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import OrderBookLab from '../../components/labs/OrderBookLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 1. 定量算清一笔大单：买 60 手到底多花多少钱？
 
-在 <LessonLink slug="00a-exchange-market-basics">00A 课</LessonLink> 建立买一/卖一与限价/市价直觉后，本课直接定量拆分滑点成本。假设买一是 100.00 元，<Term client:visible id="bid-ask">卖一</Term> 是 100.10 元。两者的平均值 100.05 是<strong><Term client:visible id="mid">中间价</Term></strong>，既不等于上一笔成交价，也不是对手盘给你的承诺。你下一笔 60 手的 <Term client:visible id="market-order">市价买单</Term>，假设 <Term client:visible id="order-book">订单簿</Term> 在这期间不变，逐档成交如下：
+在 <LessonLink slug="00a-exchange-market-basics">00A 课</LessonLink> 建立买一/卖一与限价/市价直觉后，本课直接定量拆分滑点成本。假设买一是 100.00 元，<Term id="bid-ask">卖一</Term> 是 100.10 元。两者的平均值 100.05 是<strong><Term id="mid">中间价</Term></strong>，既不等于上一笔成交价，也不是对手盘给你的承诺。你下一笔 60 手的 <Term id="market-order">市价买单</Term>，假设 <Term id="order-book">订单簿</Term> 在这期间不变，逐档成交如下：
 
 | 卖价 | 可卖 | 买到 | 还差 | 本档金额 |
 | ---: | ---: | ---: | ---: | ---: |
@@ -31,17 +31,17 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 | 100.30 | 22 | 22 | 16 | 2,206.60 |
 | 100.50 | 30 | 16 | 0 | 1,608.00 |
 
-合计 `6,018.20 ÷ 60 ≈ 100.303` 元。最后一档还剩 14 手。用完前三档再向上买，就是 <Term client:visible id="walk-the-book">吃穿盘口</Term>。如果能按 100.20 全部转卖，收入为 6,012 元，未计手续费就亏 6.20 元。
+合计 `6,018.20 ÷ 60 ≈ 100.303` 元。最后一档还剩 14 手。用完前三档再向上买，就是 <Term id="walk-the-book">吃穿盘口</Term>。如果能按 100.20 全部转卖，收入为 6,012 元，未计手续费就亏 6.20 元。
 
-相对中间价多花 `6,018.20 − 60 × 100.05 = 15.20` 元，其中跨半个价差花 3 元，其余 12.20 元来自吃档。换算成 <Term client:visible id="bps">基点</Term> 是 `15.20 ÷ 6,003 × 10,000 ≈ 25.3 bps`，不能再重复加一次价差。
+相对中间价多花 `6,018.20 − 60 × 100.05 = 15.20` 元，其中跨半个价差花 3 元，其余 12.20 元来自吃档。换算成 <Term id="bps">基点</Term> 是 `15.20 ÷ 6,003 × 10,000 ≈ 25.3 bps`，不能再重复加一次价差。
 
 ## 2. 动手体验：亲手把盘口“买穿”一次
 
 先别记任何公式，直接在下面的 **L2 订单簿与盘口冲击沙盒** 里做 3 个小实验，亲眼看看“多买几手”是怎么让账单飙升的：
 
 1. 保持右上角在 **「正常流动性」**，先把下单数量拖到 **5 手**——观察你只买走了卖一的一部分，实际成交均价严格等于卖一价 `100.100`。
-2. 把下单数量一路拖到 <strong>60 手</strong>（先保持 60 手以便完成下方全部任务；也可顺手点「砸穿 115」体验扫空五档后再切回 60 手）——盯着左侧盘口上方的卖盘一档一档被吃空，看看右侧实时归因面板里的<strong>单笔成交均价（Avg Fill Price，部分界面简称订单 <Term client:visible id="vwap">VWAP</Term>，注意与 <LessonLink slug="03-order-types-twap-vwap">03 课</LessonLink> 的市场量权拆单算法 VWAP 区分）</strong>和 <Term client:visible id="slippage">滑点</Term> 是怎么蹭蹭往上跳的。
-3. 点击右上角切换到 **「极端行情（盘口变薄）」**（就像流动性突然抽干时，每个价位只剩零星挂单）——同样的 60 手买单，五档合计 <Term client:visible id="depth">盘口深度</Term> 只够 <Term client:visible id="partial-fill">部分成交</Term> 51 手，剩下 9 手未成交。均价 102.220 只覆盖成交部分，不能拿总金额除以 60。
+2. 把下单数量一路拖到 <strong>60 手</strong>（先保持 60 手以便完成下方全部任务；也可顺手点「砸穿 115」体验扫空五档后再切回 60 手）——盯着左侧盘口上方的卖盘一档一档被吃空，看看右侧实时归因面板里的<strong>单笔成交均价（Avg Fill Price，部分界面简称订单 <Term id="vwap">VWAP</Term>，注意与 <LessonLink slug="03-order-types-twap-vwap">03 课</LessonLink> 的市场量权拆单算法 VWAP 区分）</strong>和 <Term id="slippage">滑点</Term> 是怎么蹭蹭往上跳的。
+3. 点击右上角切换到 **「极端行情（盘口变薄）」**（就像流动性突然抽干时，每个价位只剩零星挂单）——同样的 60 手买单，五档合计 <Term id="depth">盘口深度</Term> 只够 <Term id="partial-fill">部分成交</Term> 51 手，剩下 9 手未成交。均价 102.220 只覆盖成交部分，不能拿总金额除以 60。
 
 <OrderBookLab client:visible />
 
@@ -52,8 +52,8 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 做交易的新手最容易只盯着软件里写明的手续费，却忽略了真正吞掉利润的**两大隐形成本**：
 
 1. **半个买卖价差（入场门票）**
-   买一（最高出价，比如 `100.00`）和卖一（最低要价，比如 `100.10`）之间的差额，叫做 <Term client:visible id="spread">买卖价差（Spread）</Term>。只要你急着用市价单买进，哪怕只买 1 手，你也得按更贵的 `100.10` 成交，比中间价 `100.05` 天然多付了半个价差。
-2. **<Term client:visible id="impact">吃档冲击</Term>成本（抢货溢价）**
+   买一（最高出价，比如 `100.00`）和卖一（最低要价，比如 `100.10`）之间的差额，叫做 <Term id="spread">买卖价差（Spread）</Term>。只要你急着用市价单买进，哪怕只买 1 手，你也得按更贵的 `100.10` 成交，比中间价 `100.05` 天然多付了半个价差。
+2. **<Term id="impact">吃档冲击</Term>成本（抢货溢价）**
    你的单子越大、盘口越薄，就会吃穿越多档位。最可怕的是：**跨档时边际价格会上升，具体幅度取决于各档深度**。上表买 60 手时，最后落到卖四 `100.50` 的 **16 手**就把整笔单子的成交均价明显拉高。
 
 玩完上面的沙盒，用这道小测验检验一下你对半价差与吃档成本的定量拆解：
@@ -78,4 +78,4 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 - **下单前先看“卖一到卖三有多少量”**：如果卖一只有 5 手而你要买 50 手，千万别直接点市价单，否则后 45 手的价格会给你一个大惊喜。
 - **别拿“屏幕最新价”估算短线利润**：你的策略哪怕预测涨了 `0.15%`，如果一来一回的价差加滑点就要吃掉 `0.30%`，那从按下按钮的那一刻起就注定在给市场送钱。
-- **行情剧烈波动时默认盘口已变薄**：暴涨暴跌瞬间，许多对手盘会撤单，平时买 60 手只贵 2 毛，极端行情下可能直接贵出 2 块钱；此时宁可用 <Term client:visible id="limit-order">限价单</Term> 设好最高接受价，也不要盲目市价追单。下一篇 <LessonLink slug="02-adverse-selection-markout">02 课</LessonLink>，我们反过来站在被动挂单者的角度，看看为什么“按理想限价成交”反而可能立刻亏钱。
+- **行情剧烈波动时默认盘口已变薄**：暴涨暴跌瞬间，许多对手盘会撤单，平时买 60 手只贵 2 毛，极端行情下可能直接贵出 2 块钱；此时宁可用 <Term id="limit-order">限价单</Term> 设好最高接受价，也不要盲目市价追单。下一篇 <LessonLink slug="02-adverse-selection-markout">02 课</LessonLink>，我们反过来站在被动挂单者的角度，看看为什么“按理想限价成交”反而可能立刻亏钱。

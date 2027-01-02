@@ -16,14 +16,14 @@ rustChapterSlug: "r05-matching-simulator"
 rustChapterTitle: "R05：确定性撮合模拟器与 L2 排队模型"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import CandlestickLab from '../../components/labs/CandlestickLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 1. 把菜市场一天的吆喝，压缩成一根「红绿蜡烛」
 
-打开任何行情软件，占满屏幕的红绿柱子就是 **<Term client:visible id="ohlcv">K 线（蜡烛图 / OHLCV）</Term>**。它并不是什么玄学密码，原因很简单：**交易所每秒都有海量成交，屏幕画不下**，于是每隔固定时间只记下 **5 个摘要数字**：
+打开任何行情软件，占满屏幕的红绿柱子就是 **<Term id="ohlcv">K 线（蜡烛图 / OHLCV）</Term>**。它并不是什么玄学密码，原因很简单：**交易所每秒都有海量成交，屏幕画不下**，于是每隔固定时间只记下 **5 个摘要数字**：
 
 | 要素 | 英文 | 记录了什么 | 白话直觉 |
 | --- | --- | --- | --- |
@@ -33,7 +33,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 | **收盘价** | Close (`C`) | 这段时间**最后一笔**成交价 | 哨声结束时谁最终赢了 |
 | **成交量** | Volume (`V`) | 这段时间累计成交了多少数量（股/手/币） | 换手活跃度（注意区分「成交额 / Dollar Volume」才是总金额） |
 
-把前 4 个价格画出来就是一根蜡烛：中间粗柱子叫 **<Term client:visible id="kline-wick">实体（Body）</Term>**（收盘 ≥ 开盘为**阳线**，收盘 < 开盘为**阴线**），上下伸出的细针叫 **上影线 / 下影线（Wick）**，分别标出盘中冲高回落与探底拉回的痕迹。
+把前 4 个价格画出来就是一根蜡烛：中间粗柱子叫 **<Term id="kline-wick">实体（Body）</Term>**（收盘 ≥ 开盘为**阳线**，收盘 < 开盘为**阴线**），上下伸出的细针叫 **上影线 / 下影线（Wick）**，分别标出盘中冲高回落与探底拉回的痕迹。
 
 > **头号乌龙提醒（配色约定）**：中国 A 股习惯 **「红涨绿跌」**，而美股和全球数字货币交易所默认 **「绿涨红跌」**。**本书后续所有交互实验室与盈亏提示均统一采用国际惯例（绿盈/正、红亏/负）**；切换不同地区行情软件时务必先看正负号！
 
@@ -56,15 +56,15 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 1. **丢掉了盘中先后顺序（路径丢失）**：同一根 `开 100 / 高 105 / 低 95 / 收 103` 的阳线，盘中可能是“先砸到 95 打掉你的止损再反弹”，也可能是“先冲到 105 让你止盈再回踩”。只看单根 K 线，永远无法还原真实盈亏。实验用首次触线或越线的逐笔价格模拟市价出场，不计费用、延迟和深度。例如从 97.6 跳到 95，96.5 的止损按 95 成交，亏 5%，不是 3.5%。真实成交价还取决于当时的盘口。
 2. **没走完的 K 线随时“变脸”**：收盘前 1 秒还可能是大阴线，最后一笔拉升就翻红。在窗口结束前收盘价并不存在——拿“未收盘的收盘价”提前决策，就是 <LessonLink slug="08-event-driven-backtest-models">08 课</LessonLink> 要拆穿的「未来函数」作弊。
-3. **K 线是数据摘要，不是算命水晶球**：把“红三兵必涨”“长下影必反转”当铁律去重仓，十有八九会撞上 <LessonLink slug="09-multiple-testing-overfitting">09 课</LessonLink> 的过拟合陷阱；涉及精细滑点和微观博弈时，必须下钻到逐笔成交与 <Term client:visible id="order-book">订单簿</Term>。
+3. **K 线是数据摘要，不是算命水晶球**：把“红三兵必涨”“长下影必反转”当铁律去重仓，十有八九会撞上 <LessonLink slug="09-multiple-testing-overfitting">09 课</LessonLink> 的过拟合陷阱；涉及精细滑点和微观博弈时，必须下钻到逐笔成交与 <Term id="order-book">订单簿</Term>。
 
 ---
 
 ## 4. 打开真行情软件，顺手看懂 4 个常见配角
 
-- **<Term client:visible id="timeframe">时间周期（Timeframe）</Term>**：`1m`、`5m`、`1H`、`1D` 看的是同一段行情的不同压缩尺度；周期越长越干净，但藏掉的盘中剧烈震荡也越多。
-- **<Term client:visible id="volume">成交量（Volume）</Term>**：K 线底下的竖柱（按价格乘数量合计则称 <Term client:visible id="turnover-value">成交额</Term>）。少量成交拉出来的“缩量暴涨”往往一碰大卖单就泄气，放量换手的价格信号才更有分量。
-- **分时图与 <Term client:visible id="moving-average">均线（MA）</Term>**：软件里的「分时图」通常按每分钟（或固定秒级快照）采样价格连成线，并附带一条日内均价线（本质即盘中累计 <Term client:visible id="vwap">VWAP</Term>，并非把每毫秒逐笔成交全画出来）；K 线上方常叠着几条彩色曲线（如 `MA5`、`MA20`），它们是“过去 N 根收盘价的平均线”，用来过滤杂音看大方向，但天然**滞后**于当前价格。
+- **<Term id="timeframe">时间周期（Timeframe）</Term>**：`1m`、`5m`、`1H`、`1D` 看的是同一段行情的不同压缩尺度；周期越长越干净，但藏掉的盘中剧烈震荡也越多。
+- **<Term id="volume">成交量（Volume）</Term>**：K 线底下的竖柱（按价格乘数量合计则称 <Term id="turnover-value">成交额</Term>）。少量成交拉出来的“缩量暴涨”往往一碰大卖单就泄气，放量换手的价格信号才更有分量。
+- **分时图与 <Term id="moving-average">均线（MA）</Term>**：软件里的「分时图」通常按每分钟（或固定秒级快照）采样价格连成线，并附带一条日内均价线（本质即盘中累计 <Term id="vwap">VWAP</Term>，并非把每毫秒逐笔成交全画出来）；K 线上方常叠着几条彩色曲线（如 `MA5`、`MA20`），它们是“过去 N 根收盘价的平均线”，用来过滤杂音看大方向，但天然**滞后**于当前价格。
 - **复权与 Y 轴缩放错觉**：股票分红除权会让原始 K 线出现向下跳空缺口，日常看盘对齐当前价格常切到「前复权」，但跨期量化回测不能直接拿前复权筛低价股（前复权/后复权/不复权的严格分工见 <LessonLink slug="08b-survivorship-bias-data-traps">08B 课</LessonLink>）。另外行情软件会自动拉伸右侧纵坐标——有时只涨了 `0.3%` 的横盘也会被拉满全屏显得像暴涨，**看图前先瞄一眼右侧涨跌幅刻度**！
 
 <PredictQuiz

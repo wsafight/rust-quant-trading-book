@@ -18,14 +18,14 @@ quantLessonTitle: "03：大单拆成小单慢慢买，真的省钱吗？"
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 
 ## 1. 工程痛点：撤单在途误释放容量为何导致双倍超买？
 
-当基金要买入 100,000 股某股票时，执行算法（<Term client:visible id="twap">TWAP</Term> / <Term client:visible id="vwap">VWAP</Term>）会把这笔<strong><Term client:visible id="parent-order">父单（Parent Order）</Term></strong>拆成几十笔<strong>子单（Child Order）</strong>分时段发出。实盘里最惊险的“超买事故”往往不是算法逻辑写错，而是下面两个细节没守住：
+当基金要买入 100,000 股某股票时，执行算法（<Term id="twap">TWAP</Term> / <Term id="vwap">VWAP</Term>）会把这笔<strong><Term id="parent-order">父单（Parent Order）</Term></strong>拆成几十笔<strong>子单（Child Order）</strong>分时段发出。实盘里最惊险的“超买事故”往往不是算法逻辑写错，而是下面两个细节没守住：
 
 1. **整数除法把余数丢了，或者向上取整把总量买超了**：把 100 股按 3 个时间片均分，如果每片发 `100 / 3 = 33` 股，最后少买 1 股；如果每片向上取整发 34 股，最后多买 2 股。
-2. **撤单还没确认就急着重发（最致命的并发超买）**：子单 A 挂了 1,000 股没成交，执行器发出了撤单指令，子单进入 <Term client:visible id="pending-cancel">PendingCancel（在途撤单）</Term> 状态。如果执行器以为“反正已经撤了，额度释放了”，立刻又发出一笔 1,000 股的子单 B，结果交易所发来回报：“子单 A 撤单失败，就在 1 毫秒前已经全部成交！”——两笔同时成交，父单瞬间超买 1,000 股。
+2. **撤单还没确认就急着重发（最致命的并发超买）**：子单 A 挂了 1,000 股没成交，执行器发出了撤单指令，子单进入 <Term id="pending-cancel">PendingCancel（在途撤单）</Term> 状态。如果执行器以为“反正已经撤了，额度释放了”，立刻又发出一笔 1,000 股的子单 B，结果交易所发来回报：“子单 A 撤单失败，就在 1 毫秒前已经全部成交！”——两笔同时成交，父单瞬间超买 1,000 股。
 
 解决之道只有一条铁律：**容量守恒不变量**——在撤单被交易所最终确认（`Canceled`）之前，`PendingCancel` 的剩余数量依然必须 100% 占用父单额度。
 

@@ -18,14 +18,14 @@ quantLessonTitle: "17：怎么从排队人群的变化，猜出未来几秒涨�
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 
 ## 1. 工程痛点：裸浮点算 OFI 与零散布尔双腿为何频繁卡单？
 
-短周期微观结构策略（如<Term client:visible id="ofi">订单流不平衡 OFI</Term>）与统计套利配对交易，在实盘里最常死于两类截然不同的工程缺陷：
+短周期微观结构策略（如<Term id="ofi">订单流不平衡 OFI</Term>）与统计套利配对交易，在实盘里最常死于两类截然不同的工程缺陷：
 
 1. **高频特征计算堆分配与分支遗漏**：OFI 每来一笔盘口更新就要计算一次买一/卖一队列变化。如果把历史快照塞进 `Vec` 反复分配、或者用层层嵌套的 `if / else if` 写价位对比，不仅微秒级延迟抖动严重，还极易漏掉“价位相等但挂单量变化”的分支；归一化时一旦盘口总量为 `0`，还会直接算出 `NaN`。
-2. **配对套利“<Term client:visible id="legging-risk">瘸腿裸奔</Term>”（Legging Risk）**：配对策略本质是同时做多 A、做空 B 吃价差回归。普通代码常用两个布尔值 `has_leg_a: bool` 和 `has_leg_b: bool` 拼状态。实盘中一旦 A 腿成交了、B 腿却因为行情跳空一直没成交，且没有显式的单腿超时强平与<Term client:visible id="cointegration">协整</Term>破裂止损，原本号称“市场中性”的套利策略就会瞬间沦为毫无保护的单边方向性赌博。
+2. **配对套利“<Term id="legging-risk">瘸腿裸奔</Term>”（Legging Risk）**：配对策略本质是同时做多 A、做空 B 吃价差回归。普通代码常用两个布尔值 `has_leg_a: bool` 和 `has_leg_b: bool` 拼状态。实盘中一旦 A 腿成交了、B 腿却因为行情跳空一直没成交，且没有显式的单腿超时强平与<Term id="cointegration">协整</Term>破裂止损，原本号称“市场中性”的套利策略就会瞬间沦为毫无保护的单边方向性赌博。
 
 用 Rust 的 **纯栈标量结构体（派生 `Copy`） + `Ordering` 三路匹配** 处理高频特征，再用 **带数据 `enum` 状态机** 锁死配对双腿生命周期，可以把这两类隐患一并消灭在编译期。
 
@@ -110,7 +110,7 @@ pub fn compute_normalized_ofi(prev: TopOfBook, curr: TopOfBook) -> Option<f64> {
   ]}
 />
 
-再看配对套利的**双腿状态机**：把“单腿等待超时强平”和“协整 <Term client:visible id="z-score">Z-score</Term> 破裂止损”直接编码进状态转移里，彻底杜绝非法布尔组合（本片段聚焦异常风控转移；正常的 `Flat -> SingleLegPending -> Hedged -> Flat` 开平仓成交转换由路由与回报层驱动）。
+再看配对套利的**双腿状态机**：把“单腿等待超时强平”和“协整 <Term id="z-score">Z-score</Term> 破裂止损”直接编码进状态转移里，彻底杜绝非法布尔组合（本片段聚焦异常风控转移；正常的 `Flat -> SingleLegPending -> Hedged -> Flat` 开平仓成交转换由路由与回报层驱动）。
 
 <AnnotatedCode
   client:visible

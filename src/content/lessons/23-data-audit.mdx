@@ -12,7 +12,7 @@ rustChapterSlug: "r15-market-data"
 rustChapterTitle: "R15：把历史行情变成有约束的输入"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import PriceAuditLab from '../../components/labs/PriceAuditLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -34,8 +34,8 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 ## 3. 换成真实市场数据后，入口审计还要加哪几道锁？
 
 1. **用官方交易日历替代连续整数**：区分正常休市与数据断档，不能因为周一到周五少了一天就盲目当成正常跳空；
-2. **保留不可变原始层（Raw Layer）**：把清洗逻辑写成可复现脚本，绝不用覆盖写回的方式直接改脏原始文件，并记录品种代码变更、时区、停牌、等比后复权因子与公告实际发布时间（<Term client:visible id="point-in-time">时点数据 Point-in-Time</Term>）；
-3. **区分“估值价”与“可成交价”**：前收盘填补缺失值或许可用于估算净值，但绝不能拿前收盘价当成当日可以自由买卖的成交价——停牌与 <Term client:visible id="price-limit">涨跌停</Term> 会虚构不存在的流动性；
+2. **保留不可变原始层（Raw Layer）**：把清洗逻辑写成可复现脚本，绝不用覆盖写回的方式直接改脏原始文件，并记录品种代码变更、时区、停牌、等比后复权因子与公告实际发布时间（<Term id="point-in-time">时点数据 Point-in-Time</Term>）；
+3. **区分“估值价”与“可成交价”**：前收盘填补缺失值或许可用于估算净值，但绝不能拿前收盘价当成当日可以自由买卖的成交价——停牌与 <Term id="price-limit">涨跌停</Term> 会虚构不存在的流动性；
 4. **把“尾部截断”与“隐蔽格式漂移”纳入校验**：只检查日序递增却不核对预期起止日期或总行数，会被“文件少传最后一天”绕过；只做宽松浮点转换而不校验字符串格式，又会被前导零（`0100`）、前导加号、尾随逗号或 `NaN` 污染整份回测。这也是为何配套 Rust 入口（`code/src/trend.rs`）专门拒绝宽松解析、严格执行逐字符校验的原因。
 
 ## 4. 检查你的判断
@@ -55,5 +55,5 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 5. 新手避坑清单
 
-- **入口校验必须“<Term client:visible id="fail-closed">逢错即停（Fail-Closed）</Term>”**：不要偷偷跳过非法行或顺手插值补全，哪怕少了一天行情也会让 5 日均线窗口整体错位。
+- **入口校验必须“<Term id="fail-closed">逢错即停（Fail-Closed）</Term>”**：不要偷偷跳过非法行或顺手插值补全，哪怕少了一天行情也会让 5 日均线窗口整体错位。
 - **把“缺失测试”写进日常自动化回归**：只有亲眼见过审计器确实拒绝了坏数据，才能相信它在实盘真能挡住故障。

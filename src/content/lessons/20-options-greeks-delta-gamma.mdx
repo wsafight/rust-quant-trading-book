@@ -15,7 +15,7 @@ rustChapterSlug: "r13-portfolio-and-options"
 rustChapterTitle: "R13：风险平价组合权重与 Black-Scholes Greeks"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import OptionsGreeksLab from '../../components/labs/OptionsGreeksLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -30,7 +30,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
   开仓时收到权利金，同时承担未来履约义务。收到现金不等于已经盈利。
   但反过来，你收到的保费是封顶的；一旦遇上百年一遇的大地震或大暴涨暴跌，**裸卖看涨的理论损失没有上限。**
 
-为了给这份“保险合同”算清楚每天值多少钱、有多危险，金融界发明了一套仪表盘指标，叫做 <Term client:visible id="greeks">希腊字母（Greeks）</Term>。别被希腊文吓到，它们其实就是保险公司的 4 个日常经营指标。
+为了给这份“保险合同”算清楚每天值多少钱、有多危险，金融界发明了一套仪表盘指标，叫做 <Term id="greeks">希腊字母（Greeks）</Term>。别被希腊文吓到，它们其实就是保险公司的 4 个日常经营指标。
 
 ---
 
@@ -48,16 +48,16 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 3. 大白话拆解：用 4 句话彻底记住期权「四大希腊字母」
 
-以后再在新闻或交易软件里看到 <Term client:visible id="greeks">Greeks（希腊字母）</Term>，直接套用这 4 句大白话翻译：
+以后再在新闻或交易软件里看到 <Term id="greeks">Greeks（希腊字母）</Term>，直接套用这 4 句大白话翻译：
 
-1. **<Term client:visible id="delta">Delta</Term>（方向油门）：标的涨 1 块钱，你的期权跟着涨几毛？**
-   比如 `Delta = 0.5`，代表标的涨 1 元，这份期权大概涨 0.5 元。它是你衡量 <Term client:visible id="long-short">方向敞口</Term> 的最直接尺子。
-2. **<Term client:visible id="theta">Theta</Term>（时间沙漏）：每天躺着不动，保费流走还是流进？**
+1. **<Term id="delta">Delta</Term>（方向油门）：标的涨 1 块钱，你的期权跟着涨几毛？**
+   比如 `Delta = 0.5`，代表标的涨 1 元，这份期权大概涨 0.5 元。它是你衡量 <Term id="long-short">方向敞口</Term> 的最直接尺子。
+2. **<Term id="theta">Theta</Term>（时间沙漏）：每天躺着不动，保费流走还是流进？**
    本实验中，固定现价和波动率，零利率欧式看涨期权的买方 Theta 为负、卖方为正。注意 Theta 是<strong>瞬时偏导（切线斜率）</strong>而非整日实际入账现金——例如平值期权临近到期最后 1 天（`DTE = 1`）时，时间价值按 `√t` 加速坍塌，瞬时日 Theta 绝对值大约只有最后一天实际剩余时间价值损耗的一半。
-3. **<Term client:visible id="gamma">Gamma</Term>（大波动加速器）：行情越剧烈，你的方向油门变得有多猛？**
+3. **<Term id="gamma">Gamma</Term>（大波动加速器）：行情越剧烈，你的方向油门变得有多猛？**
    这是卖期权最可怕的“隐形魔鬼”！平时小涨小跌，你的方向敞口变化很温和；可一旦突发暴涨暴跌，卖方会发现亏损不是匀速增加，而是像滚雪球一样**越亏越快**，逼着你在高位追买、低位追卖去止损。
-4. **<Term client:visible id="vega">Vega</Term>（恐慌温度计）：大家越害怕大地震，保费卖得越贵**
-   台风预警一发布，台风险的价格就会暴涨。市场预期未来波动变大（<Term client:visible id="iv">隐含波动率 IV</Term> 上升）时，期权整体变贵，对买方有利、对卖方不利。
+4. **<Term id="vega">Vega</Term>（恐慌温度计）：大家越害怕大地震，保费卖得越贵**
+   台风预警一发布，台风险的价格就会暴涨。市场预期未来波动变大（<Term id="iv">隐含波动率 IV</Term> 上升）时，期权整体变贵，对买方有利、对卖方不利。
 
 > 一句话看透期权买卖的终极博弈：**卖方赚的是“风平浪静的时间钱（Theta）”，扛的是“突遇大地震的加速赔付风险（Gamma）”；买方反过来，每天付一点时间租金，赌一场超出市场预期的大波动。** 用一个经验尺子就能记住 **Gamma–Theta 单日盈亏平衡点**：若按 `252` 交易日计提 Theta，平值期权单交易日平衡波动约 `σ_IV / √252`（`IV = 45%` 对应约 `2.83%`）；而上方模拟台按 **`365` 日历日**计提每日 Theta（`t = DTE / 365`），代入 `0.5·|Γ|·(ΔS)² = |Θ|` 对应单日历日平衡波动约 **`σ_IV / √365 ≈ 2.36%`**——单日真实涨跌小于该平衡点时卖方靠 Theta 赚钱，超过它则 Gamma 亏损压过时间价值。
 
@@ -85,6 +85,6 @@ Black–Scholes 假设连续交易和恒定波动率等条件。给定市场期�
 
 ## 4. 新手实盘避坑清单
 
-- **新手千万别轻易“裸卖期权”去赚看似稳妥的小保费**：不能把平稳期观察到的盈利频率外推到极端行情，高倍隐形 <Term client:visible id="leverage">杠杆</Term> 会让你把本金连带盈利一把亏穿。
+- **新手千万别轻易“裸卖期权”去赚看似稳妥的小保费**：不能把平稳期观察到的盈利频率外推到极端行情，高倍隐形 <Term id="leverage">杠杆</Term> 会让你把本金连带盈利一把亏穿。
 - **买期权也别光看“便宜”就去买快到期的深度虚值彩票**：临近到期时，时间沙漏（Theta）掉得飞快，哪怕方向猜对了，只要涨得不够快、不够猛，到期照样归零。
 - **本阶段后续课程**：接下来可在 <LessonLink slug="20c-vertical-call-spread">20C 课</LessonLink> 用期权价差把卖方的无限风险封顶，随后在 <LessonLink slug="20b-alpha-decay-live-monitoring">20B 课</LessonLink> 学习策略上线后的实盘监控与停机红线，最后在 <LessonLink slug="21-quant-strategy-landscape">21 课</LessonLink> 把全书 5 大量化流派拼成完整行动地图。

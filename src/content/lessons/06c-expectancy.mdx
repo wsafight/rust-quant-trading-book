@@ -12,7 +12,7 @@ rustChapterSlug: "r11-research-fdr"
 rustChapterTitle: "R11：多重检验 FDR 与数值稳定性边界"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import ExpectancyLab from '../../components/labs/ExpectancyLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -25,7 +25,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 - 唯一输的那 1 次因为没止损亏掉 `12` 元；
 - 即使不算手续费，十笔合计也是 `9 − 12 = −3` 元；若每次完整买卖还要付 `0.1` 元成本，十笔就净亏 `4` 元。
 
-因此评价交易规则必须把**胜率、<Term client:visible id="payoff">盈亏比</Term> 与交易成本**放进同一个公式。在二元结果假设下（每笔非赢即输，暂不单独拆分平盘保本单），设平均盈利额 `G`、平均亏损绝对值 `L`、单笔往返固定成本 `C`（需确认 `G`、`L` 未预先扣费，避免重复计算）、胜率 `p`，则单笔净 <Term client:visible id="expectancy">交易期望</Term> 为：
+因此评价交易规则必须把**胜率、<Term id="payoff">盈亏比</Term> 与交易成本**放进同一个公式。在二元结果假设下（每笔非赢即输，暂不单独拆分平盘保本单），设平均盈利额 `G`、平均亏损绝对值 `L`、单笔往返固定成本 `C`（需确认 `G`、`L` 未预先扣费，避免重复计算）、胜率 `p`，则单笔净 <Term id="expectancy">交易期望</Term> 为：
 
 `E = p × G − (1 − p) × L − C`
 
@@ -45,7 +45,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 算清单笔净期望只是第一步，实战里还要补做三道压力检查：
 
 1. **警惕平静样本掩盖左尾**：最常见的翻车场景正是“裸卖深度虚值期权”或“无止损扛单网格”——前 9 个月每个月都稳稳赚 1%（胜率 100%），只因为样本刚好避开了黑天鹅，未必见过极端损失。`L` 是平均亏损，不是最大亏损。可另设尾部损失 `L_tail`，假定它占亏损交易的 10%，其他亏损均值不变，用 `0.9 × L + 0.1 × L_tail` 替换原平均亏损做压力测试；10% 是假设，不是概率估计。
-2. **连续亏损的资金路径风险**：同样的 10 笔输赢，先赢后输与连续亏损 3 次在固定金额下单时总和相同，但 <Term client:visible id="drawdown">最大回撤</Term> 截然不同；若按账户净值比例下注，就必须进一步结合 <LessonLink slug="06-quant-math-drawdown-kelly">06 课的凯利公式</LessonLink> 评估复利增速与爆仓风险。
+2. **连续亏损的资金路径风险**：同样的 10 笔输赢，先赢后输与连续亏损 3 次在固定金额下单时总和相同，但 <Term id="drawdown">最大回撤</Term> 截然不同；若按账户净值比例下注，就必须进一步结合 <LessonLink slug="06-quant-math-drawdown-kelly">06 课的凯利公式</LessonLink> 评估复利增速与爆仓风险。
 3. **高胜率不等于高期望**：后面在 <LessonLink slug="07b-behavioral-bias-quant-discipline">07B 课（行为偏差）</LessonLink> 和 <LessonLink slug="18b-trend-following-vs-mean-reversion">18B 课（趋势 vs 均值回归）</LessonLink> 中，你会反复见到“胜率 80% 的策略败给胜率 45% 的规则”。
 
 ## 4. 检查你的判断

@@ -14,16 +14,16 @@ quantLessonTitle: "27：毕业项目：提交一份可复核的策略报告"
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 
 ## 这份研究可以被否决吗？
 
-事前写明规则：2 日均线超过 5 日均线时持有一手，否则空仓；延迟一日，单边 10 <Term client:visible id="bps">bps</Term>；初始现金 1,000。以持有现金为<Term client:visible id="benchmark">基准</Term>，冻结参数后只观察第 13 至 24 日，不能看过后再宣布另一组窗口才是原始假设——否则研究就沦为事后<Term client:visible id="overfitting">数据窥探</Term>。
+事前写明规则：2 日均线超过 5 日均线时持有一手，否则空仓；延迟一日，单边 10 <Term id="bps">bps</Term>；初始现金 1,000。以持有现金为<Term id="benchmark">基准</Term>，冻结参数后只观察第 13 至 24 日，不能看过后再宣布另一组窗口才是原始假设——否则研究就沦为事后<Term id="overfitting">数据窥探</Term>。
 
 ## 交付清单
 
 1. 数据版本 `trend.csv v1`、代码版本、窗口、费用和执行时点。
-2. 24 行日志、首笔手算、零费对照、<Term client:visible id="drawdown">最大回撤</Term>和基准差。
+2. 24 行日志、首笔手算、零费对照、<Term id="drawdown">最大回撤</Term>和基准差。
 3. 第 12 日权益 994.791，第 24 日 976.383。保留验证段（第 13–24 日）净变动 −18.408，相对保留验证段期初（第 12 日 994.791）约 −1.85%（相对初始本金 1,000 约 −1.84%），没有战胜零收益现金。第 7 日账户峰值 `1,002.893` 到第 23 日谷值 `976.383`，账户最大回撤为 `26.51 / 1,002.893 ≈ 2.6434%`。`26.51 / 110 = 24.1%` 只是账户损失相对账户峰值日持仓市值的比例。全期持仓市值最高为第 14 日的 `111` 元；期间多次换仓，不能把折算比例当作仓位收益率、仓位最大回撤或满仓回测结果。只能说这次演练没有支持假设，不能推断长期无效。
 4. 追加一个反例，例如增加一日延迟，列出会改变的成交和决策。新假设需另留独立样本。
 

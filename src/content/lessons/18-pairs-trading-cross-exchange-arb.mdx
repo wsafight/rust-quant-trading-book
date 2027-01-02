@@ -15,7 +15,7 @@ rustChapterSlug: "r12-ofi-and-pairs"
 rustChapterTitle: "R12：微观结构 OFI 特征与配对单腿状态机"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import PairsArbLab from '../../components/labs/PairsArbLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -27,15 +27,15 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 金融圈最著名的「配对套利」就是这个道理，不过实盘中必须分清**时间尺度与风险来源截然不同的两类策略**：
 - **多日级统计协整配对**（如两家高度同行的股票）：持仓跨数日至数周，套利比例 `β` 需从历史数据估计且可能漂移，头号风险是**基本面分化导致的协整破裂**以及融券费与借券被召回；
-- **毫秒级跨所 / 期现套利**（同一标的在 A、B 两家交易所或现货与合约之间）：理论 <Term client:visible id="hedge-ratio">对冲比例</Term> 天然为 `1:1`、合约规则锚定收敛，头号风险则集中在双边手续费、资金占用/资金费率以及**毫秒级的单腿执行失手**。
+- **毫秒级跨所 / 期现套利**（同一标的在 A、B 两家交易所或现货与合约之间）：理论 <Term id="hedge-ratio">对冲比例</Term> 天然为 `1:1`、合约规则锚定收敛，头号风险则集中在双边手续费、资金占用/资金费率以及**毫秒级的单腿执行失手**。
 
-当它们俩的价差突然拉得比平时大很多时，你同时 <Term client:visible id="long-short">做多</Term> 便宜的那个、<Term client:visible id="long-short">做空</Term> 贵的那个——等它们价差缩回正常水平，两边同时平仓，只有价差收敛且足以覆盖成本时才有净利润。
+当它们俩的价差突然拉得比平时大很多时，你同时 <Term id="long-short">做多</Term> 便宜的那个、<Term id="long-short">做空</Term> 贵的那个——等它们价差缩回正常水平，两边同时平仓，只有价差收敛且足以覆盖成本时才有净利润。
 
 听起来是不是像“大盘涨跌都与我无关，躺着捡钱”？但现实中，无数套利团队辛辛苦苦捡了半年钢镚，却在某一天一夜归零，死因几乎永远是这两把屠刀：
 
-1. **第一把刀：狗绳断了（<Term client:visible id="cointegration">协整</Term> 破裂）**
+1. **第一把刀：狗绳断了（<Term id="cointegration">协整</Term> 破裂）**
    原本绑在一起的两家公司，突然有一家爆出财务造假或重大技术故障。两者的价差从拉大 2 倍、一路飙到 5 倍、12 倍，再也不回头了！如果你还坚信“偏离越多越该加仓抄底”，账户会直接被拉爆。
-2. **第二把刀：只买了一只鞋（<Term client:visible id="legging-risk">单腿成交风险</Term>）**
+2. **第二把刀：只买了一只鞋（<Term id="legging-risk">单腿成交风险</Term>）**
    你看到 A 交易所便宜、B 交易所贵，差价有 `15 bps`，赶紧两边同时下单锁住利润。结果 A 交易所的买单顺利成交了，B 交易所的卖单却因为网络抖动或别人抢先一步而被拒绝！瞬间你从“稳健套利者”变成了**手里裸拿一大堆单边多头的赌徒**，行情随便一跌就亏掉整月利润。
 
 ---
@@ -57,15 +57,15 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 真正能长期活下来的套利老手，靠的不是找多神奇的配对，而是把「防绳子断」和「防瘸腿」刻进骨子里：
 
 1. **「一起涨」不代表「拴着绳子」**
-   两只狗虽然都在往东边跑（相关性很高），但如果中间没有绳子拴着，跑得快的那只可能越跑越远、永不回头。只有两者的**价差本身长期围绕某个固定水平来回晃动**，才叫真正的 <Term client:visible id="cointegration">协整</Term>。
+   两只狗虽然都在往东边跑（相关性很高），但如果中间没有绳子拴着，跑得快的那只可能越跑越远、永不回头。只有两者的**价差本身长期围绕某个固定水平来回晃动**，才叫真正的 <Term id="cointegration">协整</Term>。
 2. **偏离太离谱时，绝不加仓，反而必须认赔止损**
    平时价差偏离 2 倍波动时回归概率很高；但如果已经冲破了 4~5 倍波动，或者拿了很久迟迟不回归，这大概率不是“千载难逢的捡钱机会”，而是**基本面变了、绳子已经断了**！此时必须硬性止损认错。
 3. **双腿执行要「先难后易」，绝不裸奔过夜**
-   为了把 <Term client:visible id="legging-risk">单腿风险</Term> 降到最低，专业做法是：**先在不好成交、流动性差的那一边挂 <Term client:visible id="maker-taker">挂单（Maker）</Term> 等成交；一旦这边成交确认，立刻在流动性极好的另一边用 <Term client:visible id="maker-taker">吃单（Taker）</Term> 瞬间对冲锁死！** 并且把没对冲上的单腿仓位直接算进 <Term client:visible id="worst-case-risk">最坏敞口</Term> 严格监控（风控核算详见 <LessonLink slug="12-hard-risk-kill-switch">12 课硬风控</LessonLink>）。
+   为了把 <Term id="legging-risk">单腿风险</Term> 降到最低，专业做法是：**先在不好成交、流动性差的那一边挂 <Term id="maker-taker">挂单（Maker）</Term> 等成交；一旦这边成交确认，立刻在流动性极好的另一边用 <Term id="maker-taker">吃单（Taker）</Term> 瞬间对冲锁死！** 并且把没对冲上的单腿仓位直接算进 <Term id="worst-case-risk">最坏敞口</Term> 严格监控（风控核算详见 <LessonLink slug="12-hard-risk-kill-switch">12 课硬风控</LessonLink>）。
 
 ### 高相关的价格，为什么未必适合配对？
 
-设 A、B 都跟随市场上涨，但 A 还有独立的缓慢漂移。即使收益高度相关，直接做空 A、做多 B 仍可能留下持续亏损的方向。只在训练段拟合 `A = α + βB + 残差`，然后冻结参数。取 `α = 2, β = 1.5`，当 `A = 160, B = 104` 时残差为 `2`；若训练残差标准差为 `0.8`，则 <Term client:visible id="z-score">标准分 Z-Score</Term> 为 `Z = 2 / 0.8 = 2.5`。卖 2 份 A（名义 320）、买 3 份 B（名义 312）可按数量比例匹配 `β = 1.5`，但标准差为零时不产生信号，且没有任何保证价差一定会回归。
+设 A、B 都跟随市场上涨，但 A 还有独立的缓慢漂移。即使收益高度相关，直接做空 A、做多 B 仍可能留下持续亏损的方向。只在训练段拟合 `A = α + βB + 残差`，然后冻结参数。取 `α = 2, β = 1.5`，当 `A = 160, B = 104` 时残差为 `2`；若训练残差标准差为 `0.8`，则 <Term id="z-score">标准分 Z-Score</Term> 为 `Z = 2 / 0.8 = 2.5`。卖 2 份 A（名义 320）、买 3 份 B（名义 312）可按数量比例匹配 `β = 1.5`，但标准差为零时不产生信号，且没有任何保证价差一定会回归。
 
 <details>
 <summary>计量与实盘进阶：对数价格协整、OLS 不对称性与 Engle–Granger 临界值</summary>

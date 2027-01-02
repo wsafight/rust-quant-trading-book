@@ -12,24 +12,24 @@ rustChapterSlug: "r18-daily-backtest"
 rustChapterTitle: "R18：从信号到净值的日频回测"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import TurnoverLab from '../../components/labs/TurnoverLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 1. 先约定换手分母，再算一次调仓要花多少钱
 
-很多策略在纸面上年化跑赢基准 5%，一扣掉调仓成本直接变成负数。算清净收益的第一步，是统一 **<Term client:visible id="turnover">换手率（Turnover）</Term>** 与**每边成本**的口径：
+很多策略在纸面上年化跑赢基准 5%，一扣掉调仓成本直接变成负数。算清净收益的第一步，是统一 **<Term id="turnover">换手率（Turnover）</Term>** 与**每边成本**的口径：
 
 假设账户净资产 10 万元，今天卖出 2 万元旧仓，再买入 2 万元新仓。
 - 按**买卖绝对成交额之和**计算（本书统一口径），双边总成交额为 `40,000` 元，单期（一次调仓周期内）绝对换手率为 `40,000 ÷ 100,000 = 40%`（注意：在此口径下全仓 10 万全部换一遍对应 `200%` 绝对换手，若单期内发生多次日内来回交易或使用杠杆，绝对换手甚至可超过 `200%`；而许多行业基金报告用单边口径，即该数的一半 `20%`，读报告前先核对定义）。
-- 若<strong>单边（买、卖各计）</strong>总成本（佣金 + 税费 + 滑点）为 `10` <Term client:visible id="bps">bps</Term>（实盘注意 A 股印花税仅在卖出单边征收，买卖费率可能不对称，此处先以对称单边成本演示），本次调仓实际花费 `40,000 × 0.001 = 40` 元，相当于直接扣掉账户净资产的 <strong>`4 bps`</strong>（`40% × 10 bps`）。
+- 若<strong>单边（买、卖各计）</strong>总成本（佣金 + 税费 + 滑点）为 `10` <Term id="bps">bps</Term>（实盘注意 A 股印花税仅在卖出单边征收，买卖费率可能不对称，此处先以对称单边成本演示），本次调仓实际花费 `40,000 × 0.001 = 40` 元，相当于直接扣掉账户净资产的 <strong>`4 bps`</strong>（`40% × 10 bps`）。
 
 ## 2. 动手体验：同一笔成本只扣一次，并反推盈亏平衡线
 
 在下面的预算台里操作两步：
 1. 设定单期毛优势 `8 bps`、绝对换手 `40%`，观察此时单边可容忍的最大成本上限是 `8 ÷ 0.4 = 20 bps`。
-2. 把绝对换手拉高到 `100%`（相当于 10 万账户换仓一半：卖 5 万 + 买 5 万），看成本上限立刻从 `20 bps` 缩水六成降至 `8 bps`。同时牢记：**同一笔摩擦成本绝不能重复扣**——若 <Term client:visible id="backtest">回测</Term> 已用真实成交均价替代盘口中间价，价差与 <Term client:visible id="slippage">滑点</Term> 已含在真实成交均价相对中间价的偏离中，只需再扣显性佣金/税费；反之若用决策时中间价估毛收益，则应统一扣除**价差/滑点与佣金**（或直接扣除下文已含显性费用 `F` 的完整执行落差，绝不再额外多扣一次佣金）。
+2. 把绝对换手拉高到 `100%`（相当于 10 万账户换仓一半：卖 5 万 + 买 5 万），看成本上限立刻从 `20 bps` 缩水六成降至 `8 bps`。同时牢记：**同一笔摩擦成本绝不能重复扣**——若 <Term id="backtest">回测</Term> 已用真实成交均价替代盘口中间价，价差与 <Term id="slippage">滑点</Term> 已含在真实成交均价相对中间价的偏离中，只需再扣显性佣金/税费；反之若用决策时中间价估毛收益，则应统一扣除**价差/滑点与佣金**（或直接扣除下文已含显性费用 `F` 的完整执行落差，绝不再额外多扣一次佣金）。
 
 <TurnoverLab client:visible />
 
@@ -38,7 +38,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 结合 <LessonLink slug="03-order-types-twap-vwap">03 课</LessonLink> 的拆单权衡：撤单未成交虽然省了佣金，但可能错过了大涨（机会成本）。以**买入方向**为例，设原计划买 `Q` 份、决策时参考价 `P`，实际买到 `q` 份、成交均价 `A`，执行窗口结束（或收盘）评估价 `C`，显性费用 `F`（若是卖出方向，前两项价差符号整体取反）：
 - 理想纸面盈亏：`Q(C − P)`；
 - 真实扣费盈亏：`q(C − A) − F`；
-- 两者之差即为 Perold 执行落差：`q(A − P) + (Q − q)(C − P) + F`（依次对应**成交价偏离 + <Term client:visible id="missed-trade">未成交机会成本</Term> + 显性费用**）。
+- 两者之差即为 Perold 执行落差：`q(A − P) + (Q − q)(C − P) + F`（依次对应**成交价偏离 + <Term id="missed-trade">未成交机会成本</Term> + 显性费用**）。
 
 **独立作业**：计划买 100 份，决策价 10，实际只买 60 份，均价 10.1，费用 1。分别用收盘 10.5 和 9.5 复核执行落差。
 

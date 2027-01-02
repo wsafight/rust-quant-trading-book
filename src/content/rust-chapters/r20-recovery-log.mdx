@@ -14,18 +14,18 @@ quantLessonTitle: "26：模拟运行：何时应暂停新增风险？"
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 
 ## 快照会遗漏什么？
 
-只保存最终净值 976.383 无法回答第 6 日是否已经扣费。每行写一个 `Mark`，包含日序、价格、仓位、当期费用和权益。标准输出只写 JSON，诊断信息写标准错误。读取时按固定输入<Term client:visible id="deterministic-replay">重新回放</Term>，并逐行比较，少一行、多一行或字段不同都遵循 <Term client:visible id="fail-closed">Fail-Closed</Term> 直接返回错误。
+只保存最终净值 976.383 无法回答第 6 日是否已经扣费。每行写一个 `Mark`，包含日序、价格、仓位、当期费用和权益。标准输出只写 JSON，诊断信息写标准错误。读取时按固定输入<Term id="deterministic-replay">重新回放</Term>，并逐行比较，少一行、多一行或字段不同都遵循 <Term id="fail-closed">Fail-Closed</Term> 直接返回错误。
 
 ## Golden-File 校验 vs 生产级 WAL 断点续跑
 
 先分清两种容易混淆的工程机制：
 
 - **本章的 `trend_report --verify` 是 Golden-File 一致性核验**：它拿着固定输入 CSV 重跑一遍，再与 `stdin` 里的 JSONL 逐行比对，用来确认历史交付日志没有在传输、截断或改代码后发生漂移，非常适合研究审计与 CI 回归测试。未知字段也会报错，但不比较 JSON 空白和键顺序。`--file` 默认允许变长输入，不能证明样本完整；加 `--baseline` 才会比对内置 v1 的 24 个收盘价。`--manifest` 另写运行清单，不混入日志。
-- **生产交易系统的真 WAL（Write-Ahead Log）断点续跑**：实盘进程崩溃重启时，不可能也不应该重跑过去三年的全量行情——而是先加载最近一次校验通过的持久化快照（Snapshot），再把快照水位之后的 WAL 增量事件反序列化回内存状态机（含原始回报、输入版本、配置与在途撤单），落盘时必须配合 `fsync` 同步刷盘与“先写临时文件再原子 `rename`”防半截残文件。重启后先锁定新增风险，完成与<Term client:visible id="reconciliation">外部账户核对</Term>，确认无误后再从断点无缝续跑下一个交易日。
+- **生产交易系统的真 WAL（Write-Ahead Log）断点续跑**：实盘进程崩溃重启时，不可能也不应该重跑过去三年的全量行情——而是先加载最近一次校验通过的持久化快照（Snapshot），再把快照水位之后的 WAL 增量事件反序列化回内存状态机（含原始回报、输入版本、配置与在途撤单），落盘时必须配合 `fsync` 同步刷盘与“先写临时文件再原子 `rename`”防半截残文件。重启后先锁定新增风险，完成与<Term id="reconciliation">外部账户核对</Term>，确认无误后再从断点无缝续跑下一个交易日。
 
 独立备份之前，不要覆盖唯一日志。若你在独立沙盒里复现下方代码，记得在 `Cargo.toml` 的 `[dependencies]` 中添加 `serde = { version = "1.0", features = ["derive"] }` 与 `serde_json = "1.0"`（仓库根目录的 `code/Cargo.toml` 已预配好）。
 

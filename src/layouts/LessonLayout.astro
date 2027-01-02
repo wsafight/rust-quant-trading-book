@@ -1,8 +1,9 @@
 ---
 import StudyNav from '../components/ui/StudyNav.astro';
 import { GLOSSARY } from '../data/glossary';
-import Term from '../components/ui/Term';
+import Term from '../components/ui/Term.astro';
 import ReadingNotes from '../components/ui/ReadingNotes.astro';
+import TermHost from '../components/ui/TermHost.astro';
 import BaseLayout from './BaseLayout.astro';
 import ReaderHeader from '../components/ui/ReaderHeader.astro';
 import ReaderMobileDrawer from '../components/ui/ReaderMobileDrawer.astro';
@@ -145,7 +146,7 @@ const nextLesson =
       {chapterTerms.length > 0 && (
         <section aria-label="本课术语" class="my-5 flex flex-wrap items-center gap-3 text-sm">
           <strong>复习术语</strong>
-          {chapterTerms.map(term => <Term client:visible id={term.id}>{term.term}</Term>)}
+          {chapterTerms.map(term => <Term id={term.id}>{term.term}</Term>)}
         </section>
       )}
       <ReadingNotes code={props.lessonCode} />
@@ -283,4 +284,5 @@ const nextLesson =
       tocActiveClasses: ['text-emerald-700', 'dark:text-emerald-300', 'font-semibold', 'border-emerald-500'],
     });
   </script>
+  <TermHost />
 </BaseLayout>

@@ -12,7 +12,7 @@ rustChapterSlug: "r18-daily-backtest"
 rustChapterTitle: "R18：从信号到净值的日频回测"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import WalkForwardLab from '../../components/labs/WalkForwardLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -31,11 +31,11 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 <WalkForwardLab client:visible />
 
-> **术语精确区分（Purging vs Embargo）**：上述因标签跨界而剔除训练样本的做法称为 **<Term client:visible id="purge">清除重叠标签（Purging）</Term>**；在单向滚动验证（Walk-Forward）中，验证段恒位于训练段之后，一般只需 Purging 即可阻断前视泄漏。而当你改用 **K 折 / 组合净化交叉验证（Purged K-Fold / CPCV）** 时，测试段可能位于一部分训练样本**之前**——此时为阻断金融序列的后向自相关残余，还须在测试段结束后额外空出一段缓冲带，那部分才叫 **隔离区（Embargo）**。
+> **术语精确区分（Purging vs Embargo）**：上述因标签跨界而剔除训练样本的做法称为 **<Term id="purge">清除重叠标签（Purging）</Term>**；在单向滚动验证（Walk-Forward）中，验证段恒位于训练段之后，一般只需 Purging 即可阻断前视泄漏。而当你改用 **K 折 / 组合净化交叉验证（Purged K-Fold / CPCV）** 时，测试段可能位于一部分训练样本**之前**——此时为阻断金融序列的后向自相关残余，还须在测试段结束后额外空出一段缓冲带，那部分才叫 **隔离区（Embargo）**。
 
 ## 3. 滚动验证（Walk-Forward）与防泄漏规则
 
-- **预处理只能在训练段内拟合**：缺失值填补、均值/标准差标准化与选参都只能在当前 <Term client:visible id="walk-forward">滚动验证（Walk-Forward）</Term> 的训练集内完成，冻结后再去生成验证期订单——哪怕切分日期正确，用全段数据先算标准化均值也会泄露未来信息。
+- **预处理只能在训练段内拟合**：缺失值填补、均值/标准差标准化与选参都只能在当前 <Term id="walk-forward">滚动验证（Walk-Forward）</Term> 的训练集内完成，冻结后再去生成验证期订单——哪怕切分日期正确，用全段数据先算标准化均值也会泄露未来信息。
 - **区分扩张窗与滑动窗**：每轮向前推进 5 日时，训练窗既可从第 1 日持续扩张（Expanding），也可固定长度（如最近 10 日，Rolling Window）以适应市场风格漂移。
 - **特征窗口与标签窗口不对称**：过去 5 天的均线只向后看，验证日可以合法借用训练段末尾历史算均线；但训练过程绝不能反向借用验证段的未来价格。若依据多轮滚动验证继续挑模型，仍须另留一段从未触碰的最终保留集（见 <LessonLink slug="25-held-out-test">25 课</LessonLink>）。
 
@@ -66,4 +66,4 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 ## 5. 新手避坑清单
 
 - **绝对不要对金融时间序列做随机 K 折交叉验证**：打乱时间顺序会让相邻交易日互为“答案”。
-- **把标准化和特征筛选放进每一折的训练集内部**：全量先做归一化再切分，是最常见也最隐蔽的 <Term client:visible id="overfitting">过拟合</Term> 帮凶。
+- **把标准化和特征筛选放进每一折的训练集内部**：全量先做归一化再切分，是最常见也最隐蔽的 <Term id="overfitting">过拟合</Term> 帮凶。

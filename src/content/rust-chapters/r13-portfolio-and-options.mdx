@@ -18,21 +18,21 @@ quantLessonTitle: "20：期权入门：为什么卖期权像开保险公司？"
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 
 ## 1. 工程痛点：维度错配与匿名 Greeks 元组为何把组合带偏？
 
 组合优化与衍生品定价模块是策略资金分配的“大管家”，但常见写法经常因为维度错位和数学奇点把整个组合带偏：
 
 1. **切片维度不匹配与运行时越界**：用 `Vec<f64>` 传 4 个标的的波动率，却和 5 个标的的目标权重数组混用；或者传入一个空切片导致权重求和为 `0`，算出全 `NaN` 权重直接把账户仓位清空。
-2. **返回匿名元组 `(f64, f64, f64, f64)` 导致 <Term client:visible id="greeks">Greeks</Term> 拿反**：Black-Scholes 算完返回 `(price, delta, gamma, vega)`，调用方一不留神解构成 `(price, gamma, delta, vega)`，拿 <Term client:visible id="gamma">Gamma</Term> 当 <Term client:visible id="delta">Delta</Term> 去对冲，一秒钟就把中性组合对冲成巨额方向敞口。
+2. **返回匿名元组 `(f64, f64, f64, f64)` 导致 <Term id="greeks">Greeks</Term> 拿反**：Black-Scholes 算完返回 `(price, delta, gamma, vega)`，调用方一不留神解构成 `(price, gamma, delta, vega)`，拿 <Term id="gamma">Gamma</Term> 当 <Term id="delta">Delta</Term> 去对冲，一秒钟就把中性组合对冲成巨额方向敞口。
 3. **到期时间 `t <= 0` 或波动率 `sigma <= 0` 触发除零**：临近交割日算出的剩余时间可能是 `0.0` 甚至因时钟误差出现 `-1e-6`，直接丢进 `sigma * t.sqrt()` 立刻炸出 `NaN` 或 `Infinity`。
 
 Rust 的 **`const N: usize` 常量泛型** 能把“输入 N 个资产、输出严格 N 个权重”约束在编译期；而 **`bool::then_some` + 具名 `Greeks` 结构体** 分别用于拒绝非法输入和减少字段混淆，仍须检查中间结果。
 
 ## 2. 核心 Rust 设计与在线语法点读
 
-先看**逆波动率权重**计算器（等相关假设下可实现相等风险贡献的<Term client:visible id="risk-parity">风险平价</Term>，一般情形需另算<Term client:visible id="covariance">协方差</Term>矩阵）：全程定长数组 `[f64; N]`，零堆分配且编译期维度严格对齐。点击高亮语法标签即可展开解析。
+先看**逆波动率权重**计算器（等相关假设下可实现相等风险贡献的<Term id="risk-parity">风险平价</Term>，一般情形需另算<Term id="covariance">协方差</Term>矩阵）：全程定长数组 `[f64; N]`，零堆分配且编译期维度严格对齐。点击高亮语法标签即可展开解析。
 
 <AnnotatedCode
   client:visible
@@ -186,8 +186,8 @@ pub fn call_greeks(spot: f64, strike: f64, rate: f64, vol: f64, time_yr: f64) ->
 />
 
 核对口径与数值边界：
-- 取现价与执行价 100、年化利率 5%、波动率 20%、剩余一年、无分红，`d1 = 0.35`，Delta 约 0.63683。这里 <Term client:visible id="vega">Vega</Term> 对应波动率变化 1.0；除以 100 才对应 1 个百分点。配套引擎中的 `black_scholes_call` 假设零利率，而 `black_scholes_call_with_rate` 支持非零无风险利率，可直接按 5% 利率与本例逐项对拍。
-- `std_norm_cdf` 采用 Abramowitz & Stegun 7.1.26 多项式近似（最大绝对误差 `< 1.5e-7`），并在 `x < 0` 时直接返回 `0.5 * poly * exp(-ax²)`（避免传统 `1.0 - (1.0 - tail)` 在 `x <= -8.38` 处提前归零造成深虚值尾部失真与单调性破缺），同时特判 `x == 0.0` 保证精确连续。教学与常规风控中 `< 1.5e-7` 误差完全够用；若面对大名义本金估值或牛顿法数值反解<Term client:visible id="iv">隐含波动率（IV）</Term>，建议改用机器精度 `erfc`（如 `libm::erfc`）。
+- 取现价与执行价 100、年化利率 5%、波动率 20%、剩余一年、无分红，`d1 = 0.35`，Delta 约 0.63683。这里 <Term id="vega">Vega</Term> 对应波动率变化 1.0；除以 100 才对应 1 个百分点。配套引擎中的 `black_scholes_call` 假设零利率，而 `black_scholes_call_with_rate` 支持非零无风险利率，可直接按 5% 利率与本例逐项对拍。
+- `std_norm_cdf` 采用 Abramowitz & Stegun 7.1.26 多项式近似（最大绝对误差 `< 1.5e-7`），并在 `x < 0` 时直接返回 `0.5 * poly * exp(-ax²)`（避免传统 `1.0 - (1.0 - tail)` 在 `x <= -8.38` 处提前归零造成深虚值尾部失真与单调性破缺），同时特判 `x == 0.0` 保证精确连续。教学与常规风控中 `< 1.5e-7` 误差完全够用；若面对大名义本金估值或牛顿法数值反解<Term id="iv">隐含波动率（IV）</Term>，建议改用机器精度 `erfc`（如 `libm::erfc`）。
 - `<const N: usize>` 适合资产篮子规模在编译期固定且不大的场景（如 3–16 类大类资产）；若组合标的数每天动态增减或高达上千只股票，强行用定长数组会导致单态化代码膨胀与栈帧过大，此时应改用切片与带长度校验的动态容器。
 - 同样提醒：`inverse_vol_weights` 是简化版逆波动率加权（仅在各资产两两相关性相等时等价于严格风险平价）；当我们要在给定统一相关系数 `corr` 下衡量组合真实波动率时，配套源码 `code/src/portfolio.rs` 提供了 `portfolio_vol_uniform_corr`（注意权重应传入**小数比例**如 `[0.15, 0.60, 0.25]` 而非整数百分数，且函数会自动拦截破坏半正定性的非法相关系数 `corr < -1.0 / (N - 1)`）。
 
@@ -235,7 +235,7 @@ cargo test --locked --manifest-path code/Cargo.toml --test project_workbook etf_
 <details>
 <summary>对照说明：教学片段 vs 配套源码 code/src/portfolio.rs 与 options.rs</summary>
 
-- **期权覆盖范围（`options.rs`）**：上方 `call_greeks` 仅演示欧式看涨的 Delta/Gamma/Vega；完整工程提供零利率版 `black_scholes_call` / `black_scholes_put`（Put 采用直接公式 `K·N(-d2) - S·N(-d1)` 避免深虚值大数抵消破坏单调性）以及支持非零无风险利率与 `rho_per_pct` 的 `black_scholes_call_with_rate` / `black_scholes_put_with_rate`，均输出每 1% 波动率 `vega_per_pct` 与按 365 自然日折算的 <Term client:visible id="theta">Theta</Term>（`theta_per_day`）。
+- **期权覆盖范围（`options.rs`）**：上方 `call_greeks` 仅演示欧式看涨的 Delta/Gamma/Vega；完整工程提供零利率版 `black_scholes_call` / `black_scholes_put`（Put 采用直接公式 `K·N(-d2) - S·N(-d1)` 避免深虚值大数抵消破坏单调性）以及支持非零无风险利率与 `rho_per_pct` 的 `black_scholes_call_with_rate` / `black_scholes_put_with_rate`，均输出每 1% 波动率 `vega_per_pct` 与按 365 自然日折算的 <Term id="theta">Theta</Term>（`theta_per_day`）。
 - **组合波动率校验（`portfolio.rs`）**：`portfolio_vol_uniform_corr` 接收小数权重（和为 1.0）与统一相关系数，自动拒绝 `corr < -1.0 / (N - 1)` 等非半正定矩阵输入。
 
 </details>

@@ -16,7 +16,7 @@ rustChapterTitle: "R09：单写者事件循环与全序确定性回放"
 optional: true
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import SingleWriterReplayLab from '../../components/labs/SingleWriterReplayLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -32,7 +32,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 而在交易系统里，就算你给盘口和账本<strong>分别</strong>各加了一把锁防止同时写错，多线程分锁读写依然会制造更隐蔽的灾难，叫做<strong>「跨对象撕裂读取（Torn Read）」</strong>：
 
-- 决策线程先加读锁看了眼 <Term client:visible id="double-entry">账户账本</Term>，记下「当前持仓 **0 份**」后释放读锁；
+- 决策线程先加读锁看了眼 <Term id="double-entry">账户账本</Term>，记下「当前持仓 **0 份**」后释放读锁；
 - 就在这一微秒间隙里，成交回报线程把持仓改成了 **+5 份**，行情线程把盘口更新成了 **100.00 元**；
 - 决策线程接着加读锁读到新盘口 **100.00 元**，把它和刚才手里缓存的旧持仓 **0 份**拼成一个现实中从未同时存在过的“缝合怪快照”——于是误以为自己还没买进，又下了一笔 **+5 份**，瞬间重复买入酿成超仓事故（注：若是行情本身比成交回报早到网络，则属于跨通道时差，须靠前文 <LessonLink slug="11-oms-state-machine">11 课 OMS</LessonLink> 在途预占防范，单写者消除的是进程内并发撕裂）。
 
@@ -45,7 +45,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 在下面的交互步进器里，亲眼看看为什么“人多”反而坏事，“排队”反而又快又稳：
 
 1. 先点 **「多线程共享锁」** 模式，一步步推进——观察看行情的助手和记成交的助手怎么互相插队，让策略读到「新价格 + 旧持仓」的撕裂假象。
-2. 再切换到 **「单写者事件循环」** 模式：无论外面传进来的消息多混乱，所有事件都会先排好队，交给**唯一一位总账会计**按顺序逐条更新 <Term client:visible id="order-book">订单簿</Term>、<Term client:visible id="oms">订单状态</Term> 和持仓。
+2. 再切换到 **「单写者事件循环」** 模式：无论外面传进来的消息多混乱，所有事件都会先排好队，交给**唯一一位总账会计**按顺序逐条更新 <Term id="order-book">订单簿</Term>、<Term id="oms">订单状态</Term> 和持仓。
 3. 两种模式各走完四步。这里展示固定时间线，不执行线程调度；想看全序回放的乱序插入测试代码，可翻阅页面底部对应的《Rust 实战书》章节。
 
 <SingleWriterReplayLab client:visible />
@@ -60,7 +60,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 - **外面可以有很多“跑腿小哥”**：负责联网收行情、发订单、存硬盘日志这些耗时的体力活，可以十几个助手一起并发干；
 - **但核心总账本只归“唯一一位老会计”管**：所有跑腿小哥收到的消息，全都放进老会计桌前的一个收件箱里。老会计不用跟任何人抢笔、不用等别人把账本让出来，以极快的速度一条接一条处理完（注意老会计线程严禁做磁盘同步刷盘或重型模型训练以免卡住流水线；当同时交易数千个品种超出单核吞吐天花板时，业界通常会按品种或账户水平拆分成多个互不交叉的单写者分片，即 **Shard-per-Core** 架构），每一刻看到的「价格、挂单、持仓」永远是严丝合缝的一整套真数据。
-- **自带“飞机黑匣子”复盘能力**：这里要注意区分两种 <Term client:visible id="deterministic-replay">确定性重放</Term>——**实盘 100% 复现**靠的是老会计按**实际收到并消费的先后顺序**，把每条输入消息（包括定时器触发点）盖上单调递增的流水号持久化落盘（Sequenced WAL），并消除内部隐式时钟和随机性；而**离线多源回测仿真**（没有真实消费序时）才按 `(事件时间戳, 固定优先级, 日志序号)` 定义的 <Term client:visible id="total-order">事件全序</Term> 归并排序。千万不能拿外部墙上时间戳去重排实盘日志，因为跨通道延迟和 NTP 校时回拨会改变昨晚真实发生过的处理顺序！
+- **自带“飞机黑匣子”复盘能力**：这里要注意区分两种 <Term id="deterministic-replay">确定性重放</Term>——**实盘 100% 复现**靠的是老会计按**实际收到并消费的先后顺序**，把每条输入消息（包括定时器触发点）盖上单调递增的流水号持久化落盘（Sequenced WAL），并消除内部隐式时钟和随机性；而**离线多源回测仿真**（没有真实消费序时）才按 `(事件时间戳, 固定优先级, 日志序号)` 定义的 <Term id="total-order">事件全序</Term> 归并排序。千万不能拿外部墙上时间戳去重排实盘日志，因为跨通道延迟和 NTP 校时回拨会改变昨晚真实发生过的处理顺序！
 
 检验一下你对“单人记账”架构的理解：
 

@@ -18,17 +18,17 @@ quantLessonTitle: "04：行情卡顿漏了一条消息，为什么必须立刻�
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 
 ## 1. 工程痛点：无序表维护盘口与漏包为何致命？
 
-交易所推送 L2 <Term client:visible id="order-book">订单簿</Term> 时，通常先给一份 <Term client:visible id="snapshot">全量快照（Snapshot）</Term>，再持续推送毫秒级增量变动（Delta）。新手维护本地盘口最容易犯三个致命错误：
+交易所推送 L2 <Term id="order-book">订单簿</Term> 时，通常先给一份 <Term id="snapshot">全量快照（Snapshot）</Term>，再持续推送毫秒级增量变动（Delta）。新手维护本地盘口最容易犯三个致命错误：
 
-1. **用 `HashMap` 存价位，查 <Term client:visible id="bid-ask">买一卖一</Term> 需 `O(N)` 全表线性扫描、扫盘深度遍历还需额外排序**：当活跃档位增多、每帧又高频更新与深度扫描时，不仅白白消耗 CPU 缓存与指令预算，更会放大行情洪峰下的长尾排队延迟抖动。
-2. **丢包后硬着头皮继续合并**：网络抖动丢掉第 `105` 号增量包（<Term client:visible id="sequence-gap">序列断层</Term>），第 `106` 号包到达时如果只打一条警告日志就继续更新，盘口里会永远残留一笔“幽灵挂单”，策略以为能以 100.00 买到，实际发单瞬间 <Term client:visible id="slippage">滑点</Term> 打穿到 100.80。
+1. **用 `HashMap` 存价位，查 <Term id="bid-ask">买一卖一</Term> 需 `O(N)` 全表线性扫描、扫盘深度遍历还需额外排序**：当活跃档位增多、每帧又高频更新与深度扫描时，不仅白白消耗 CPU 缓存与指令预算，更会放大行情洪峰下的长尾排队延迟抖动。
+2. **丢包后硬着头皮继续合并**：网络抖动丢掉第 `105` 号增量包（<Term id="sequence-gap">序列断层</Term>），第 `106` 号包到达时如果只打一条警告日志就继续更新，盘口里会永远残留一笔“幽灵挂单”，策略以为能以 100.00 买到，实际发单瞬间 <Term id="slippage">滑点</Term> 打穿到 100.80。
 3. **出现倒挂盘口（买一 ≥ 卖一）还不停机**：交叉盘口意味着本地状态已经严重腐化，此时如果还允许策略读取买一卖一，做市和套利策略会在几百毫秒内疯狂发单亏光本金。
 
-工业级订单簿的铁律是 **<Term client:visible id="fail-closed">Fail-Closed（故障即封闭）</Term>**：一旦发现序列号断档或买一 ≥ 卖一，必须立刻把整本盘口标记为作废，强迫上游重新拉取全量快照。
+工业级订单簿的铁律是 **<Term id="fail-closed">Fail-Closed（故障即封闭）</Term>**：一旦发现序列号断档或买一 ≥ 卖一，必须立刻把整本盘口标记为作废，强迫上游重新拉取全量快照。
 
 ---
 
@@ -253,7 +253,7 @@ impl OrderBook {
 
 - **类型与读取接口**：完整工程以强类型 `BTreeMap<PriceTicks, QtyLots>` 存储买卖盘（零无效空档）、使用 `last_sequence: Option<u64>` 与批量区间 `Delta { first_sequence, last_sequence }`，并提供 `top_bids` / `top_asks`（强类型 L2 深度）与只读扫盘估计 `sweep_ask` / `sweep_bid`。
 - **错误与状态细分**：未同步/失效错误名为 `BookError::NeedsSnapshot`，拦截滞后旧快照（`BookError::StaleSnapshot`），并区分结构有效（`is_valid()`）与双边可交易（`is_tradable()`）。为复用 `apply_levels`，快照入口同样允许 `qty == 0` 删档。
-- **首帧重叠 vs 稳态严格连续**：`apply_delta` 先忽略 `last_sequence <= 当前水位` 的旧包；仅快照后的**首帧增量**允许与 <Term client:visible id="watermark">快照水位</Term> 重叠续接（仅适用于单档绝对量覆写型 L2 协议，不可用于增减差值协议），进入稳态后严格要求 `first_sequence == expected`。这是项目的附加约束；[Binance Spot 更新步骤](https://github.com/binance/binance-spot-api-docs/blob/d0ff69f3fb08dfe1bedc293a014a17e342c78099/web-socket-streams.md#how-to-manage-a-local-order-book-correctly) 把 `U > L + 1` 判作缺口，并未将所有有覆盖的稳态重叠判作丢包。
+- **首帧重叠 vs 稳态严格连续**：`apply_delta` 先忽略 `last_sequence <= 当前水位` 的旧包；仅快照后的**首帧增量**允许与 <Term id="watermark">快照水位</Term> 重叠续接（仅适用于单档绝对量覆写型 L2 协议，不可用于增减差值协议），进入稳态后严格要求 `first_sequence == expected`。这是项目的附加约束；[Binance Spot 更新步骤](https://github.com/binance/binance-spot-api-docs/blob/d0ff69f3fb08dfe1bedc293a014a17e342c78099/web-socket-streams.md#how-to-manage-a-local-order-book-correctly) 把 `U > L + 1` 判作缺口，并未将所有有覆盖的稳态重叠判作丢包。
 
 </details>
 

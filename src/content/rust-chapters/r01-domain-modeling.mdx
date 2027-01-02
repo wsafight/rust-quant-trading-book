@@ -18,7 +18,7 @@ quantLessonTitle: "00B：看懂交易账单的 5 个基本词"
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 
 ## 1. 工程痛点：价格与数量全用 f64 为何会在实盘炸账？
 
@@ -27,13 +27,13 @@ import Term from '../../components/ui/Term';
 1. **参数顺序传反，却毫无报错**：调用方一时手滑写成 `submit_order(qty, price)`，把“100 股”当成“100 元”，把“10.50 元”当成“10.5 股”。因为两者都是 `f64`，编译器和运行时都会放行，直到交易所瞬间扫穿盘口才发现酿成乌龙指。
 2. **浮点精度漂移导致对账永久平不了**：在二进制 IEEE-754 浮点下，`0.1_f64 + 0.2_f64 == 0.30000000000000004`。挂单价差半个 tick 被交易所拒单，或者几万笔成交累积下来账本差了几分钱，财务对账系统直接告警锁死。
 
-在量化核心引擎里，**金额、价格与数量不应使用 `f64`，在容易传混参数或有严格正数约束的边界也应尽量避免裸奔为 `i64`**。我们用整数最小变动刻度（<Term client:visible id="tick-size">Tick</Term> / <Term client:visible id="lot-size">Lot</Term>）表达所有数值，并借 Rust 的类型系统把“价格”和“数量”变成互不兼容的独立类型；而在允许 `0`（如删档量）或带符号净持仓等内部算术边界，工程上也会权衡使用语义明确的裸整数或独立包装类型（配套引擎 `code/src/{order_book,ledger,risk,ofi}.rs` 中即可看到这种务实取舍）。需要注意的是，整数刻度消除的是二进制浮点表示漂移；涉及手续费乘除或拆单分配时的截断与余数规则，仍须由账本与执行层显式处理（详见 R03 与 R04）。
+在量化核心引擎里，**金额、价格与数量不应使用 `f64`，在容易传混参数或有严格正数约束的边界也应尽量避免裸奔为 `i64`**。我们用整数最小变动刻度（<Term id="tick-size">Tick</Term> / <Term id="lot-size">Lot</Term>）表达所有数值，并借 Rust 的类型系统把“价格”和“数量”变成互不兼容的独立类型；而在允许 `0`（如删档量）或带符号净持仓等内部算术边界，工程上也会权衡使用语义明确的裸整数或独立包装类型（配套引擎 `code/src/{order_book,ledger,risk,ofi}.rs` 中即可看到这种务实取舍）。需要注意的是，整数刻度消除的是二进制浮点表示漂移；涉及手续费乘除或拆单分配时的截断与余数规则，仍须由账本与执行层显式处理（详见 R03 与 R04）。
 
 ---
 
 ## 2. 核心 Rust 设计与在线语法点读
 
-下面这段核心领域模型定义了 `PriceTicks`、`QtyLots` 与 `MoneyTicks` 三个零开销包装类型，并演示了如何安全地计算一笔订单的 <Term client:visible id="notional">名义成交额（Notional）</Term>。结构体顶部常见的 `#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]` 是编译器自动生成标准能力的快捷写法：`Copy` 允许按位轻量拷贝（传参不消耗所有权），`Eq` / `Ord` 让整数刻度可直接比较大小并作为 `BTreeMap` 的键。点击代码中的高亮语法即可原地查看大白话解释。
+下面这段核心领域模型定义了 `PriceTicks`、`QtyLots` 与 `MoneyTicks` 三个零开销包装类型，并演示了如何安全地计算一笔订单的 <Term id="notional">名义成交额（Notional）</Term>。结构体顶部常见的 `#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]` 是编译器自动生成标准能力的快捷写法：`Copy` 允许按位轻量拷贝（传参不消耗所有权），`Eq` / `Ord` 让整数刻度可直接比较大小并作为 `BTreeMap` 的键。点击代码中的高亮语法即可原地查看大白话解释。
 
 <AnnotatedCode
   client:visible
@@ -199,7 +199,7 @@ impl QtyLots {
 <summary>对照说明：教学片段 vs 配套源码 code/src/domain.rs</summary>
 
 - **构造与取值签名**：完整工程的 `PriceTicks::new` / `QtyLots::new` 返回带原因枚举的 `Result<Self, DomainError>`（而非 `Option`），取值方法为 `.get()`（而非 `.raw()`）。
-- **核心实体类型**：完整工程额外建模了 `Side`、`ClientOrderId` 与 <Term client:visible id="execution-key">ExecutionKey</Term>。处理外部不可信输入时使用拒绝空串及首尾空白的 `ClientOrderId::new` 与 `ExecutionKey::try_new`，防止 `"ord-1"` 与 `" ord-1 "` 穿透幂等去重。成交键字段私有，构造后只能通过只读访问器读取。
+- **核心实体类型**：完整工程额外建模了 `Side`、`ClientOrderId` 与 <Term id="execution-key">ExecutionKey</Term>。处理外部不可信输入时使用拒绝空串及首尾空白的 `ClientOrderId::new` 与 `ExecutionKey::try_new`，防止 `"ord-1"` 与 `" ord-1 "` 穿透幂等去重。成交键字段私有，构造后只能通过只读访问器读取。
 - **教学范式类型**：上方的 `MoneyTicks`、`TickDelta` 与 `calc_notional` 仅作为本章量纲设计范式展示，未单独放入 `code/src/domain.rs`。
 
 </details>

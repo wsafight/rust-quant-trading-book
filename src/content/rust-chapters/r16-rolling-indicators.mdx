@@ -14,11 +14,11 @@ quantLessonTitle: "08C：第一套双均线策略：把想法写成规则"
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 
 ## 哪一天才能算出第一个信号？
 
-收盘依次为 100、99、98、101、104。第 5 日两日均线为 102.5，五日均线为 100.4。前四日处于指标<Term client:visible id="warmup">预热期</Term>，没有完整慢线，绝不能拿零或用短窗口凑数，更不能把未来几天提前拼进来制造<Term client:visible id="look-ahead">前视偏差</Term>。使用 `windows(5)` 时，第一个窗口的输出对应第 5 日，而非第 1 日。
+收盘依次为 100、99、98、101、104。第 5 日两日均线为 102.5，五日均线为 100.4。前四日处于指标<Term id="warmup">预热期</Term>，没有完整慢线，绝不能拿零或用短窗口凑数，更不能把未来几天提前拼进来制造<Term id="look-ahead">前视偏差</Term>。使用 `windows(5)` 时，第一个窗口的输出对应第 5 日，而非第 1 日。
 
 ## 三种统计量不能混用（以及从无状态切片到 O(1) 状态的演进）
 

@@ -12,20 +12,20 @@ rustChapterSlug: "r11-research-fdr"
 rustChapterTitle: "R11：多重检验 FDR 与数值稳定性边界"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import MeanIntervalLab from '../../components/labs/MeanIntervalLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 1. 先选基准，再谈“到底有没有超额能力”
 
-同样一年赚 6%：如果同期现金基准是 0%，那是跑赢；如果同期同类宽基指数涨了 12%，那是明显跑输。因此必须在看结果<strong>之前</strong>选好可投资、同币种、风险量级相近且费用/分红口径一致的 <Term client:visible id="benchmark">业绩基准</Term>——逐期用策略净收益减去基准收益，得到成对的<strong><Term client:visible id="active-return">主动收益</Term>（超额收益）序列</strong>，而不要拿两张不同起止日期的年化图直接相减。
+同样一年赚 6%：如果同期现金基准是 0%，那是跑赢；如果同期同类宽基指数涨了 12%，那是明显跑输。因此必须在看结果<strong>之前</strong>选好可投资、同币种、风险量级相近且费用/分红口径一致的 <Term id="benchmark">业绩基准</Term>——逐期用策略净收益减去基准收益，得到成对的<strong><Term id="active-return">主动收益</Term>（超额收益）序列</strong>，而不要拿两张不同起止日期的年化图直接相减。
 
 ## 2. 动手体验：为什么三年跑赢 3.6%/年，依然可能是噪音？
 
-假设某策略连续 36 个月（整整 3 年）月均跑赢基准 `0.30` 个百分点（按简单算术年化 `0.30% × 12` 约 +3.6%，区别于复利年化；年化信息比率 `IR = (0.30 ÷ 1.50) × √12 ≈ 0.69`），月度<Term client:visible id="tracking-error">跟踪误差</Term>（样本标准差）为 `1.50` 个百分点，且各月大致独立：
-- 均值<Term client:visible id="standard-error">标准误</Term>为 `1.50 ÷ √36 = 0.25` 个百分点；
-- 按大样本正态近似（`z = 1.96`），95% <Term client:visible id="confidence-interval">置信区间</Term>是 `0.30 ± 1.96 × 0.25 = [−0.19, +0.79]` 个百分点（若严格使用小样本 Student's `t` 分布，`df = 35` 临界值 `t ≈ 2.03`，区间会更宽至 `[−0.21, +0.81]`；金融收益常见厚尾还会进一步拉宽真实不确定性）。
+假设某策略连续 36 个月（整整 3 年）月均跑赢基准 `0.30` 个百分点（按简单算术年化 `0.30% × 12` 约 +3.6%，区别于复利年化；年化信息比率 `IR = (0.30 ÷ 1.50) × √12 ≈ 0.69`），月度<Term id="tracking-error">跟踪误差</Term>（样本标准差）为 `1.50` 个百分点，且各月大致独立：
+- 均值<Term id="standard-error">标准误</Term>为 `1.50 ÷ √36 = 0.25` 个百分点；
+- 按大样本正态近似（`z = 1.96`），95% <Term id="confidence-interval">置信区间</Term>是 `0.30 ± 1.96 × 0.25 = [−0.19, +0.79]` 个百分点（若严格使用小样本 Student's `t` 分布，`df = 35` 临界值 `t ≈ 2.03`，区间会更宽至 `[−0.21, +0.81]`；金融收益常见厚尾还会进一步拉宽真实不确定性）。
 - **区间跨过零**：说明哪怕连赢三年、年化超额 3.6%，单凭这段样本仍难以在统计上把微弱优势与随机波动分开！
 
 拖动下方样本月数（试着从 `36` 一路拖到 `108` 个月，亲眼看下界何时尚能脱离零点转正）与跟踪误差滑块，体会验证一套低信噪比策略需要多长的历史：
@@ -64,6 +64,6 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 5. 新手避坑清单
 
-- **别拿 3 个月实盘业绩就宣布“打败大盘”**：金融市场噪音远大于信号，在 <Term client:visible id="sharpe">夏普比率</Term> / <Term client:visible id="information-ratio">信息比率</Term> 0.5–0.8 的常见水平下，往往需要数年以上样本才能统计显著。
+- **别拿 3 个月实盘业绩就宣布“打败大盘”**：金融市场噪音远大于信号，在 <Term id="sharpe">夏普比率</Term> / <Term id="information-ratio">信息比率</Term> 0.5–0.8 的常见水平下，往往需要数年以上样本才能统计显著。
 - **对比基准先统一分红与费用**：用含息策略去比不含分红的价格指数，很容易凭空多出每年 2%–3% 的假超额。
 - 至此你已走完策略研发与回测防骗全流程。接下来顺势进入 **Stage 4（主流策略流派与截面选股）**，从 <LessonLink slug="10-fair-value-inventory-skew">10 课做市商动态报价</LessonLink> 开始，逐一拆解做市、OFI、配对、趋势与网格、多因子与机器学习等核心量化流派。

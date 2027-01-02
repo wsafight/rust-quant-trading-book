@@ -13,7 +13,7 @@ rustChapterTitle: "R11：多重检验 FDR 与数值稳定性边界"
 optional: true
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import ClassifierThresholdLab from '../../components/labs/ClassifierThresholdLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -23,11 +23,11 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 很多开发者把机器学习分类器（逻辑回归、树模型、神经网络）引入量化时，习惯把模型输出的 `0.50` 直接当成下单开关：“只要模型预测明天上涨概率超过 50% 就买！”但**分类准确率和策略净收益是两道完全不同的门槛**：
 
 1. **必须先做概率校准（Calibration）**：模型输出的 `0.70` 往往只是原始打分，并不等于真实上涨概率。把验证期预测分桶统计：如果模型标成 `0.70` 左右的 100 次机会里实际只涨了 52 次，说明模型严重过度自信，绝不能拿 `0.70` 代入仓位公式；实务上常在独立校准段用 **Platt 缩放或保序回归（Isotonic Regression）** 校正概率，并结合 **Brier Score、Log-Loss 或预期校准误差（ECE）** 评估校准质量，同时汇报每桶样本数，因为高分组往往只有寥寥几笔，极易失真。
-2. **三段式严格时间切分**：训练、概率校准与最终验证必须按时间顺序拆成三段，缺失值填补、标准化与特征选择只能看前段；若预测标签跨越多日，务必按 <LessonLink slug="09b-walk-forward">09B 课</LessonLink> 执行 <Term client:visible id="purge">清除重叠标签（Purging）</Term>。
+2. **三段式严格时间切分**：训练、概率校准与最终验证必须按时间顺序拆成三段，缺失值填补、标准化与特征选择只能看前段；若预测标签跨越多日，务必按 <LessonLink slug="09b-walk-forward">09B 课</LessonLink> 执行 <Term id="purge">清除重叠标签（Purging）</Term>。
 
 ## 2. 动手体验：交易阈值由「盈亏比 + 成本」决定，而不是拍脑袋取 50%
 
-承接 <LessonLink slug="06c-expectancy">06C 课</LessonLink> 的 <Term client:visible id="expectancy">交易期望</Term> 公式：假设看对平均赚 `1` 元、看错平均亏 `2` 元、往返成本 `0.1` 元（<strong>前提是各概率桶内的条件平均盈亏大致独立于预测分数</strong>），则单笔净期望为 `p − 2(1 − p) − 0.1 = 3p − 2.1`。<strong>只有经过校准的真实概率 `p > 70%` 时，才值得扣动扳机！</strong>哪怕整体分类准确率高达 60%，低于阈值照单全收照样稳定流血。需要注意：实盘里高概率桶经常对应“小赚概率高、偶发跳空亏大钱”的条件分布，因此不仅要校准 `p`，还要分桶核对实际条件盈亏；在标签构造上，量化实务也常用「三重障碍标签（Triple-Barrier，结合止盈/止损/时间上限）」或直接回归连续收益与截面排序，而非生硬的次日涨跌二分类。
+承接 <LessonLink slug="06c-expectancy">06C 课</LessonLink> 的 <Term id="expectancy">交易期望</Term> 公式：假设看对平均赚 `1` 元、看错平均亏 `2` 元、往返成本 `0.1` 元（<strong>前提是各概率桶内的条件平均盈亏大致独立于预测分数</strong>），则单笔净期望为 `p − 2(1 − p) − 0.1 = 3p − 2.1`。<strong>只有经过校准的真实概率 `p > 70%` 时，才值得扣动扳机！</strong>哪怕整体分类准确率高达 60%，低于阈值照单全收照样稳定流血。需要注意：实盘里高概率桶经常对应“小赚概率高、偶发跳空亏大钱”的条件分布，因此不仅要校准 `p`，还要分桶核对实际条件盈亏；在标签构造上，量化实务也常用「三重障碍标签（Triple-Barrier，结合止盈/止损/时间上限）」或直接回归连续收益与截面排序，而非生硬的次日涨跌二分类。
 
 拖动下方滑块调整已校准概率、错判损失与交易成本，观察何时值得交易：
 

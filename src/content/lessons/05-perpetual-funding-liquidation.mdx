@@ -15,23 +15,23 @@ rustChapterSlug: "r01-domain-modeling"
 rustChapterTitle: "R01：强类型领域建模与零浮点刻度"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import PerpetualFundingLab from '../../components/labs/PerpetualFundingLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 1. 双向资金费率的“隐形账单”：行情没跌，为何本金一直在流血？
 
-小王特别看好比特币，手里有 `10,000 美元` 本金。他觉得直接买现货赚得太慢，于是开了 **10 倍 <Term client:visible id="leverage">杠杆</Term>** 的永续合约 <Term client:visible id="long-short">做多</Term>——相当于用 1 万块押金，撬动了整整 `100,000 美元` 的大盘子。
+小王特别看好比特币，手里有 `10,000 美元` 本金。他觉得直接买现货赚得太慢，于是开了 **10 倍 <Term id="leverage">杠杆</Term>** 的永续合约 <Term id="long-short">做多</Term>——相当于用 1 万块押金，撬动了整整 `100,000 美元` 的大盘子。
 
 接下来整整一个月，比特币价格就在原地横盘，只在最后一刻上涨了 2%。小王满心欢喜准备平仓数钱，打开账户一看却差点晕过去：**不仅没赚钱，方向盈利 2,000 美元，扣除 2,700 美元资金费后净亏 700 美元（忽略其他费用）。**
 
-钱去哪了？差额来自 **<Term client:visible id="funding-rate">资金费率（Funding Rate）</Term>** 对应的多空双方结算。
+钱去哪了？差额来自 **<Term id="funding-rate">资金费率（Funding Rate）</Term>** 对应的多空双方结算。
 
 因为在行情火热时，大家都挤着做多，永续合约的价格被炒得比现货贵。为了把合约价格拉回现货附近，本例假设每 8 小时结算一次。注意它与传统“融资借钱固定利息”不同：资金费率通常综合一段时间的溢价指数和利率项计算，还可能受到上下限约束，可正可负——正费率下多头付给空头，负费率下空头反过来付给多头。实际频率、费率与计价基准随合约变化。
 
 最致命的陷阱在于：**这笔资金费不是按你兜里的 1 万本金算的，而是按你撬动的 10 万名义仓位算的！**
-- 看起来每 8 小时才收 `0.03%`（`3` 个 <Term client:visible id="bps">bps</Term>），一天也就 `0.09%`，好像跟塞牙缝似的；
+- 看起来每 8 小时才收 `0.03%`（`3` 个 <Term id="bps">bps</Term>），一天也就 `0.09%`，好像跟塞牙缝似的；
 - 可乘上 10 倍杠杆后，相当于**你自己的本金每天在被扣 0.9%**！
 - 拿着不动 30 天，光是向空头支付资金费就扣掉了本金的 **27%**！
 
@@ -64,13 +64,13 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ### 顺手算清：从账户权益反推理论强平线
 
-以本课线性、<Term client:visible id="isolated">逐仓</Term>多单为例，仓位数量 `q = 100,000 / 60,000`，假设资金费 `F` 按开仓 <Term client:visible id="notional">名义金额</Term> 累计，<Term client:visible id="maintenance">维持保证金</Term>率为 `0.5%`。交易所按 <Term client:visible id="mark-price">标记价格</Term> `P`（可能不同于最新成交价）评估风险，令账户权益等于维持保证金：
+以本课线性、<Term id="isolated">逐仓</Term>多单为例，仓位数量 `q = 100,000 / 60,000`，假设资金费 `F` 按开仓 <Term id="notional">名义金额</Term> 累计，<Term id="maintenance">维持保证金</Term>率为 `0.5%`。交易所按 <Term id="mark-price">标记价格</Term> `P`（可能不同于最新成交价）评估风险，令账户权益等于维持保证金：
 
 - 账户权益：`10,000 + q × (P − 60,000) − F`；
 - 维持保证金：`0.005 × q × P`；
 - 解得理论强平线：`P = (60,000 − (10,000 − F) / q) / 0.995`。
 
-每期 `3 bps`、10 天后累计 `F = 900`，强平线约 `54,814` 美元。注意上方滑块切换天数只重算终点，不检查途中是否已触发强平；负权益也不代表实际清算账单。<Term client:visible id="cross-margin">全仓</Term>模式还依赖共享保证金和其他持仓，阶梯维持保证金率、清算费与动态资金费基数都会改变真实强平价。
+每期 `3 bps`、10 天后累计 `F = 900`，强平线约 `54,814` 美元。注意上方滑块切换天数只重算终点，不检查途中是否已触发强平；负权益也不代表实际清算账单。<Term id="cross-margin">全仓</Term>模式还依赖共享保证金和其他持仓，阶梯维持保证金率、清算费与动态资金费基数都会改变真实强平价。
 
 用这道题算一笔明白账，彻底告别“费率盲区”：
 

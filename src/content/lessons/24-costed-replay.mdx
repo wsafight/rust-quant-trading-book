@@ -12,7 +12,7 @@ rustChapterSlug: "r18-daily-backtest"
 rustChapterTitle: "R18：从信号到净值的日频回测"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import CostReplayLab from '../../components/labs/CostReplayLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -22,7 +22,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 数据通过 <LessonLink slug="23-data-audit">23 课</LessonLink> 入口体检后，我们先在开发段（前 12 日）手工核对第一轮完整交易，再交给程序批量回放：
 
 - **第 5 日收盘出信号**：快线 `102.5 >` 慢线 `100.4`，决定次日做多 1 手。
-- **第 6 日收盘买入**：成交价 `107`，每边成本 `10` <Term client:visible id="bps">bps</Term> 扣费 `107 × 0.001 = 0.107` 元，现金变为 `1,000 − 107 − 0.107 = 892.893` 元；持仓市值 `107` 元，总权益 `999.893` 元。
+- **第 6 日收盘买入**：成交价 `107`，每边成本 `10` <Term id="bps">bps</Term> 扣费 `107 × 0.001 = 0.107` 元，现金变为 `1,000 − 107 − 0.107 = 892.893` 元；持仓市值 `107` 元，总权益 `999.893` 元。
 - **第 7 日继续持有**：价格涨至 `110`，信号仍看多但不重复加仓，现金不变、总权益升至峰值 **`1,002.893`** 元。
 - **第 9 日收盘出平仓信号**：快线 `106.5 <` 慢线 `106.8`，决定次日清仓。
 - **第 10 日收盘卖出**：成交价 `102`（严禁回填第 9 日的 `105`），扣费 `0.102` 元；首轮毛亏 `102 − 107 = −5` 元，扣两笔费用合计 `0.209` 元后净亏 **`−5.209`** 元，期末现金与总权益同为 `994.791` 元。

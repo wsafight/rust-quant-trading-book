@@ -15,7 +15,7 @@ rustChapterSlug: "r12-ofi-and-pairs"
 rustChapterTitle: "R12：微观结构 OFI 特征与配对单腿状态机"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import TrendVsReversionLab from '../../components/labs/TrendVsReversionLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -24,8 +24,8 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 下面用两种简化策略对比收益形状。胜率和偏态是情景设定，不是某类策略必然具备的性质：
 
-- **<Term client:visible id="cta-trend">趋势跟踪（Trend Following）</Term>**：相信“强者恒强、弱者恒弱”。价格向上突破就顺势买进，向下跌穿就止损甚至反手做空。它的性格像**买彩票的保险买家**：10 次里有 6 次假突破小亏出局（胜率只有 35%~45%），但只要抓住一次单边大牛或大熊，一笔利润就能把前面 6 次小亏全补回来还大赚一笔——金融里叫 **<Term client:visible id="skewness">正偏态（Positive Skew）</Term>**。
-- **<Term client:visible id="mean-reversion">均值回归（Mean Reversion）</Term>**（如双向高抛低吸、配对反转）：相信“涨多了会跌、跌多了会涨”。跌偏了就越跌越买等反弹，涨偏了就反手做空押回落。它的性格像**在铁轨上捡钢镚**：风平浪静时 10 次赢 8 次，每天都有正收益，体验极度舒适；可一旦遇上基本面崩盘或单边大趋势，迎面驶来的火车会把半年攒下的钢镚连同本金一把撞飞——这就是 **负偏态（Negative Skew）**（注：仅做多的现货网格在大牛市里是分批卖光踏空而非逆势做空爆亏，其专门账单将在下课 <LessonLink slug="18d-grid-inventory">18D 课</LessonLink> 单独拆解）。
+- **<Term id="cta-trend">趋势跟踪（Trend Following）</Term>**：相信“强者恒强、弱者恒弱”。价格向上突破就顺势买进，向下跌穿就止损甚至反手做空。它的性格像**买彩票的保险买家**：10 次里有 6 次假突破小亏出局（胜率只有 35%~45%），但只要抓住一次单边大牛或大熊，一笔利润就能把前面 6 次小亏全补回来还大赚一笔——金融里叫 **<Term id="skewness">正偏态（Positive Skew）</Term>**。
+- **<Term id="mean-reversion">均值回归（Mean Reversion）</Term>**（如双向高抛低吸、配对反转）：相信“涨多了会跌、跌多了会涨”。跌偏了就越跌越买等反弹，涨偏了就反手做空押回落。它的性格像**在铁轨上捡钢镚**：风平浪静时 10 次赢 8 次，每天都有正收益，体验极度舒适；可一旦遇上基本面崩盘或单边大趋势，迎面驶来的火车会把半年攒下的钢镚连同本金一把撞飞——这就是 **负偏态（Negative Skew）**（注：仅做多的现货网格在大牛市里是分批卖光踏空而非逆势做空爆亏，其专门账单将在下课 <LessonLink slug="18d-grid-inventory">18D 课</LessonLink> 单独拆解）。
 
 ---
 
@@ -47,7 +47,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 2. **趋势跟踪为什么反人性、却被顶级基金当成“危机救生艇”？**
    正偏态策略最难熬的不是爆仓，而是**连续几个月小亏止损的心理折磨**——大多数普通人熬不到第 7 次大行情爆发就提前关掉了策略！但只要扛住并分散在商品、债市、股指等多个品种上，越是危机暴跌，趋势策略往往赚得越多（行话叫「危机 Alpha」）。
 3. **没有好坏之分，关键是「给负偏态装刹车、给正偏态加耐心」**
-   - 做均值回归或 <Term client:visible id="grid-trading">网格</Term>：必须选**长期不会归零的宽基/红利 ETF 现货**，坚决不上高倍杠杆，并设定明确破位止损线（网格“赚已实现却亏浮亏”的完整账单拆解见 <LessonLink slug="18d-grid-inventory">18D 课</LessonLink>）；
+   - 做均值回归或 <Term id="grid-trading">网格</Term>：必须选**长期不会归零的宽基/红利 ETF 现货**，坚决不上高倍杠杆，并设定明确破位止损线（网格“赚已实现却亏浮亏”的完整账单拆解见 <LessonLink slug="18d-grid-inventory">18D 课</LessonLink>）；
    - 做趋势跟踪：必须在事前接受 40% 的低胜率与漫长磨底期，用小仓位确保连亏 10 次依然毫发无损（<LessonLink slug="06-quant-math-drawdown-kelly">06 课</LessonLink>）。
 
 <PredictQuiz

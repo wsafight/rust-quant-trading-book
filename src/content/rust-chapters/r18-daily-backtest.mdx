@@ -14,11 +14,11 @@ quantLessonTitle: "24：第一次回测：按天重算现金与持仓"
 
 import AnnotatedCode from '../../components/ui/AnnotatedCode';
 import PredictQuiz from '../../components/ui/PredictQuiz';
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 
 ## 在第六日执行第五日的决定
 
-初始现金 1,000。第 5 日快线在慢线上方，下一日以 107 买一手，单边 10 <Term client:visible id="bps">bps</Term>（1 bps = 1 基点 = 0.01% = 1/10,000，因此 10 bps = 0.1%）费用为 0.107，现金变 892.893，按 107 估值后<Term client:visible id="equity">权益</Term> 999.893。第 7 日涨至 110，权益 1,002.893。第 10 日按 102 卖出，权益 994.791。盘后读到 107 后再用 107 决定是否买入，会让规则提前一天构成隐蔽的<Term client:visible id="look-ahead">时间穿越</Term>；同时每次方向变化产生一次<Term client:visible id="turnover">换仓</Term>，必须显式扣除交易成本并检验现金是否守恒。
+初始现金 1,000。第 5 日快线在慢线上方，下一日以 107 买一手，单边 10 <Term id="bps">bps</Term>（1 bps = 1 基点 = 0.01% = 1/10,000，因此 10 bps = 0.1%）费用为 0.107，现金变 892.893，按 107 估值后<Term id="equity">权益</Term> 999.893。第 7 日涨至 110，权益 1,002.893。第 10 日按 102 卖出，权益 994.791。盘后读到 107 后再用 107 决定是否买入，会让规则提前一天构成隐蔽的<Term id="look-ahead">时间穿越</Term>；同时每次方向变化产生一次<Term id="turnover">换仓</Term>，必须显式扣除交易成本并检验现金是否守恒。
 
 ## 一致的计量单位
 

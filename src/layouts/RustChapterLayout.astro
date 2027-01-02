@@ -1,6 +1,7 @@
 ---
 import StudyNav from '../components/ui/StudyNav.astro';
 import ReadingNotes from '../components/ui/ReadingNotes.astro';
+import TermHost from '../components/ui/TermHost.astro';
 import BaseLayout from './BaseLayout.astro';
 import ReaderHeader from '../components/ui/ReaderHeader.astro';
 import ReaderMobileDrawer from '../components/ui/ReaderMobileDrawer.astro';
@@ -386,4 +387,5 @@ const nextLabel = '下一章 →';
       tocActiveClasses: ['text-amber-700', 'dark:text-amber-300', 'font-semibold', 'border-amber-500'],
     });
   </script>
+  <TermHost />
 </BaseLayout>

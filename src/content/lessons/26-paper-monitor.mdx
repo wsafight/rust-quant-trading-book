@@ -12,7 +12,7 @@ rustChapterSlug: "r20-recovery-log"
 rustChapterTitle: "R20：写入事件日志，验证重启后的状态"
 ---
 
-import Term from '../../components/ui/Term';
+import Term from '../../components/ui/Term.astro';
 import LessonLink from '../../components/ui/LessonLink.astro';
 import PaperMonitorLab from '../../components/labs/PaperMonitorLab';
 import PredictQuiz from '../../components/ui/PredictQuiz';
@@ -20,7 +20,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 ## 1. 上真钱之前：用两条影子账本监控漂移与红线
 
 我们在 <LessonLink slug="20b-alpha-decay-live-monitoring">20B 课</LessonLink> 用 60 日预测带建立了实盘信号衰减与执行漂移的归因框架；本课则把同一套思路落到毕业项目的 24 日账本上：正式投真金白银前先跑一轮**纸面模拟运行（Paper Trading）**，并且同时维护两条账本：
-- **基准理论账本**：按事前登记的每边 `10` <Term client:visible id="bps">bps</Term> 费用记账；
+- **基准理论账本**：按事前登记的每边 `10` <Term id="bps">bps</Term> 费用记账；
 - **执行恶化账本**：模拟真实盘口变薄或滑点扩大，例如默认把每边费率提高到 `35 bps`。
 
 在同样 24 日序列下，两条账本的信号、成交日和数量完全一致，6 笔交易累计成交额合计 `617` 元；由于策略按固定 `1` 手（非复利按权益动态加减仓）下单，期末两条账本的权益差额必须严格等于 `617 × (35 − 10) / 10,000 = 1.5425` 元（若策略按净值比例复利下单，早期费用磨损会滚雪球式影响后续仓位，该线性公式就不再精确）。**如果固定手数实盘里两条账本的缺口对不上费率差**，就说明出现了漏单、错价成交、滑点跳跃或数据不同步，绝不能全推给手续费！
@@ -29,7 +29,7 @@ import PredictQuiz from '../../components/ui/PredictQuiz';
 
 ## 2. 动手体验：盯住「首次触线日」，不要只看期末净值
 
-把纸面账户的 <Term client:visible id="drawdown">回撤</Term> 告警阈值写在看结果之前，逐日拿当日收盘权益对比**此前历史峰值**。默认设置下（`35 bps`、`2.1%` 阈值），基准 `10 bps` 账本直到**第 22 日**才触线，而执行恶化账本早在**第 17 日**就提前 5 天触发告警！拖动下方阈值与模拟费率，再把回撤阈值调高到 `4%` 以上对比“未触线”情形（注意：实验为便于对照仍展示触线后的原始路径，并未模拟真正停单后改写的净值曲线）：
+把纸面账户的 <Term id="drawdown">回撤</Term> 告警阈值写在看结果之前，逐日拿当日收盘权益对比**此前历史峰值**。默认设置下（`35 bps`、`2.1%` 阈值），基准 `10 bps` 账本直到**第 22 日**才触线，而执行恶化账本早在**第 17 日**就提前 5 天触发告警！拖动下方阈值与模拟费率，再把回撤阈值调高到 `4%` 以上对比“未触线”情形（注意：实验为便于对照仍展示触线后的原始路径，并未模拟真正停单后改写的净值曲线）：
 
 <PaperMonitorLab client:visible />
 
