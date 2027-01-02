@@ -3,19 +3,12 @@ import StudyNav from '../components/ui/StudyNav.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import SiteHeader from '../components/ui/SiteHeader.astro';
 import { CURRICULUM, STAGES, formatLessonOrder } from '../data/curriculum';
-import { GLOSSARY } from '../data/glossary';
+import { ids } from '../data/generated/practiceIds';
 import { withBase } from '../lib/url';
 
 const totalLessons = CURRICULUM.length;
-const totalTerms = GLOSSARY.length;
-const labSources = import.meta.glob<string>('../components/labs/*.tsx', { query: '?raw', import: 'default', eager: true });
-const validLabIds = [
-  ...new Set(
-    Object.values(labSources).flatMap((source) =>
-      Array.from(source.matchAll(/markLabComplete\(\s*['"]([^'"]+)['"]\s*\)/g), (m) => m[1]),
-    ),
-  ),
-];
+const totalTerms = ids.terms.length;
+const totalLabs = ids.labs.length;
 // Embed only the fields the home progress strip needs. Importing CURRICULUM/GLOSSARY in the
 // client script would ship both full data modules (≈30 KB gzip) just to count completed items.
 const lessonMeta = CURRICULUM.map((lesson) => ({
@@ -24,12 +17,11 @@ const lessonMeta = CURRICULUM.map((lesson) => ({
   code: lesson.lessonCode,
   title: lesson.title,
 }));
-const termIds = GLOSSARY.map((term) => term.id);
 ---
 
 <BaseLayout
   title="零基础量化交易交互指南"
-  description={`不懂金融术语、不写一行代码，用菜市场类比与 ${totalLessons} 个浏览器交互沙盒看懂量化交易如何赚钱与避坑`}
+  description={`不懂金融术语、不写一行代码，用菜市场类比与 ${totalLabs} 个浏览器交互沙盒看懂量化交易如何赚钱与避坑`}
   skipTo="main-content"
 >
   <SiteHeader
@@ -60,7 +52,7 @@ const termIds = GLOSSARY.map((term) => term.id);
         <p class="mt-5 text-base sm:text-lg text-slate-600 dark:text-slate-400 leading-relaxed">
           不需要任何交易经验，也不需要安装编程环境。全书 {STAGES.length} 大阶段、{totalLessons} 篇交互课全部用大白话和生活类比写成——
           遇到看不懂的金融黑话（比如 <strong>bps</strong>、<strong>滑点</strong>、<strong>做空</strong>、<strong>强平</strong>），点一下词条原地看解释；
-          再在 {totalLessons} 个浏览器沙盒里亲自拖动滑块，把市场规律和亏钱陷阱摸透。
+          再在 {totalLabs} 个浏览器沙盒里亲自拖动滑块，把市场规律和亏钱陷阱摸透。
         </p>
 
         <div class="mt-7 flex flex-wrap items-center gap-3">
@@ -88,7 +80,7 @@ const termIds = GLOSSARY.map((term) => term.id);
       </div>
 
       <!-- Local Progress Summary Strip -->
-      <script id="home-progress-data" type="application/json" set:html={JSON.stringify({ lessons: lessonMeta, terms: termIds })} />
+      <script id="home-progress-data" type="application/json" set:html={JSON.stringify({ lessons: lessonMeta, terms: ids.terms, labs: ids.labs })} />
       <div class="mt-8 pt-6 border-t border-slate-200/80 dark:border-slate-800/80 grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4">
           <div class="text-xs text-slate-500">已完成交互课程</div>
@@ -100,10 +92,9 @@ const termIds = GLOSSARY.map((term) => term.id);
           <div class="text-xs text-slate-500">已上手交互沙盒</div>
           <div
             id="home-labs-done"
-            data-valid-labs={JSON.stringify(validLabIds)}
             class="mt-1 font-mono text-2xl font-bold text-sky-600 dark:text-sky-400 tabular-nums"
           >
-            0 / {totalLessons}
+            0 / {totalLabs}
           </div>
         </div>
         <div class="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4 flex items-center justify-between gap-2">
@@ -234,7 +225,7 @@ const termIds = GLOSSARY.map((term) => term.id);
       title: string;
     }
     const dataEl = document.getElementById('home-progress-data');
-    const embedded: { lessons?: LessonMeta[]; terms?: string[] } = (() => {
+    const embedded: { lessons?: LessonMeta[]; terms?: string[]; labs?: string[] } = (() => {
       try {
         return JSON.parse(dataEl?.textContent || '{}');
       } catch {
@@ -244,6 +235,7 @@ const termIds = GLOSSARY.map((term) => term.id);
     const lessonList: LessonMeta[] = embedded.lessons ?? [];
     const termIds: string[] = embedded.terms ?? [];
     const lessonBySlug = new Map(lessonList.map((lesson) => [lesson.slug, lesson]));
+    const labIdSet = new Set(embedded.labs ?? []);
     const termIdSet = new Set(termIds);
     const total = lessonList.length;
     const totalTerms = termIds.length;
@@ -260,19 +252,9 @@ const termIds = GLOSSARY.map((term) => term.id);
       const last = loadLastVisited();
       const doneLessons = p.completedLessons.filter((s) => lessonBySlug.has(s)).length;
       const doneTerms = p.exploredTerms.filter((id) => termIdSet.has(id)).length;
-      const validLabs: string[] = (() => {
-        try {
-          return JSON.parse(labsEl?.dataset.validLabs || '[]');
-        } catch {
-          return [];
-        }
-      })();
-      const labTotal = validLabs.length || total;
-      const doneLabs = validLabs.length
-        ? p.completedLabs.filter((id) => validLabs.includes(id)).length
-        : Math.min(p.completedLabs.length, total);
+      const doneLabs = p.completedLabs.filter((id) => labIdSet.has(id)).length;
       if (lessonsEl) lessonsEl.textContent = `${doneLessons} / ${total}`;
-      if (labsEl) labsEl.textContent = `${doneLabs} / ${labTotal}`;
+      if (labsEl) labsEl.textContent = `${doneLabs} / ${labIdSet.size}`;
       if (termsEl) termsEl.textContent = `${doneTerms} / ${totalTerms}`;
 
       if (primaryCta) {

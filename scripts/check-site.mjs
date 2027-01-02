@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
+import { ids as practice } from '../src/data/generated/practiceIds.ts';
 
 // Inspect the rendered pages as deployed, including generated TOC and quiz anchors.
 const base = (process.env.SITE_BASE || '').replace(/\/$/, '');
@@ -58,6 +59,8 @@ for (const file of readdirSync('dist', { recursive: true }).filter(file => file.
   if (file === 'index.html') {
     const data = JSON.parse(document.getElementById('home-progress-data')?.textContent || '{}');
     assert.ok(data.lessons?.length > 0 && data.terms?.length > 0, 'Missing embedded homepage progress data');
+    assert.deepEqual(data.labs, practice.labs, 'Homepage lab whitelist differs from progress page');
+    assert.deepEqual(data.terms, practice.terms, 'Homepage term whitelist differs from progress page');
     assert.equal(data.lessons[0].order, '01', 'Homepage lesson metadata order mismatch');
   }
   if (file === 'rust/index.html') {

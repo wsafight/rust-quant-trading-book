@@ -99,17 +99,14 @@ try {
   assert.equal(await trigger.evaluate(el => document.activeElement === el), true);
   assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
   await lesson('12');
-  const controls = page.getByRole('slider');
-  await hydrate(controls.first());
-  for (const [index, key] of [
-    [1, 'End'],
-    [3, 'End'],
-    [3, 'ArrowLeft'],
-  ]) {
-    await controls.nth(index).press(key);
-  }
-  await controls.first().press('Home');
-  for (let i = 0; i < 10; i++) await controls.first().press('ArrowRight');
+  const position = page.getByRole('slider', { name: /当前持仓/ });
+  await hydrate(position);
+  await page.getByRole('slider', { name: /在途买单/ }).press('End');
+  const uncertain = page.getByRole('slider', { name: /未知买单/ });
+  await uncertain.press('End');
+  await uncertain.press('ArrowLeft');
+  await position.press('Home');
+  for (let i = 0; i < 10; i++) await position.press('ArrowRight');
   await click('切换买卖');
   await page.getByText(/本单无法保证只减仓/).waitFor();
   await lesson('23');
@@ -165,6 +162,10 @@ try {
   assert.ok(json.progress.completedProjects.includes('trend'));
   assert.ok(json.progress.completedLabs.includes('project-27'));
   await visit(`${base}/`);
+  assert.ok(json.progress.completedLabs.includes('lab-worst-case-risk'));
+  const home = JSON.parse(await page.locator('#home-progress-data').textContent());
+  const expected = `${json.progress.completedLabs.length} / ${home.labs.length}`;
+  await page.locator('#home-labs-done').filter({ hasText: expected }).waitFor();
   page.once('dialog', (dialog) => dialog.accept());
   await click('重置进度');
   assert.equal(await page.evaluate(() => localStorage.getItem('quant-reveals-v1')), null);
