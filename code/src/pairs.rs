@@ -1,38 +1,60 @@
+/// 配对交易中的一侧。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PairLeg {
+    /// 组合的第一条腿。
     LegA,
+    /// 组合的第二条腿。
     LegB,
 }
 
+/// 从单腿成交到对冲或紧急平仓的状态。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PairLegState {
+    /// 空仓或目标为空仓。
     Flat,
+    /// A 腿先成交，等待 B 腿对冲。
     LegAFilledWaitingHedge {
+        /// 尚待对冲的手数。
         unhedged_lots: i64,
+        /// 首腿成交时间，纳秒。
         filled_at_ns: u64,
     },
+    /// B 腿先成交，等待 A 腿对冲。
     LegBFilledWaitingHedge {
+        /// 尚待对冲的手数。
         unhedged_lots: i64,
+        /// 首腿成交时间，纳秒。
         filled_at_ns: u64,
     },
+    /// 两腿已配对。
     HedgedSpread {
+        /// 已配对的组合手数。
         spread_lots: i64,
     },
+    /// 对冲超时，平掉裸露的一侧。
     EmergencyFlattening {
+        /// 尚未平仓的那条腿。
         leg: PairLeg,
+        /// 返回子单原始量减已成交量。
         remaining_lots: i64,
     },
 }
 
+/// 由价差偏离程度决定的目标方向。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpreadSignal {
+    /// 空仓或目标为空仓。
     Flat,
+    /// 做多价差。
     LongSpread,
+    /// 做空价差。
     ShortSpread,
+    /// 偏离达到止损阈值，不能继续按均值回归入场。
     StopLossRegimeBreak,
 }
 
 /// Computes Z-score with strict finiteness and near-zero std guards.
+#[must_use]
 pub fn z_score(spread: f64, mean: f64, std: f64) -> Option<f64> {
     if !spread.is_finite() || !mean.is_finite() || !std.is_finite() || std <= 1e-12 {
         return None;
@@ -42,6 +64,7 @@ pub fn z_score(spread: f64, mean: f64, std: f64) -> Option<f64> {
 }
 
 /// Evaluates pair trading signal with a hard regime-break stop-loss ceiling.
+#[must_use]
 pub fn evaluate_spread(z: f64, entry_z: f64, stop_z: f64) -> Option<SpreadSignal> {
     if !z.is_finite()
         || !entry_z.is_finite()
@@ -64,6 +87,7 @@ pub fn evaluate_spread(z: f64, entry_z: f64, stop_z: f64) -> Option<SpreadSignal
 
 /// Evaluates pair trading signal with hysteresis (`exit_z < entry_z`) to avoid
 /// whipsaw flipping around `entry_z`, plus a hard regime-break stop-loss ceiling.
+#[must_use]
 pub fn evaluate_spread_with_exit(
     z: f64,
     entry_z: f64,
@@ -122,6 +146,7 @@ pub fn evaluate_spread_with_exit(
 
 /// Transitions an unhedged single-leg position (either leg A or leg B) into emergency flatten
 /// if hedge timeout elapsed, or fail-closed if the clock moved backwards (`now_ns < filled_at_ns`).
+#[must_use]
 pub fn check_legging_timeout(
     state: PairLegState,
     now_ns: u64,

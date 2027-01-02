@@ -48,6 +48,7 @@ impl std::fmt::Display for TrendError {
 
 impl std::error::Error for TrendError {}
 
+/// 内嵌的 24 日合成基准 CSV。
 pub const SAMPLE: &str = include_str!("../fixtures/trend.csv");
 
 /// Parses a canonical positive base-10 integer without leading zeros or heap allocation.
@@ -59,6 +60,9 @@ fn parse_strict_positive_usize(raw: &str) -> Option<usize> {
 }
 
 /// Only the two unquoted integer columns of the teaching fixture are accepted.
+///
+/// # Errors
+/// 表头、日序或报价不合法，或没有数据行。
 pub fn prices(csv: &str) -> Result<Vec<PriceTicks>, TrendError> {
     let mut lines = csv.lines();
     if lines.next() != Some("day,close") {
@@ -106,6 +110,7 @@ fn input_contract() {
 }
 
 /// Simple moving average over the trailing `window` prices (requires `window >= 1` and enough history).
+#[must_use]
 pub fn sma(history: &[PriceTicks], window: usize) -> Option<f64> {
     if window == 0 || history.len() < window {
         return None;
@@ -118,6 +123,7 @@ pub fn sma(history: &[PriceTicks], window: usize) -> Option<f64> {
 }
 
 /// Exponential moving average seeded with the first price, using f64 updates.
+#[must_use]
 pub fn ema(history: &[PriceTicks], window: usize) -> Option<f64> {
     if window == 0 || history.is_empty() {
         return None;
@@ -131,6 +137,7 @@ pub fn ema(history: &[PriceTicks], window: usize) -> Option<f64> {
 }
 
 /// Sample standard deviation (`n - 1` denominator) over the trailing `window` prices.
+#[must_use]
 pub fn sample_std(history: &[PriceTicks], window: usize) -> Option<f64> {
     if window < 2 || history.len() < window {
         return None;
@@ -171,6 +178,7 @@ fn rolling_indicators_match_hand_checks() {
 
 /// A signal observes only completed closes. True means hold one unit, not buy one more.
 pub trait Signal {
+    /// 仅根据已结束的历史判断下一期是否持仓。
     fn long(&self, history: &[PriceTicks]) -> bool;
 
     /// A fresh evaluator per replay. Call once per growing prefix (lengths 1, 2, ...).
@@ -183,6 +191,7 @@ pub trait Signal {
     }
 }
 
+/// 快均线严格高于慢均线才持有一单位。
 #[derive(Debug, Clone, Copy)]
 pub struct Crossover {
     fast: usize,
@@ -190,6 +199,10 @@ pub struct Crossover {
 }
 
 impl Crossover {
+    /// 创建严格短窗小于长窗的均线规则。
+    ///
+    /// # Errors
+    /// 窗口不满足 1 ≤ fast < slow ≤ 10000。
     pub fn new(fast: usize, slow: usize) -> Result<Self, TrendError> {
         if fast == 0 || fast >= slow || slow > 10_000 {
             return Err(TrendError::InvalidWindows);
@@ -259,18 +272,29 @@ fn signal_warmup_and_ties() {
 
 /// Money is in 1/10000 cash units, including fees. No implicit end-of-run liquidation.
 pub const SCALE: i128 = 10_000;
+/// 默认初始现金，按 SCALE 计。
 pub const INITIAL: i128 = 1_000 * SCALE;
 
+/// 日终研究记录，金额以万分之一报价单位表示。
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Mark {
+    /// 从一开始的交易日序号。
     pub day: usize,
+    /// 当日收盘报价，未乘金额刻度。
     pub close: i64,
+    /// 日终是否持有一单位。
     pub long: bool,
+    /// 当日成交费用，按 SCALE 计。
     pub fee: i128,
+    /// 日终现金加持仓市值，按 SCALE 计。
     pub equity: i128,
 }
 
+/// 以默认本金按下一日收盘价执行信号。
+///
+/// # Errors
+/// 输入为空、费用或本金无效、现金不足或金额溢出。
 pub fn replay(
     series: &[PriceTicks],
     signal: &impl Signal,
@@ -283,6 +307,9 @@ pub fn replay(
 
 /// Replays into a caller-owned buffer with an explicit initial cash balance (in `SCALE` units).
 /// On any error the output is empty, never a stale log or partial replay.
+///
+/// # Errors
+/// 输入为空、费用或本金无效、现金不足或金额溢出。
 pub fn replay_with_initial_into(
     series: &[PriceTicks],
     signal: &impl Signal,
@@ -340,6 +367,9 @@ fn append_marks(
 }
 
 /// Replays into a caller-owned buffer using default `INITIAL` cash so hot-path benchmarks isolate compute from heap allocation.
+///
+/// # Errors
+/// 输入为空、费用或本金无效、现金不足或金额溢出。
 pub fn replay_into(
     series: &[PriceTicks],
     signal: &impl Signal,
@@ -369,15 +399,21 @@ fn delayed_fills_and_prefix_invariance() {
     assert!(reused.is_empty());
 }
 
+/// 从指定期初权益起算的区间统计。
 #[derive(Debug, PartialEq)]
 pub struct Performance {
+    /// 区间末权益减期初权益，按 SCALE 计。
     pub net_pnl: i128,
+    /// 区间费用合计，按 SCALE 计。
     pub fees: i128,
+    /// 区间内仓位切换次数。
     pub fills: usize,
+    /// 相对历史峰值的最大回撤，以非负小数表示。
     pub max_drawdown: f64,
 }
 
 /// Evaluates performance over a full log or a sub-window starting from `(starting_equity, initial_long)`.
+#[must_use]
 pub fn performance_from(
     log: &[Mark],
     starting_equity: i128,
@@ -410,11 +446,13 @@ pub fn performance_from(
 }
 
 /// For full logs produced by `replay`. Includes the starting balance in the peak.
+#[must_use]
 pub fn performance(log: &[Mark]) -> Option<Performance> {
     performance_from(log, INITIAL, false)
 }
 
 /// Computes period-by-period simple returns starting from `starting_equity`.
+#[must_use]
 pub fn simple_returns(log: &[Mark], starting_equity: i128) -> Option<Vec<f64>> {
     if log.is_empty() || starting_equity <= 0 {
         return None;
@@ -438,6 +476,7 @@ pub fn simple_returns(log: &[Mark], starting_equity: i128) -> Option<Vec<f64>> {
 
 /// Computes unannualized per-period Sharpe ratio (`mean / sample_std`, zero risk-free rate),
 /// returning `None` for fewer than 2 periods, non-finite inputs, or zero volatility.
+#[must_use]
 pub fn unannualized_sharpe(returns: &[f64]) -> Option<f64> {
     if returns.len() < 2 || returns.iter().any(|r| !r.is_finite()) {
         return None;

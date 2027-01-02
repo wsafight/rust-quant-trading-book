@@ -1,3 +1,5 @@
+//! 用回报延迟模拟成交先于新单确认。
+
 use quant_engine::domain::{ClientOrderId, PriceTicks, QtyLots, Side};
 use quant_engine::simulator::{
     FillModel, MarketObservation, MarketTrade, SimOrderRequest, SimulatedVenue, SimulatorConfig,

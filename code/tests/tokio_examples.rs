@@ -1,3 +1,5 @@
+//! 验证异步网关的背压、超时与关闭边界。
+
 use std::sync::Arc;
 use std::time::Duration;
 

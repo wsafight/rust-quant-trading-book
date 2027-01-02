@@ -1,3 +1,5 @@
+//! 比较不同活跃订单规模下无成交帧的撮合开销。
+
 use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use quant_engine::domain::{ClientOrderId, PriceTicks, QtyLots, Side};
 use quant_engine::simulator::{
@@ -67,5 +69,10 @@ fn active_orders(c: &mut Criterion) {
     }
     group.finish();
 }
-criterion_group!(benches, active_orders);
+// criterion_group! generates an undocumented public function. Keep it private here.
+mod suite {
+    use super::*;
+    criterion_group!(benches, active_orders);
+}
+use suite::benches;
 criterion_main!(benches);

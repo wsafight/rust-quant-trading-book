@@ -1,3 +1,5 @@
+//! 以部分平仓和反手成交核对权益。
+
 use quant_engine::domain::{ExecutionKey, PriceTicks, QtyLots, Side};
 use quant_engine::ledger::{Fill, Ledger, Rational};
 

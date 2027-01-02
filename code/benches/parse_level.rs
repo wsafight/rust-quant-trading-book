@@ -1,3 +1,5 @@
+//! 测量盘口价格和数量的整数刻度解析。
+
 use std::hint::black_box;
 
 use criterion::{Criterion, criterion_group, criterion_main};
@@ -13,5 +15,10 @@ fn bench_parse(c: &mut Criterion) {
     });
 }
 
-criterion_group!(benches, bench_parse);
+// criterion_group! generates an undocumented public function. Keep it private here.
+mod suite {
+    use super::*;
+    criterion_group!(benches, bench_parse);
+}
+use suite::benches;
 criterion_main!(benches);

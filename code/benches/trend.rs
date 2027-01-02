@@ -1,3 +1,5 @@
+//! 分离日频序列解析与信号回放的性能基准。
+
 use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use quant_engine::domain::PriceTicks;
 use quant_engine::trend::{
@@ -77,5 +79,10 @@ fn trend(c: &mut Criterion) {
     });
     group.finish();
 }
-criterion_group!(benches, trend);
+// criterion_group! generates an undocumented public function. Keep it private here.
+mod suite {
+    use super::*;
+    criterion_group!(benches, trend);
+}
+use suite::benches;
 criterion_main!(benches);

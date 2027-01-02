@@ -1,3 +1,5 @@
+//! 验证 BH 通过名单与观测截止值。
+
 use quant_engine::research::benjamini_hochberg;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

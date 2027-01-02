@@ -3,19 +3,30 @@ use std::fmt;
 
 use crate::domain::{ClientOrderId, ExecutionKey, QtyLots};
 
+/// 本地 OMS 所见的订单状态。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OrderStatus {
+    /// 等待新单确认。
     PendingNew,
+    /// 已确认且尚未成交。
     Open,
+    /// 已成交部分数量，仍有剩余委托。
     PartiallyFilled,
+    /// 已申请撤单，在途风险尚未释放。
     PendingCancel,
+    /// 委托已全部成交。
     Filled,
+    /// 剩余量已撤销，仍可能收到在途成交回报。
     Cancelled,
+    /// 新单已被拒绝。
     Rejected,
+    /// 结果未知，保留风险直至核实。
     Uncertain,
 }
 
 impl OrderStatus {
+    /// 判断订单是否已成交完毕、撤销或拒绝。
+    #[must_use]
     pub const fn is_terminal(self) -> bool {
         matches!(self, Self::Filled | Self::Cancelled | Self::Rejected)
     }
@@ -28,6 +39,7 @@ enum UncertainOrigin {
     PendingCancel,
 }
 
+/// 维护去重历史和状态未知前上下文的本地订单。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Order {
     client_order_id: ClientOrderId,
@@ -40,6 +52,8 @@ pub struct Order {
 }
 
 impl Order {
+    /// 创建尚未确认的本地订单。
+    #[must_use]
     pub fn pending(client_order_id: ClientOrderId, total_qty: QtyLots) -> Self {
         Self {
             client_order_id,
@@ -104,6 +118,9 @@ impl Order {
 
     /// Zero-copy in-place state transition: validates all invariants before mutating,
     /// leaving `self` completely intact on `Err` (avoiding move-on-error order destruction).
+    ///
+    /// # Errors
+    /// 订单状态迁移非法、成交冲突或超量。
     pub fn apply_event(&mut self, event: OrderEvent) -> Result<(), ReduceError> {
         match event {
             OrderEvent::Fill { key, qty } => self.prepare_fill(key, qty)?(),
@@ -227,48 +244,88 @@ impl Order {
         Ok(())
     }
 
+    /// 当前是否仍有未确认的撤单请求。
+    #[must_use]
     pub const fn cancel_pending(&self) -> bool {
         self.cancel_pending
     }
 
+    /// 查询成交键是否已被该订单记录。
+    #[must_use]
     pub fn has_execution(&self, key: &ExecutionKey) -> bool {
         self.executions.contains_key(key)
     }
 
+    /// 客户端指定的唯一委托号。
+    #[must_use]
     pub fn client_order_id(&self) -> &ClientOrderId {
         &self.client_order_id
     }
 
+    /// 返回委托总量。
+    #[must_use]
     pub const fn total_qty(&self) -> QtyLots {
         self.total_qty
     }
 
+    /// 返回累计成交手数。
+    #[must_use]
     pub const fn filled_qty(&self) -> i64 {
         self.filled_qty
     }
 
+    /// 返回本地订单状态。
+    #[must_use]
     pub const fn status(&self) -> OrderStatus {
         self.status
     }
 }
 
+/// OMS 接受的单笔订单事件。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OrderEvent {
+    /// 场所确认受理新单。
     NewAck,
+    /// 拒绝新单。
     Reject,
+    /// 客户端已请求撤单。
     CancelRequested,
+    /// 场所确认撤销剩余量。
     CancelAck,
+    /// 场所拒绝撤单，不能据此释放风险。
     CancelReject,
+    /// 对账确认订单仍然有效。
     ReconcileWorking,
-    Fill { key: ExecutionKey, qty: QtyLots },
+    /// 不含订单路由信息的一笔成交事实。
+    Fill {
+        /// 用于成交去重的作用域键。
+        key: ExecutionKey,
+        /// 本次交易手数。
+        qty: QtyLots,
+    },
+    /// 等待回报超时，不代表拒单。
     Timeout,
 }
 
+/// 事件不能应用到当前订单的原因。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReduceError {
+    /// 当前状态不能接收该事件。
     IllegalTransition,
-    ConflictingExecution { previous: i64, received: i64 },
-    Overfill { total: i64, attempted: i128 },
+    /// 已见成交键对应的业务事实不同。
+    ConflictingExecution {
+        /// 此前登记的成交手数。
+        previous: i64,
+        /// 本次收到的值。
+        received: i64,
+    },
+    /// 累计成交将超过委托量。
+    Overfill {
+        /// 委托总手数。
+        total: i64,
+        /// 计入本次回报后的拟累计成交手数。
+        attempted: i128,
+    },
 }
 
 impl fmt::Display for ReduceError {
@@ -291,6 +348,10 @@ impl fmt::Display for ReduceError {
 
 impl std::error::Error for ReduceError {}
 
+/// 消费订单并应用一个事件，返回更新后的订单。
+///
+/// # Errors
+/// 订单状态迁移非法、成交冲突或超量。
 pub fn reduce(mut order: Order, event: OrderEvent) -> Result<Order, ReduceError> {
     order.apply_event(event)?;
     Ok(order)

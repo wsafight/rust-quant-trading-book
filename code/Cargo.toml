@@ -25,3 +25,11 @@ harness = false
 [[bench]]
 name = "active_orders"
 harness = false
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+must_use_candidate = "warn"
+missing_errors_doc = "warn"

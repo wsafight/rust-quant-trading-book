@@ -3,38 +3,80 @@ use std::fmt;
 
 use crate::domain::{PriceTicks, QtyLots};
 
+/// 价格与绝对手数；增量中零手表示删除该档。
 pub type Level = (PriceTicks, i64);
 
+/// 按可见深度立即成交的估算，不含费用。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SweepEstimate {
+    /// 已成交手数。
     pub filled_lots: i64,
+    /// 可见深度不足以成交的手数。
     pub unfilled_lots: i64,
+    /// 成交价格刻度乘手数的合计。
     pub total_notional_ticks: i128,
+    /// 实际消耗的档位数。
     pub levels_swept: usize,
 }
 
+/// 可替换本地订单簿的全量深度。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Snapshot {
+    /// 快照水位。
     pub sequence: u64,
+    /// 买侧价格档与绝对数量。
     pub bids: Vec<Level>,
+    /// 卖侧价格档与绝对数量。
     pub asks: Vec<Level>,
 }
 
+/// 以绝对数量更新档位的连续序号区间。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Delta {
+    /// 增量覆盖的最小序号。
     pub first_sequence: u64,
+    /// 增量覆盖的最大序号。
     pub last_sequence: u64,
+    /// 买侧价格档与绝对数量。
     pub bids: Vec<Level>,
+    /// 卖侧价格档与绝对数量。
     pub asks: Vec<Level>,
 }
 
+/// 拒绝行情更新的原因。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BookError {
+    /// 档位数量为负。
     InvalidLevelQty(i64),
-    InvalidSequenceRange { first: u64, last: u64 },
-    SequenceGap { expected: u64, received: u64 },
-    StaleSnapshot { current: u64, received: u64 },
-    CrossedBook { best_bid: i64, best_ask: i64 },
+    /// 增量序号区间倒置。
+    InvalidSequenceRange {
+        /// 收到的起始序号。
+        first: u64,
+        /// 收到的结束序号。
+        last: u64,
+    },
+    /// 无法按本地衔接规则续接增量。
+    SequenceGap {
+        /// 本地期待的下一序号。
+        expected: u64,
+        /// 本次收到的值。
+        received: u64,
+    },
+    /// 快照早于当前水位。
+    StaleSnapshot {
+        /// 当前快照或增量水位。
+        current: u64,
+        /// 本次收到的值。
+        received: u64,
+    },
+    /// 买一价不低于卖一价。
+    CrossedBook {
+        /// 买一价格刻度。
+        best_bid: i64,
+        /// 卖一价格刻度。
+        best_ask: i64,
+    },
+    /// 必须先载入有效快照。
     NeedsSnapshot,
 }
 
@@ -95,10 +137,16 @@ pub struct OrderBook {
 }
 
 impl OrderBook {
+    /// 创建等待首份快照的订单簿。
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// 加载全量深度并重置首帧衔接状态。
+    ///
+    /// # Errors
+    /// 快照过旧、数量非法或形成交叉盘口。
     pub fn apply_snapshot(&mut self, snapshot: Snapshot) -> Result<(), BookError> {
         if let Some(current) = self.last_sequence {
             if snapshot.sequence < current {
@@ -126,6 +174,10 @@ impl OrderBook {
         Ok(())
     }
 
+    /// 应用绝对数量更新；首帧允许覆盖下一序号。
+    ///
+    /// # Errors
+    /// 需要快照、序号不连续、数量非法或盘口交叉。
     pub fn apply_delta(&mut self, delta: Delta) -> Result<(), BookError> {
         let Some(last_sequence) = self.last_sequence else {
             return Err(BookError::NeedsSnapshot);
@@ -180,6 +232,8 @@ impl OrderBook {
         Ok(())
     }
 
+    /// 返回最优买档的价格与数量。
+    #[must_use]
     pub fn best_bid(&self) -> Option<Level> {
         self.valid
             .then(|| {
@@ -190,6 +244,8 @@ impl OrderBook {
             .flatten()
     }
 
+    /// 返回最优卖档的价格与数量。
+    #[must_use]
     pub fn best_ask(&self) -> Option<Level> {
         self.valid
             .then(|| {
@@ -201,6 +257,7 @@ impl OrderBook {
     }
 
     /// Returns up to `depth` L2 bid levels from highest price to lowest price as strongly typed `QtyLots`.
+    #[must_use]
     pub fn top_bids(&self, depth: usize) -> Vec<(PriceTicks, QtyLots)> {
         if !self.valid || depth == 0 {
             return Vec::new();
@@ -214,6 +271,7 @@ impl OrderBook {
     }
 
     /// Returns up to `depth` L2 ask levels from lowest price to highest price as strongly typed `QtyLots`.
+    #[must_use]
     pub fn top_asks(&self, depth: usize) -> Vec<(PriceTicks, QtyLots)> {
         if !self.valid || depth == 0 {
             return Vec::new();
@@ -226,6 +284,7 @@ impl OrderBook {
     }
 
     /// Simulates walking the ask side of the L2 book for a market buy order without mutating the book.
+    #[must_use]
     pub fn sweep_ask(&self, target: QtyLots) -> Option<SweepEstimate> {
         if !self.valid {
             return None;
@@ -254,6 +313,7 @@ impl OrderBook {
     }
 
     /// Simulates walking the bid side of the L2 book (highest bid to lowest) for a market sell order.
+    #[must_use]
     pub fn sweep_bid(&self, target: QtyLots) -> Option<SweepEstimate> {
         if !self.valid {
             return None;
@@ -282,21 +342,26 @@ impl OrderBook {
     }
 
     /// Reports that the latest snapshot/delta chain passed structural checks.
+    #[must_use]
     pub const fn is_structurally_valid(&self) -> bool {
         self.valid
     }
 
     /// Reports whether both sides have a usable top level for trading.
     /// Freshness is a separate, timestamp-based decision owned by the caller.
+    #[must_use]
     pub fn is_tradable(&self) -> bool {
         self.valid && self.best_bid().is_some() && self.best_ask().is_some()
     }
 
     /// Backwards-compatible alias for structural validity.
+    #[must_use]
     pub const fn is_valid(&self) -> bool {
         self.is_structurally_valid()
     }
 
+    /// 返回最近接受的序号水位。
+    #[must_use]
     pub const fn last_sequence(&self) -> Option<u64> {
         self.last_sequence
     }

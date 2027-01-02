@@ -1,10 +1,15 @@
 use std::fmt;
 
+/// 原始值违反交易单位或标识约束。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DomainError {
+    /// 价格刻度必须大于零。
     NonPositivePrice,
+    /// 交易手数必须大于零。
     NonPositiveQuantity,
+    /// 客户订单号为空或两端有空白。
     EmptyClientOrderId,
+    /// 成交键含空字段或两端有空白。
     EmptyExecutionKeyField,
 }
 
@@ -37,42 +42,63 @@ impl std::error::Error for DomainError {}
 pub struct PriceTicks(i64);
 
 impl PriceTicks {
+    /// 从整数刻度构造价格。
+    ///
+    /// # Errors
+    /// 价格不为正。
     pub fn new(value: i64) -> Result<Self, DomainError> {
         (value > 0)
             .then_some(Self(value))
             .ok_or(DomainError::NonPositivePrice)
     }
 
+    /// 返回底层正整数。
+    #[must_use]
     pub const fn get(self) -> i64 {
         self.0
     }
 }
 
+/// 正整数手数，不表示带方向的持仓。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct QtyLots(i64);
 
 impl QtyLots {
+    /// 从整数构造交易手数。
+    ///
+    /// # Errors
+    /// 手数不为正。
     pub fn new(value: i64) -> Result<Self, DomainError> {
         (value > 0)
             .then_some(Self(value))
             .ok_or(DomainError::NonPositiveQuantity)
     }
 
+    /// 返回底层正整数。
+    #[must_use]
     pub const fn get(self) -> i64 {
         self.0
     }
 }
 
+/// 订单或主动成交方向。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Side {
+    /// 买入方向。
     Buy,
+    /// 卖出方向。
     Sell,
 }
 
+/// 无首尾空白的客户订单标识。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ClientOrderId(String);
 
 impl ClientOrderId {
+    /// 验证并保存客户订单号。
+    ///
+    /// # Errors
+    /// 标识为空或含首尾空白。
     pub fn new(value: impl Into<String>) -> Result<Self, DomainError> {
         let value = value.into();
         (!value.trim().is_empty() && value.trim() == value)
@@ -80,11 +106,14 @@ impl ClientOrderId {
             .ok_or(DomainError::EmptyClientOrderId)
     }
 
+    /// 返回不分配内存的字符串表示。
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 }
 
+/// 以场所、账户和品种限定作用域的成交幂等键。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ExecutionKey {
     venue: String,
@@ -94,23 +123,34 @@ pub struct ExecutionKey {
 }
 
 impl ExecutionKey {
+    /// 返回成交场所标识。
+    #[must_use]
     pub fn venue(&self) -> &str {
         &self.venue
     }
 
+    /// 返回账户标识。
+    #[must_use]
     pub fn account(&self) -> &str {
         &self.account
     }
 
+    /// 返回品种标识。
+    #[must_use]
     pub fn instrument(&self) -> &str {
         &self.instrument
     }
 
+    /// 返回作用域内的成交编号。
+    #[must_use]
     pub fn execution_id(&self) -> &str {
         &self.execution_id
     }
 
     /// Validated constructor for external adapters: rejects empty, whitespace-only, or untrimmed key components.
+    ///
+    /// # Errors
+    /// 任一字段为空或含首尾空白。
     pub fn try_new(
         venue: &str,
         account: &str,

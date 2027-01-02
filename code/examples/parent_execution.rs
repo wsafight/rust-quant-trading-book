@@ -1,3 +1,5 @@
+//! 验证子单对父单额度的占用。
+
 use quant_engine::domain::{ClientOrderId, QtyLots, Side};
 use quant_engine::execution::ParentExecution;
 

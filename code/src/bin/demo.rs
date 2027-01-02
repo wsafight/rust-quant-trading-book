@@ -1,3 +1,5 @@
+//! 串联行情、风控、撮合、订单和账本的离线演练。
+
 use quant_engine::domain::{ClientOrderId, PriceTicks, QtyLots, Side};
 use quant_engine::ledger::Ledger;
 use quant_engine::oms::{Order, OrderEvent, reduce};

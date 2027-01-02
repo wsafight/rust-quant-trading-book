@@ -1,3 +1,5 @@
+//! 演练成交早于新单确认的状态迁移。
+
 use quant_engine::domain::{ClientOrderId, ExecutionKey, QtyLots};
 use quant_engine::oms::{Order, OrderEvent, OrderStatus, reduce};
 

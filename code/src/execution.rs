@@ -6,15 +6,25 @@ use crate::domain::{ClientOrderId, QtyLots, Side};
 /// Upper bound for TWAP slices so hostile/untrusted slice counts cannot trigger a huge allocation.
 pub const MAX_TWAP_SLICES: usize = 10_000;
 
+/// 按时间或成交量权重分配父单手数。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SplitStrategy<'a> {
-    Twap { slices: usize },
-    Vwap { volume_weights: &'a [u64] },
+    /// 等时间片分配，余数优先分给较早的切片。
+    Twap {
+        /// 时间片数，不能超过总手数或安全上限。
+        slices: usize,
+    },
+    /// 按相对权重分配，允许空时间片。
+    Vwap {
+        /// 按时间顺序给出的非负相对成交量。
+        volume_weights: &'a [u64],
+    },
 }
 
 /// Builds an exact integer parent-to-child slice schedule whose elements sum strictly to `total.get()`,
 /// distributing remainders fairly without truncating tail lots or overflowing intermediate products.
 /// Rejects TWAP schedules with more slices than lots. VWAP zero-weight slots are time buckets, not orders.
+#[must_use]
 pub fn build_schedule(total: QtyLots, strategy: SplitStrategy<'_>) -> Option<Vec<i64>> {
     let total_lots = u128::try_from(total.get()).ok()?;
     match strategy {
@@ -62,24 +72,37 @@ pub fn build_schedule(total: QtyLots, strategy: SplitStrategy<'_>) -> Option<Vec
     }
 }
 
+/// 子单在执行器中的状态。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChildState {
+    /// 已受理，剩余量仍可能成交。
     Working,
+    /// 已申请撤单，在途风险尚未释放。
     PendingCancel,
+    /// 委托已全部成交。
     Filled,
+    /// 剩余量已撤销，仍可能收到在途成交回报。
     Cancelled,
+    /// 新单已被拒绝。
     Rejected,
 }
 
+/// 执行器跟踪的一笔子单。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChildOrder {
+    /// 客户端指定的唯一委托号。
     pub client_order_id: ClientOrderId,
+    /// 委托初始手数。
     pub original_lots: i64,
+    /// 已成交手数。
     pub filled_lots: i64,
+    /// 子单当前状态。
     pub state: ChildState,
 }
 
 impl ChildOrder {
+    /// 返回子单原始量减已成交量。
+    #[must_use]
     pub fn remaining_lots(&self) -> i64 {
         self.original_lots.saturating_sub(self.filled_lots)
     }
@@ -92,14 +115,36 @@ impl ChildOrder {
     }
 }
 
+/// 子单登记、状态迁移或成交数量不合法。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ExecutionError {
+    /// 客户订单号已登记。
     DuplicateChild(ClientOrderId),
+    /// 找不到对应子单。
     UnknownChild(ClientOrderId),
+    /// 当前子单状态不允许此操作。
     ChildNotActive(ClientOrderId),
-    ChildExceedsRemaining { requested: i64, available: i64 },
-    ChildOverfill { original: i64, attempted: i128 },
-    ParentOverfill { target: i64, attempted: i128 },
+    /// 请求手数超过可释放额度。
+    ChildExceedsRemaining {
+        /// 申请释放的手数。
+        requested: i64,
+        /// 扣除已成和在途后的可用手数。
+        available: i64,
+    },
+    /// 累计成交将超过子单原始量。
+    ChildOverfill {
+        /// 原始委托手数。
+        original: i64,
+        /// 计入本次回报后的拟累计成交手数。
+        attempted: i128,
+    },
+    /// 累计成交将超过父单目标。
+    ParentOverfill {
+        /// 父单目标手数。
+        target: i64,
+        /// 计入本次回报后的拟累计成交手数。
+        attempted: i128,
+    },
 }
 
 impl fmt::Display for ExecutionError {
@@ -134,15 +179,23 @@ impl fmt::Display for ExecutionError {
 
 impl std::error::Error for ExecutionError {}
 
+/// 当前在途单全部成交时的父单风险。
 #[must_use = "excess outstanding risk requires cancellation and reconciliation"]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ParentRisk {
+    /// 当前在途风险不超过剩余目标。
     WithinTarget,
-    ExcessOutstanding { lots: i64 },
+    /// 超出父单剩余额度，须冻结补单并核对。
+    ExcessOutstanding {
+        /// 超出剩余目标的在途手数。
+        lots: i64,
+    },
 }
 
+/// 汇总同一方向子单的成交与在途占用。
 #[derive(Debug, Clone)]
 pub struct ParentExecution {
+    /// 委托的买卖方向。
     pub side: Side,
     target_lots: i64,
     confirmed_filled_lots: i64,
@@ -150,6 +203,8 @@ pub struct ParentExecution {
 }
 
 impl ParentExecution {
+    /// 创建没有在途子单的父单。
+    #[must_use]
     pub fn new(side: Side, target: QtyLots) -> Self {
         Self {
             side,
@@ -159,14 +214,20 @@ impl ParentExecution {
         }
     }
 
+    /// 返回父单目标手数。
+    #[must_use]
     pub const fn target_lots(&self) -> i64 {
         self.target_lots
     }
 
+    /// 返回所有子单已确认成交手数之和。
+    #[must_use]
     pub const fn confirmed_filled_lots(&self) -> i64 {
         self.confirmed_filled_lots
     }
 
+    /// 汇总仍可能成交的手数，包含在途撤单，饱和到 i64 上限。
+    #[must_use]
     pub fn open_risk_lots(&self) -> i64 {
         let total = self.children.values().fold(0_i128, |acc, child| {
             acc + i128::from(child.potential_fill_lots())
@@ -174,6 +235,7 @@ impl ParentExecution {
         total.min(i128::from(i64::MAX)) as i64
     }
 
+    /// 检查在途量是否超出剩余目标。
     pub fn risk(&self) -> ParentRisk {
         let remaining = self.target_lots - self.confirmed_filled_lots;
         let excess = self.open_risk_lots() - remaining;
@@ -184,6 +246,8 @@ impl ParentExecution {
         }
     }
 
+    /// 扣除成交与在途占用后仍可释放的手数。
+    #[must_use]
     pub fn new_child_capacity_lots(&self) -> i64 {
         let available = i128::from(self.target_lots)
             - i128::from(self.confirmed_filled_lots)
@@ -191,6 +255,10 @@ impl ParentExecution {
         available.clamp(0, i128::from(i64::MAX)) as i64
     }
 
+    /// 为新子单预占额度。
+    ///
+    /// # Errors
+    /// 订单号重复或请求量超过剩余额度。
     pub fn register_child(
         &mut self,
         client_order_id: ClientOrderId,
@@ -219,6 +287,9 @@ impl ParentExecution {
     }
 
     /// Records a confirmed fill after upstream OMS deduplication by `ExecutionKey`.
+    ///
+    /// # Errors
+    /// 子单不存在、状态不符或累计成交超量。
     pub fn apply_confirmed_fill(
         &mut self,
         client_order_id: &ClientOrderId,
@@ -267,6 +338,10 @@ impl ParentExecution {
         Ok(())
     }
 
+    /// 标记撤单在途，暂不释放额度。
+    ///
+    /// # Errors
+    /// 子单不存在或状态不允许该操作。
     pub fn request_cancel(
         &mut self,
         client_order_id: &ClientOrderId,
@@ -284,6 +359,9 @@ impl ParentExecution {
 
     /// Applies an authoritative cancel result after the OMS has incorporated
     /// the venue's final cumulative fill quantity.
+    ///
+    /// # Errors
+    /// 子单不存在或状态不允许该操作。
     pub fn confirm_cancel(
         &mut self,
         client_order_id: &ClientOrderId,
@@ -300,6 +378,9 @@ impl ParentExecution {
     }
 
     /// Restores a `PendingCancel` child back to `Working` when the venue rejects the cancel request.
+    ///
+    /// # Errors
+    /// 子单不存在或状态不允许该操作。
     pub fn reject_cancel(&mut self, client_order_id: &ClientOrderId) -> Result<(), ExecutionError> {
         let child = self
             .children
@@ -314,6 +395,9 @@ impl ParentExecution {
 
     /// Reconciles an out-of-order fill that arrived after `confirm_cancel` when the venue's
     /// authoritative execution feed catches up. Enforces child and parent overfill invariants.
+    ///
+    /// # Errors
+    /// 子单未撤销、找不到子单或成交超量。
     pub fn reconcile_late_fill(
         &mut self,
         client_order_id: &ClientOrderId,
@@ -324,6 +408,9 @@ impl ParentExecution {
     }
 
     /// Releases parent capacity when a working child with zero fills is rejected by the venue.
+    ///
+    /// # Errors
+    /// 子单不存在或状态不允许该操作。
     pub fn reject_child(&mut self, client_order_id: &ClientOrderId) -> Result<(), ExecutionError> {
         let child = self
             .children

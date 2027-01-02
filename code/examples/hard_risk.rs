@@ -1,3 +1,5 @@
+//! 验证最坏敞口下的订单审批。
+
 use quant_engine::domain::{PriceTicks, QtyLots, Side};
 use quant_engine::risk::{OrderIntent, RiskDecision, RiskSnapshot, check};
 

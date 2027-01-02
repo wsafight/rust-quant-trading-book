@@ -1,30 +1,48 @@
 use crate::domain::{PriceTicks, QtyLots, Side};
 use std::fmt;
 
+/// 尚未获准发送的下单意图。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OrderIntent {
+    /// 委托的买卖方向。
     pub side: Side,
+    /// 以交易场所最小变动单位表示的价格。
     pub price: PriceTicks,
+    /// 本次交易手数。
     pub qty: QtyLots,
 }
 
+/// 同一时点的交易开关、行情状态与双向敞口。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RiskSnapshot {
+    /// 为假时急停，拒绝所有新单。
     pub enabled: bool,
+    /// 行情是否仍在时效窗口内。
     pub book_fresh: bool,
+    /// 盘口是否满足交易条件。
     pub book_tradable: bool,
+    /// 净持仓手数，负数表示空头。
     pub position_lots: i64,
+    /// 活跃买单剩余手数。
     pub active_buy_lots: i64,
+    /// 状态未知的买单风险手数。
     pub uncertain_buy_lots: i64,
+    /// 活跃卖单剩余手数。
     pub active_sell_lots: i64,
+    /// 状态未知的卖单风险手数。
     pub uncertain_sell_lots: i64,
+    /// 多空共用的绝对持仓上限。
     pub max_abs_position_lots: i64,
+    /// 单笔最大委托手数。
     pub max_order_lots: i64,
 }
 
+/// 风控输入快照不满足前置条件。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RiskSnapshotError {
+    /// 挂单量或状态未知量为负。
     NegativeOpenExposure,
+    /// 仓位上限为负或单笔上限不为正。
     InvalidLimits,
 }
 
@@ -44,6 +62,10 @@ impl fmt::Display for RiskSnapshotError {
 impl std::error::Error for RiskSnapshotError {}
 
 impl RiskSnapshot {
+    /// 检查输入范围与数值有效性。
+    ///
+    /// # Errors
+    /// 在途量为负或上限设置不合法。
     pub fn validate(self) -> Result<(), RiskSnapshotError> {
         if self.active_buy_lots < 0
             || self.uncertain_buy_lots < 0
@@ -59,18 +81,28 @@ impl RiskSnapshot {
     }
 }
 
+/// 订单未通过硬风控的原因。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RiskRejectReason {
+    /// 风险占用数据不合法。
     InvalidExposure,
+    /// 仓位上限为负或单笔上限不为正。
     InvalidLimits,
+    /// 急停生效，拒绝所有新单。
     TradingDisabled,
+    /// 行情超过时效限制。
     StaleMarketData,
+    /// 盘口不满足交易条件。
     UntradableBook,
+    /// 已有敞口超限且订单不能严格减仓。
     ExistingExposure,
+    /// 没有可用的仓位额度。
     PositionLimit,
 }
 
 impl RiskRejectReason {
+    /// 返回不分配内存的字符串表示。
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::InvalidExposure => "invalid_exposure",
@@ -90,20 +122,31 @@ impl fmt::Display for RiskRejectReason {
     }
 }
 
+/// 策略必须执行的风控结论。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[must_use = "apply the risk decision before submitting an order"]
 pub enum RiskDecision {
+    /// 可按原数量发送。
     Allow,
-    Resize { max_qty_lots: i64 },
+    /// 必须缩量到上限以内再核对。
+    Resize {
+        /// 本次允许的最大委托手数。
+        max_qty_lots: i64,
+    },
+    /// 拒单并记录原因。
     Reject(RiskRejectReason),
 }
 
+/// 假设全部活跃和未知买单成交后的净持仓。
+#[must_use]
 pub fn worst_long(snapshot: RiskSnapshot) -> i128 {
     i128::from(snapshot.position_lots)
         + i128::from(snapshot.active_buy_lots)
         + i128::from(snapshot.uncertain_buy_lots)
 }
 
+/// 假设全部活跃和未知卖单成交后的净持仓。
+#[must_use]
 pub fn worst_short(snapshot: RiskSnapshot) -> i128 {
     i128::from(snapshot.position_lots)
         - i128::from(snapshot.active_sell_lots)

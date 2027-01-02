@@ -2,16 +2,21 @@ use std::cmp::{Ordering, Reverse};
 use std::collections::{BTreeSet, BinaryHeap};
 use std::fmt;
 
+/// 从零开始的单调虚拟时钟。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReplayClock {
     now_ns: u64,
 }
 
 impl ReplayClock {
+    /// 将回放时间初始化为零。
+    #[must_use]
     pub const fn new() -> Self {
         Self { now_ns: 0 }
     }
 
+    /// 读取当前虚拟时间，纳秒。
+    #[must_use]
     pub const fn now_ns(self) -> u64 {
         self.now_ns
     }
@@ -23,12 +28,16 @@ impl Default for ReplayClock {
     }
 }
 
+/// 带全序调度键的事件。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScheduledEvent<T> {
+    /// 事件发生或交付时间，纳秒。
     pub at_ns: u64,
+    /// 同一时刻数值较小者优先。
     pub priority: u8,
     /// Stable sequence assigned by the source event log, not by insertion order.
     pub local_sequence: u64,
+    /// 交给事件处理器的业务数据。
     pub payload: T,
 }
 
@@ -60,15 +69,23 @@ impl<T> PartialOrd for QueuedEvent<T> {
     }
 }
 
+/// 事件键违反调度顺序或唯一性。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReplayError {
+    /// 调度键落在已派发事件之前。
     EventInPast {
+        /// 事件发生或交付时间，纳秒。
         at_ns: u64,
+        /// 当前回放时间，纳秒。
         now_ns: u64,
     },
+    /// 时间、优先级和本地序号组合重复。
     DuplicateKey {
+        /// 事件发生或交付时间，纳秒。
         at_ns: u64,
+        /// 同一时刻数值较小者优先。
         priority: u8,
+        /// 来自原始日志的稳定序号。
         local_sequence: u64,
     },
 }
@@ -103,6 +120,7 @@ impl fmt::Display for ReplayError {
 
 impl std::error::Error for ReplayError {}
 
+/// 以时间、优先级、来源序号升序派发的回放队列。
 #[derive(Debug)]
 pub struct Replay<T> {
     clock: ReplayClock,
@@ -123,9 +141,15 @@ impl<T> Default for Replay<T> {
 }
 
 impl<T> Replay<T> {
+    /// 创建空事件队列。
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
+    /// 按来源序号登记事件，插入顺序不参与比较。
+    ///
+    /// # Errors
+    /// 调度键重复或早于已派发的键。
     pub fn schedule(
         &mut self,
         at_ns: u64,
@@ -157,6 +181,7 @@ impl<T> Replay<T> {
         Ok(())
     }
 
+    /// 取出全序最小的事件并推进虚拟时钟。
     pub fn next_event(&mut self) -> Option<ScheduledEvent<T>> {
         let Reverse(QueuedEvent(event)) = self.events.pop()?;
         assert!(
@@ -174,6 +199,8 @@ impl<T> Replay<T> {
         Some(event)
     }
 
+    /// 读取当前回放时钟。
+    #[must_use]
     pub const fn clock(&self) -> ReplayClock {
         self.clock
     }

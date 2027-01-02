@@ -5,63 +5,98 @@ use crate::domain::{ClientOrderId, ExecutionKey, PriceTicks, QtyLots, Side};
 use crate::ledger::{Fill, Ledger, LedgerError};
 use crate::oms::{Order, OrderEvent, ReduceError};
 
+/// 从外部行情推断成交的假设。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FillModel {
+    /// 对手最优报价触及即全成，不受逐笔成交量限制。
     Touch,
+    /// 对向主动成交价须严格穿过限价。
     TradeThrough,
+    /// 同价先消耗外部队列，再分配剩余逐笔量。
     L2Queue,
 }
 
+/// 单次回放固定的延迟、费率与撮合规则。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SimulatorConfig {
+    /// 从提交到场所受理的延迟，纳秒。
     pub send_latency_ns: u64,
+    /// 受理到新单确认送达的延迟，纳秒。
     pub new_ack_latency_ns: u64,
+    /// 撤单到生效的延迟，纳秒。
     pub cancel_latency_ns: u64,
+    /// 撤单生效到确认送达的延迟，纳秒。
     pub cancel_ack_latency_ns: u64,
+    /// 成交到回报送达的延迟，纳秒。
     pub fill_report_latency_ns: u64,
     /// Passive rate, charged per fill and rounded up to a whole quote unit.
     pub maker_fee_bps: u32,
     /// Required even when zero. Only immediately marketable Touch fills pay this rate.
     pub taker_fee_bps: u32,
+    /// 本轮行情回放采用的成交假设。
     pub fill_model: FillModel,
 }
 
+/// 限价委托及初始外部排队量。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SimOrderRequest {
+    /// 客户端指定的唯一委托号。
     pub client_order_id: ClientOrderId,
+    /// 委托的买卖方向。
     pub side: Side,
+    /// 以交易场所最小变动单位表示的价格。
     pub price: PriceTicks,
+    /// 本次交易手数。
     pub qty: QtyLots,
+    /// 同价位排在本单之前的外部手数，不含其他自有单。
     pub queue_ahead_lots: i64,
 }
 
+/// 外部市场的一笔主动成交。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MarketTrade {
+    /// 主动穿过盘口的一方。
     pub aggressor: Side,
+    /// 以交易场所最小变动单位表示的价格。
     pub price: PriceTicks,
+    /// 本次交易手数。
     pub qty: QtyLots,
 }
 
+/// 外部最优报价和可选的逐笔成交。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MarketObservation {
+    /// 事件发生或交付时间，纳秒。
     pub at_ns: u64,
+    /// 买一价格刻度。
     pub best_bid: PriceTicks,
+    /// 卖一价格刻度。
     pub best_ask: PriceTicks,
+    /// 该帧可供模拟订单共享的外部成交。
     pub trade: Option<MarketTrade>,
 }
 
+/// 场所生成的异步回报。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VenueReport {
+    /// 场所确认受理新单。
     NewAck,
+    /// 不含订单路由信息的一笔成交事实。
     Fill(Fill),
+    /// 场所确认撤销剩余量。
     CancelAck,
 }
 
+/// 订单与账本联合提交失败的原因。
 #[derive(Debug, PartialEq, Eq)]
 pub enum ReportError {
+    /// 回报的客户订单号与目标订单不一致。
     WrongOrder,
+    /// OMS 与账本只有一侧已记录该成交。
     InconsistentExecution,
+    /// 订单状态机预校验失败。
     Oms(ReduceError),
+    /// 成交记账失败。
     Ledger(LedgerError),
 }
 
@@ -90,6 +125,9 @@ impl std::error::Error for ReportError {
 
 impl TimedVenueReport {
     /// In-memory commit only. On error retain this report for reconciliation.
+    ///
+    /// # Errors
+    /// 订单路由错误、成交历史不一致或任一侧校验失败。
     pub fn apply_to(&self, order: &mut Order, ledger: &mut Ledger) -> Result<(), ReportError> {
         if order.client_order_id() != &self.client_order_id {
             return Err(ReportError::WrongOrder);
@@ -114,6 +152,8 @@ impl TimedVenueReport {
 }
 
 impl VenueReport {
+    /// 提取 OMS 事件，不会自动记账。
+    #[must_use]
     pub fn to_order_event(&self) -> OrderEvent {
         match self {
             Self::NewAck => OrderEvent::NewAck,
@@ -126,39 +166,72 @@ impl VenueReport {
     }
 }
 
+/// 带交付时点和订单路由的场所回报。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimedVenueReport {
+    /// 事件发生或交付时间，纳秒。
     pub at_ns: u64,
+    /// 客户端指定的唯一委托号。
     pub client_order_id: ClientOrderId,
+    /// 要投递给订单的事件。
     pub report: VenueReport,
     sequence: u64,
 }
 
+/// 场所真实状态，可能领先于本地 OMS。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VenueOrderStatus {
+    /// 订单尚在送往场所的途中。
     PendingArrival,
+    /// 已受理，剩余量仍可能成交。
     Working,
+    /// 已申请撤单，在途风险尚未释放。
     PendingCancel,
+    /// 委托已全部成交。
     Filled,
+    /// 剩余量已撤销，仍可能收到在途成交回报。
     Cancelled,
 }
 
+/// 查询时点场所所见的成交与剩余量。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VenueOrderTruth {
+    /// 场所当前的订单状态。
     pub status: VenueOrderStatus,
+    /// 已成交手数。
     pub filled_lots: i64,
+    /// 返回子单原始量减已成交量。
     pub remaining_lots: i64,
 }
 
+/// 场所拒绝请求、行情或查询的原因。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SimulatorError {
+    /// 订单号已使用，包括已归档订单。
     DuplicateClientOrderId(ClientOrderId),
+    /// 场所没有该订单的可查询明细。
     UnknownOrder(ClientOrderId),
+    /// 场所、账户或品种不能构成有效成交键。
     InvalidExecutionScope,
+    /// 外部排队手数为负。
     InvalidQueueAhead(i64),
-    InvalidMarketTime { previous_ns: u64, received_ns: u64 },
-    CrossedMarket { best_bid: i64, best_ask: i64 },
+    /// 时间早于场所已处理的事件。
+    InvalidMarketTime {
+        /// 已处理时间下界，纳秒。
+        previous_ns: u64,
+        /// 本次输入的时间，纳秒。
+        received_ns: u64,
+    },
+    /// 买一价不低于卖一价。
+    CrossedMarket {
+        /// 买一价格刻度。
+        best_bid: i64,
+        /// 卖一价格刻度。
+        best_ask: i64,
+    },
+    /// 已终结的订单不可再撤。
     OrderAlreadyTerminal(ClientOrderId),
+    /// 中间值或结果超出整数范围。
     ArithmeticOverflow,
 }
 
@@ -204,6 +277,7 @@ struct WorkingOrder {
     cancel_effective_at_ns: Option<u64>,
 }
 
+/// 单一账户和品种的确定性撮合器，不撮合自有订单之间的交易。
 #[derive(Debug)]
 pub struct SimulatedVenue {
     config: SimulatorConfig,
@@ -224,6 +298,8 @@ pub struct SimulatedVenue {
 }
 
 impl SimulatedVenue {
+    /// 创建单品种场所，成交时验证作用域。
+    #[must_use]
     pub fn new(config: SimulatorConfig, venue: &str, account: &str, instrument: &str) -> Self {
         Self {
             config,
@@ -246,6 +322,10 @@ impl SimulatedVenue {
         self.last_market_ns.max(self.last_committed_report_ns)
     }
 
+    /// 登记限价单并调度新单确认。
+    ///
+    /// # Errors
+    /// 订单号重复、排队量为负、时间倒退或调度溢出。
     pub fn submit(&mut self, request: SimOrderRequest, now_ns: u64) -> Result<(), SimulatorError> {
         let floor_ns = self.monotonic_floor_ns();
         if now_ns < floor_ns {
@@ -292,6 +372,10 @@ impl SimulatedVenue {
         Ok(())
     }
 
+    /// 调度撤单生效和确认时间。
+    ///
+    /// # Errors
+    /// 订单不存在或已终结、时间倒退或调度溢出。
     pub fn cancel(
         &mut self,
         client_order_id: &ClientOrderId,
@@ -358,6 +442,10 @@ impl SimulatedVenue {
         }
     }
 
+    /// 先推演整帧成交，再一次性提交场所状态与回报。
+    ///
+    /// # Errors
+    /// 时间倒退、报价交叉、成交作用域无效或计算溢出。
     pub fn on_market(&mut self, observation: MarketObservation) -> Result<(), SimulatorError> {
         let floor_ns = self.monotonic_floor_ns();
         if observation.at_ns < floor_ns {
@@ -555,6 +643,7 @@ impl SimulatedVenue {
         Ok(())
     }
 
+    /// 按时间和序号取走截止时点及以前的回报。
     pub fn drain_reports(&mut self, through_ns: u64) -> Vec<TimedVenueReport> {
         let mut ready = Vec::new();
         let mut pending = Vec::new();
@@ -600,6 +689,10 @@ impl SimulatedVenue {
         count
     }
 
+    /// 查询当前委托在指定时点的场所状态，不预测未来行情。
+    ///
+    /// # Errors
+    /// 查询时间倒退或订单未知（包括已归档）。
     pub fn reconcile(
         &self,
         client_order_id: &ClientOrderId,

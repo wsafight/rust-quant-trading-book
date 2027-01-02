@@ -1,3 +1,5 @@
+//! 从离线深度样本恢复本地盘口。
+
 use quant_engine::order_book::OrderBook;
 use quant_engine::venue_fixture::{DecimalScale, decode_delta, decode_snapshot};
 

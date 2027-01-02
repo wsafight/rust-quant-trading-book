@@ -1,9 +1,17 @@
 use std::fmt;
 
+/// 检验参数不在合法概率区间内。
 #[derive(Debug, Clone, PartialEq)]
 pub enum ResearchError {
+    /// 目标水平不是 (0, 1] 内的有限值。
     InvalidFalseDiscoveryRate(f64),
-    InvalidPValue { index: usize, value: f64 },
+    /// 指定下标的 p 值不在 [0, 1] 内或非有限。
+    InvalidPValue {
+        /// 原输入中从零开始的下标。
+        index: usize,
+        /// 未通过检查的原值。
+        value: f64,
+    },
 }
 
 impl fmt::Display for ResearchError {
@@ -21,13 +29,19 @@ impl fmt::Display for ResearchError {
 
 impl std::error::Error for ResearchError {}
 
+/// BH 逐步上升检验结果，保留原输入顺序。
 #[derive(Debug, Clone, PartialEq)]
 pub struct BhResult {
+    /// 拒绝原假设的零基下标，按输入顺序排列。
     pub rejected_indices: Vec<usize>,
+    /// 通过检验的最大观测 p 值，没有拒绝项时为空。
     pub cutoff: Option<f64>,
 }
 
 /// Applies the Benjamini-Hochberg step-up procedure to one declared family.
+///
+/// # Errors
+/// 或输入非有限。
 pub fn benjamini_hochberg(
     p_values: &[f64],
     false_discovery_rate: f64,

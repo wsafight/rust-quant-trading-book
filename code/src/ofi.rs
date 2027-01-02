@@ -1,15 +1,21 @@
 use std::cmp::Ordering;
 
+/// 同一时刻的买一与卖一。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TopOfBook {
+    /// 买一价格刻度。
     pub bid_px: i64,
+    /// 买一挂单量。
     pub bid_qty: i64,
+    /// 卖一价格刻度。
     pub ask_px: i64,
+    /// 卖一挂单量。
     pub ask_qty: i64,
 }
 
 /// Computes single-level Order Flow Imbalance (Cont-Kukanov-Stoikov) with strict
 /// positive top-of-book prices and quantities, non-crossed book, and `i128` overflow guards.
+#[must_use]
 pub fn try_compute_ofi(prev: TopOfBook, curr: TopOfBook) -> Option<i64> {
     let valid_book = |b: TopOfBook| {
         b.bid_px > 0 && b.ask_px > 0 && b.bid_qty > 0 && b.ask_qty > 0 && b.bid_px < b.ask_px
@@ -33,6 +39,7 @@ pub fn try_compute_ofi(prev: TopOfBook, curr: TopOfBook) -> Option<i64> {
 
 /// Computes single-level Order Flow Imbalance (Cont-Kukanov-Stoikov) using saturating arithmetic.
 /// Positive OFI indicates net buying pressure (bid additions or ask cancellations).
+#[must_use]
 pub fn compute_ofi(prev: TopOfBook, curr: TopOfBook) -> i64 {
     let delta_bid = match curr.bid_px.cmp(&prev.bid_px) {
         Ordering::Greater => curr.bid_qty,

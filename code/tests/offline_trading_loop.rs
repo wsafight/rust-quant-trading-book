@@ -1,3 +1,5 @@
+//! 测试离线订单、回报与账本的联合提交。
+
 use quant_engine::domain::{ClientOrderId, PriceTicks, QtyLots, Side};
 use quant_engine::ledger::Ledger;
 use quant_engine::oms::{Order, OrderStatus, ReduceError};

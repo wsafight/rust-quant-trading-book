@@ -5,26 +5,45 @@ use serde::Deserialize;
 use crate::domain::PriceTicks;
 use crate::order_book::{Delta, Level, Snapshot};
 
+/// 价格与数量各自的小数位数。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DecimalScale {
+    /// 价格小数位数。
     pub price_decimals: u32,
+    /// 数量小数位数。
     pub qty_decimals: u32,
 }
 
+/// 已转换为整数刻度的深度增量。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NormalizedDepthDelta {
+    /// 场所的品种代码。
     pub symbol: String,
+    /// 场所提供的事件时间，毫秒。
     pub event_time_ms: u64,
+    /// 可供订单簿应用的整数增量。
     pub delta: Delta,
 }
 
+/// 样本解码或刻度转换失败的原因。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FixtureError {
+    /// 输入不符合深度消息结构。
     InvalidJson(String),
+    /// 不是合法的十进制字符串。
     InvalidDecimal(String),
+    /// 本字段不允许负数。
     NegativeValue(String),
-    TooPrecise { value: String, decimals: u32 },
+    /// 目标刻度无法精确表示原值。
+    TooPrecise {
+        /// 未通过检查的原值。
+        value: String,
+        /// 允许保留的小数位数。
+        decimals: u32,
+    },
+    /// 刻度或结果超出可表示范围。
     NumericOverflow(String),
+    /// 转换后价格为零。
     ZeroPrice,
 }
 
@@ -71,6 +90,10 @@ struct RawDepthDelta {
     asks: Vec<[String; 2]>,
 }
 
+/// 将快照 JSON 解码为整数档位。
+///
+/// # Errors
+/// 消息结构、价格或数量不能按指定精度解码。
 pub fn decode_snapshot(json: &str, scale: DecimalScale) -> Result<Snapshot, FixtureError> {
     let raw: RawSnapshot =
         serde_json::from_str(json).map_err(|error| FixtureError::InvalidJson(error.to_string()))?;
@@ -81,6 +104,10 @@ pub fn decode_snapshot(json: &str, scale: DecimalScale) -> Result<Snapshot, Fixt
     })
 }
 
+/// 将单条深度消息解码为带时间和品种的增量。
+///
+/// # Errors
+/// 消息结构、价格或数量不能按指定精度解码。
 pub fn decode_delta(json: &str, scale: DecimalScale) -> Result<NormalizedDepthDelta, FixtureError> {
     let raw: RawDepthDelta =
         serde_json::from_str(json).map_err(|error| FixtureError::InvalidJson(error.to_string()))?;
@@ -125,6 +152,10 @@ fn normalize_levels(
         .collect()
 }
 
+/// 按指定小数位数精确解析非负十进制文本。
+///
+/// # Errors
+/// 文本不合法、为负、无法精确表示或整数溢出。
 pub fn parse_decimal(value: &str, decimals: u32) -> Result<i64, FixtureError> {
     if let Some(unsigned) = value.strip_prefix('-') {
         let valid_unsigned = match unsigned.split_once('.') {

@@ -1,3 +1,5 @@
+//! 验证交易引擎的离线故障边界。
+
 use quant_engine::domain::{ClientOrderId, ExecutionKey, PriceTicks, QtyLots, Side};
 use quant_engine::oms::{Order, OrderEvent, OrderStatus, ReduceError, reduce};
 use quant_engine::order_book::{BookError, Delta, OrderBook, Snapshot};

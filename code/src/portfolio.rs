@@ -1,4 +1,5 @@
 /// Computes inverse-volatility (naive risk-parity) weights on the stack using const generics.
+#[must_use]
 pub fn inverse_vol_weights<const N: usize>(vols: [f64; N]) -> Option<[f64; N]> {
     if N == 0 {
         return None;
@@ -22,6 +23,7 @@ pub fn inverse_vol_weights<const N: usize>(vols: [f64; N]) -> Option<[f64; N]> {
 }
 
 /// Computes portfolio annualized volatility given weights, individual vols, and uniform pairwise correlation.
+#[must_use]
 pub fn portfolio_vol_uniform_corr<const N: usize>(
     weights: [f64; N],
     vols: [f64; N],

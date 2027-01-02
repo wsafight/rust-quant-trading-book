@@ -1,44 +1,71 @@
 use std::f64::consts::PI;
 
+/// 零利率、无分红的欧式期权输入。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct OptionInput {
+    /// 标的现价。
     pub spot: f64,
+    /// 行权价格。
     pub strike: f64,
+    /// 剩余到期年限。
     pub time_years: f64,
+    /// 年化波动率，以小数表示。
     pub iv: f64,
 }
 
+/// 期权价格和零利率模型敏感度。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct OptionGreeks {
+    /// 期权理论价格。
     pub price: f64,
+    /// 标的价格变化一单位时的价格一阶敏感度。
     pub delta: f64,
+    /// 价格对标的价格的二阶导数。
     pub gamma: f64,
+    /// 波动率上升一个百分点的价格敏感度。
     pub vega_per_pct: f64,
+    /// 每经过一天的时间价值变化率。
     pub theta_per_day: f64,
 }
 
+/// 含连续复利利率的欧式期权输入。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct OptionInputWithRate {
+    /// 标的现价。
     pub spot: f64,
+    /// 行权价格。
     pub strike: f64,
+    /// 连续复利年化利率，以小数表示。
     pub rate: f64,
+    /// 剩余到期年限。
     pub time_years: f64,
+    /// 年化波动率，以小数表示。
     pub iv: f64,
 }
 
+/// 包含利率敏感度的期权估值。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct OptionGreeksWithRho {
+    /// 期权理论价格。
     pub price: f64,
+    /// 标的价格变化一单位时的价格一阶敏感度。
     pub delta: f64,
+    /// 价格对标的价格的二阶导数。
     pub gamma: f64,
+    /// 波动率上升一个百分点的价格敏感度。
     pub vega_per_pct: f64,
+    /// 每经过一天的时间价值变化率。
     pub theta_per_day: f64,
+    /// 利率上升一个百分点的价格敏感度。
     pub rho_per_pct: f64,
 }
 
+/// 零利率看涨期权估值的兼容名称。
 pub type CallGreeks = OptionGreeks;
 
 impl OptionInput {
+    /// 检查输入范围与数值有效性。
+    #[must_use]
     pub fn validate(self) -> Option<Self> {
         let valid = self.spot > 0.0
             && self.strike > 0.0
@@ -53,6 +80,8 @@ impl OptionInput {
 }
 
 impl OptionInputWithRate {
+    /// 检查输入范围与数值有效性。
+    #[must_use]
     pub fn validate(self) -> Option<Self> {
         let valid = self.spot > 0.0
             && self.strike > 0.0
@@ -194,6 +223,7 @@ pub fn black_scholes_put_with_rate(input: OptionInputWithRate) -> Option<OptionG
 }
 
 /// Computes European Black-Scholes call price and Greeks under zero risk-free rate and zero dividends.
+#[must_use]
 pub fn black_scholes_call(input: OptionInput) -> Option<CallGreeks> {
     let g = black_scholes_call_with_rate(OptionInputWithRate {
         spot: input.spot,
@@ -213,6 +243,7 @@ pub fn black_scholes_call(input: OptionInput) -> Option<CallGreeks> {
 
 /// Computes European Black-Scholes put price and Greeks under zero risk-free rate and zero dividends,
 /// using the direct formula instead of parity subtraction to preserve tail monotonicity.
+#[must_use]
 pub fn black_scholes_put(input: OptionInput) -> Option<OptionGreeks> {
     let g = black_scholes_put_with_rate(OptionInputWithRate {
         spot: input.spot,

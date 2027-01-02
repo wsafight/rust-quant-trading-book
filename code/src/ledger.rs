@@ -3,6 +3,7 @@ use std::fmt;
 
 use crate::domain::{ExecutionKey, PriceTicks, QtyLots, Side};
 
+/// 约分后的有理数，分母恒正，运算受 i128 范围限制。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rational {
     numerator: i128,
@@ -10,11 +11,16 @@ pub struct Rational {
 }
 
 impl Rational {
+    /// 分母为一的规范零值。
     pub const ZERO: Self = Self {
         numerator: 0,
         denominator: 1,
     };
 
+    /// 规范化符号并约分。
+    ///
+    /// # Errors
+    /// 分母为零或符号转换超出整数范围。
     pub fn new(numerator: i128, denominator: i128) -> Result<Self, LedgerError> {
         if denominator == 0 {
             return Err(LedgerError::DivisionByZero);
@@ -41,6 +47,8 @@ impl Rational {
         })
     }
 
+    /// 将整数表示为分母为一的有理数。
+    #[must_use]
     pub const fn from_integer(value: i128) -> Self {
         Self {
             numerator: value,
@@ -48,14 +56,22 @@ impl Rational {
         }
     }
 
+    /// 返回约分后的带符号分子。
+    #[must_use]
     pub const fn numerator(self) -> i128 {
         self.numerator
     }
 
+    /// 返回约分后的正分母。
+    #[must_use]
     pub const fn denominator(self) -> i128 {
         self.denominator
     }
 
+    /// 先约去分母公因子再相加。
+    ///
+    /// # Errors
+    /// 中间运算或结果超出整数范围。
     pub fn checked_add(self, rhs: Self) -> Result<Self, LedgerError> {
         // Reduce by gcd before multiplying denominators so equal or overlapping denominators
         // use their least common multiple instead of squaring denominator bit-width.
@@ -80,6 +96,10 @@ impl Rational {
         Self::new(numerator, denominator)
     }
 
+    /// 加上相反数后约分。
+    ///
+    /// # Errors
+    /// 中间运算或结果超出整数范围。
     pub fn checked_sub(self, rhs: Self) -> Result<Self, LedgerError> {
         self.checked_add(Self::new(
             rhs.numerator
@@ -89,6 +109,10 @@ impl Rational {
         )?)
     }
 
+    /// 先与分母约分再乘整数。
+    ///
+    /// # Errors
+    /// 中间运算或结果超出整数范围。
     pub fn checked_mul_integer(self, value: i128) -> Result<Self, LedgerError> {
         if value == 0 || self.numerator == 0 {
             return Ok(Self::ZERO);
@@ -104,6 +128,10 @@ impl Rational {
         )
     }
 
+    /// 先与分子约分再除以非零整数。
+    ///
+    /// # Errors
+    /// 除数为零或中间结果超出整数范围。
     pub fn checked_div_integer(self, value: i128) -> Result<Self, LedgerError> {
         if value == 0 {
             return Err(LedgerError::DivisionByZero);
@@ -142,28 +170,42 @@ fn gcd(mut left: u128, mut right: u128) -> u128 {
     left.max(1)
 }
 
+/// 不含订单路由信息的一笔成交事实。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fill {
+    /// 用于成交去重的作用域键。
     pub key: ExecutionKey,
+    /// 委托的买卖方向。
     pub side: Side,
+    /// 以交易场所最小变动单位表示的价格。
     pub price: PriceTicks,
+    /// 本次交易手数。
     pub qty: QtyLots,
     /// A non-negative cost in the same quote unit as `price_ticks * qty_lots`.
     pub fee_quote: i128,
 }
 
+/// 成交写入结果，不含冲突回报。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ApplyOutcome {
+    /// 新成交已记入账本。
     Applied,
+    /// 成交事实完全相同，余额不变。
     Duplicate,
 }
 
+/// 记账或估值无法安全完成的原因。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LedgerError {
+    /// 场所、账户或品种与首笔成交不一致。
     ScopeMismatch,
+    /// 本模型不接受负费用。
     NegativeFee,
+    /// 分母或除数为零。
     DivisionByZero,
+    /// 中间值或结果超出整数范围。
     ArithmeticOverflow,
+    /// 已见成交键对应的业务事实不同。
     ConflictingExecution(ExecutionKey),
 }
 
@@ -188,13 +230,20 @@ impl fmt::Display for LedgerError {
 
 impl std::error::Error for LedgerError {}
 
+/// 最近一次成功入账后的余额与去重计数。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LedgerSnapshot {
+    /// 净持仓手数，负数表示空头。
     pub position_lots: i64,
+    /// 扣除费用后的现金余额。
     pub cash_quote: i128,
+    /// 未平仓部分的总成本。
     pub open_cost_quote: Rational,
+    /// 已实现价差损益，不含手续费。
     pub realized_price_pnl_quote: Rational,
+    /// 累计记账费用。
     pub fees_quote: i128,
+    /// 已入账的唯一成交笔数。
     pub execution_count: usize,
 }
 
@@ -230,6 +279,8 @@ pub struct Ledger {
 }
 
 impl Ledger {
+    /// 用指定现金创建空仓子账。
+    #[must_use]
     pub fn new(starting_cash_quote: i128) -> Self {
         Self {
             starting_cash_quote,
@@ -247,6 +298,9 @@ impl Ledger {
     }
 
     /// First successful fill binds this subledger. The adapter must keep tick/lot scales fixed.
+    ///
+    /// # Errors
+    /// 成交作用域不符、同键事实冲突、费用为负或算术超限时不提交。
     pub fn apply_fill(&mut self, fill: Fill) -> Result<ApplyOutcome, LedgerError> {
         if let Some((scope, _)) = self.executions.first_key_value() {
             if scope.venue() != fill.key.venue()
@@ -370,6 +424,8 @@ impl Ledger {
         Ok((open_cost, realized))
     }
 
+    /// 读取余额快照，不复制成交历史。
+    #[must_use]
     pub fn snapshot(&self) -> LedgerSnapshot {
         LedgerSnapshot {
             position_lots: self.position_lots,
@@ -381,6 +437,10 @@ impl Ledger {
         }
     }
 
+    /// 按标记价计算现金加持仓市值。
+    ///
+    /// # Errors
+    /// 中间运算或结果超出整数范围。
     pub fn equity_quote(&self, mark: PriceTicks) -> Result<i128, LedgerError> {
         self.cash_quote
             .checked_add(
@@ -391,6 +451,10 @@ impl Ledger {
             .ok_or(LedgerError::ArithmeticOverflow)
     }
 
+    /// 按标记价计算未平仓价差损益。
+    ///
+    /// # Errors
+    /// 中间运算或结果超出整数范围。
     pub fn unrealized_price_pnl_quote(&self, mark: PriceTicks) -> Result<Rational, LedgerError> {
         let marked_notional = Rational::from_integer(
             i128::from(self.position_lots.unsigned_abs())
@@ -404,6 +468,10 @@ impl Ledger {
         }
     }
 
+    /// 核对权益是否等于初始现金加已实现和浮动损益减费用。
+    ///
+    /// # Errors
+    /// 中间运算或结果超出整数范围。
     pub fn verify_equity_identity(&self, mark: PriceTicks) -> Result<bool, LedgerError> {
         let equity_change = Rational::from_integer(
             self.equity_quote(mark)?
@@ -418,6 +486,7 @@ impl Ledger {
     }
 
     /// Stable FNV-1a checksum over canonical ledger state, execution identities and fill facts.
+    #[must_use]
     pub fn state_checksum(&self) -> u64 {
         let mut hash = 0xcbf29ce484222325_u64;
         for value in [
