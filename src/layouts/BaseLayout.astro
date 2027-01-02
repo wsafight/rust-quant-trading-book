@@ -8,7 +8,7 @@ interface Props {
   skipTo?: string;
 }
 
-const { title, description = '零基础也能看懂的量化交易交互式学习平台，附带独立的 Rust 量化代码实战伴生书', skipTo } = Astro.props;
+const { title, description = '在线阅读《零基础量化交易交互指南》和《Rust 量化系统代码实战》', skipTo } = Astro.props;
 const canonicalUrl = Astro.site ? new URL(Astro.url.pathname, Astro.site).toString() : undefined;
 const ogImageUrl = Astro.site ? new URL(withBase('/og-card.png'), Astro.site).toString() : undefined;
 const fullTitle = `${title} · QuantLab`;

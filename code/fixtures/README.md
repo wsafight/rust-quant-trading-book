@@ -1,34 +1,21 @@
-# Frozen venue contract fixtures
+# 离线教学样本与版本契约
 
-The Binance Spot files are synthetic values shaped like the public depth snapshot and `depthUpdate` schemas. They are deterministic contract-test inputs, not captured market data and not evidence of current exchange rules.
+以下文件均为合成数据，不是行情采集记录或收益预测。无需凭据。文件的版本独立于软件版本。
 
-Schema reference: <https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#diff-depth-stream>
+## `binance-spot-btcusdt-snapshot.json` · v1
 
-- Fixture version: `1`
-- Created: `2026-09-02`
-- Instrument scale used by the example: price `2`, quantity `2`
-- Credentials: none
+创建于 2026-09-02。按 Binance Spot 深度快照结构编写，`lastUpdateId = 100`，买卖各两档。示例的价格和数量各保留两位小数，字符串转整数时不得静默截尾。
 
-## trend.csv (v1)
+## `binance-spot-btcusdt-deltas.jsonl` · v1
 
-A hand-written series of 24 synthetic sessions, not a security's return history.
-`day` is a consecutive, one-based session index, not a calendar date. `close` is a
-strictly positive integer in cash units. No splits, distributions or missing sessions.
-The close of session t can first affect a fill at the close of t+1. The browser
-and Rust walkthroughs use this same file. Never interpret these results as forecasts.
+创建于 2026-09-02。每行一条 `depthUpdate`，序号 101–103；价格、数量刻度均为 2。与上面的快照配套使用，档位数量为绝对值，零表示删除。参见[协议结构](https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#diff-depth-stream)，样本不证明交易所当前规则。
 
-The header is exactly `day,close`. Expect 24 unquoted rows, `1,100` through
-`24,99`. Use ASCII decimal digits without signs, spaces or leading zeros.
-The Rust parser accepts variable lengths; `trend_report --baseline` checks the
-entire v1 sequence. Do not silently replace v1. A new version needs a new label,
-expected rows, split, first/last prices, replay assertions, report examples and
-reveal key. Run `pnpm check:study`, both test suites and the browser smoke test.
+## `trend.csv` · v1
 
-## ledger.json (v1)
+手写的 24 个合成交易日，表头严格为 `day,close`，首尾行 `1,100` 和 `24,99`。无引号、空格、正负号或前导零，只允许 ASCII 十进制数字。`day` 从 1 连续编号，不是日历日期。`close` 为正整数报价，无拆分、分红或缺失日。第 t 日收盘最早影响 t+1 日收盘成交。
 
-Six synthetic executions for a single simulated venue/account/instrument.
-`id` is scoped to that tuple, `lots` is signed (positive buys), `price` and
-nonnegative `fee` use whole quote units. `equityAt100` is the expected balance
-at mark 100, starting from 100000 cash and zero position. A repeats verbatim;
-the second B changes price and must be quarantined. Neither changes balances.
-Both the browser project and `code/tests/project_workbook.rs` read this file.
+浏览器和 Rust 共用文件。第 1–12 日为开发段，第 13–24 日为保留验证段。解析器支持变长输入，`trend_report --baseline` 另核对完整 v1 序列。换样本须另起版本，同步行数、切分点、首尾价格、回放断言、报告示例与揭晓键。运行 `pnpm check:study`、两端测试及浏览器回归。
+
+## `ledger.json` · v1
+
+同一模拟场所、账户和品种下的六条回报。`id` 仅在该作用域中唯一，`lots` 正买负卖，`price` 和非负的 `fee` 以整报价单位计。初始现金 100000、空仓，`equityAt100` 为标记价 100 时的预期权益。A 原样重传；第二条 B 改价，必须隔离。两者都不改变余额。网页项目与 [Rust 集成测试](../tests/project_workbook.rs) 共用该文件。

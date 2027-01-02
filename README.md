@@ -1,10 +1,22 @@
-# QuantLab · 量化交易交互指南与 Rust 代码实战
+# QuantLab · 量化交易与 Rust 双书
 
 [在线阅读](https://wsafight.github.io/rust-quant-trading-book/) · [Rust 实战书](https://wsafight.github.io/rust-quant-trading-book/rust/) · [阶段测验和错题回顾](https://wsafight.github.io/rust-quant-trading-book/review/) · [实践项目中心](https://wsafight.github.io/rust-quant-trading-book/projects/) · [学习仪表盘](https://wsafight.github.io/rust-quant-trading-book/progress/) · [配套工程](code/README.md)
 
-用浏览器观察订单如何成交、算清交易成本，最后把一份策略研究完整复算出来。交易主书不要求写代码；Rust 实战书可以独立阅读和本地运行。全站 **55 篇交易课、55 个交互实验、23 章 Rust、152 个术语、200 道测验、5 个综合实践项目**。测验包括 78 道章内题、78 道阶段题、32 道计算填空和 12 道 Rust 纠错题。项目验收不重复计入测验或实验。
+《零基础量化交易交互指南》（交易主书）用浏览器实验讲解订单成交、费用与策略验证，不要求编程。《Rust 量化系统代码实战》（Rust 实战书）可以独立阅读，配套工程默认离线，不需要账户或密钥。
 
-实验采用合成数据和简化假设，不代表历史业绩或投资建议。配套程序默认离线运行，不需要交易账户或密钥。市场规则和税费请按产品、账户和生效日期重新核对，章节末尾附参考资料。
+<details>
+<summary>内容规模与使用边界</summary>
+
+| 内容 | 数量与范围 |
+| --- | --- |
+| 交易主书 | 55 篇交易课、55 个交互实验 |
+| Rust 实战书 | 23 章 Rust |
+| 双书共用 | 152 个术语、5 个综合实践项目 |
+| 200 道测验 | 78 道章内题、78 道阶段题、32 道计算填空、12 道 Rust 纠错题 |
+
+项目验收不重复计入测验或实验。合成数据与简化模型不代表历史业绩或投资建议。市场规则和税费请按产品、账户和生效日期重新核对，章节末尾附参考资料。
+
+</details>
 
 ## 从哪里开始
 
@@ -14,9 +26,9 @@
 | --- | --- | --- |
 | 第一次接触交易 | [00A 交易所](https://wsafight.github.io/rust-quant-trading-book/lessons/00a-exchange-market-basics/) → 00B–00E → [01 盘口](https://wsafight.github.io/rust-quant-trading-book/lessons/01-order-book-impact/) | 正常盘口 60 手均价约 100.303；薄盘口只能买到 51 手 |
 | 看懂策略报告 | 06B–06C → 06 → 06D → 07 → 08C–09C → 19–19D | 区分毛收益、交易成本、最大回撤、样本外净收益 |
-| 研究策略与风险 | 10 → 17–18F → 19–20C → 21 | 设计做市、信号验证与组合权重，比较尾部损失 |
+| 研究策略与风险 | 10 → 17–18F → 19 → 19B–19D → 20 → 20C → 20B → 21 | 设计做市、信号验证与组合权重，比较尾部损失 |
 | 学 Rust（入门路线 A） | [R00 环境](https://wsafight.github.io/rust-quant-trading-book/rust/r00-getting-started/) → [R15–R22](https://wsafight.github.io/rust-quant-trading-book/rust/r15-market-data/)（日频研究闭环） | 写完 CSV 校验、回测、恢复日志与 24 日可复算报告 |
-| 学 Rust（进阶路线 B） | [R01 领域建模](https://wsafight.github.io/rust-quant-trading-book/rust/r01-domain-modeling/) → R02–R14（交易引擎内核） | 对账、拒单、处理乱序、重放 25 项实盘故障边界 |
+| 学 Rust（进阶路线 B） | [R01 领域建模](https://wsafight.github.io/rust-quant-trading-book/rust/r01-domain-modeling/) → R02–R14（交易引擎内核） | 对账、拒单、处理乱序、运行 25 项离线故障回归测试 |
 | 完成毕业项目 | [22 研究方案](https://wsafight.github.io/rust-quant-trading-book/lessons/22-research-hypothesis/) → 23–27，配合 R15–R22 | 导出 Markdown 报告，逐行核对 Rust JSONL 日志 |
 
 ## 五个综合实践项目
@@ -40,8 +52,7 @@
 
 - `⌘K` 或 `Ctrl+K` 检索双书、项目和术语。阶段测验按 8 个交易阶段和 6 个 Rust 篇章（含 Part 0 起步）切换。计算题按标注单位输入十进制数，百分数 `2%` 填 `2`。纠错题只比对指定代码片段，不在浏览器编译或执行输入。
 - [学习仪表盘](https://wsafight.github.io/rust-quant-trading-book/progress/)按已答题分别统计首答和最近正确率，未作答不记错。首答错误或最近答错的题保留在错题回顾。项目只记录是否通过，不保留参数、操作日志和报告；第 27 课的自由笔记也需自行下载。
-- 学习记录只写入当前浏览器的同源 `localStorage`。换设备或重置前先导出 JSON；导入时检查格式、版本和各类编号，预览后确认才**覆盖**两本书的记录和阅读位置，不合并。文件最大 256 KiB，不上传。主题偏好与揭晓计数不随备份迁移。
-- 第 25 课和双均线项目按路径在 `quant-reveals-v1` 共用本机揭晓次数。禁用存储时只在当前页面计数；首页重置会清除计数。数据公开，勾选是模拟登记，不是保密或防篡改机制。看过答案、原始数据或报告后再调参，只能称为探索。
+- 换设备或重置前先导出 JSON。导入会**覆盖双书记录**，不会合并。详见[备份与揭晓计数](docs/architecture.md#学习记录与备份)。
 
 ## 本地阅读与验证
 
@@ -103,4 +114,4 @@ cargo bench --locked --manifest-path code/Cargo.toml --no-run
 
 [项目与双书审查记录](docs/audit-2027-01-01.md)包含复现反例、修订提交、基准范围和未核实的外部项。
 
-提交新课程前请阅读[贡献指南](CONTRIBUTING.md)。本仓库暂未声明通用开源许可，公开可读不等于默认授予再分发或商用授权；代码、正文与外部资料的许可须分别确认。
+维护前请阅读[贡献指南](CONTRIBUTING.md)、[架构说明](docs/architecture.md)与[变更记录](CHANGELOG.md)。代码、正文和外部资料的使用边界见 [LICENSE](LICENSE)。

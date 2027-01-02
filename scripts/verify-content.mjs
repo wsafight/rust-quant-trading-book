@@ -260,7 +260,9 @@ const stats = [
   `${lessonFiles.length} 篇交易课`, `${labFiles.length} 个交互实验`, `${rustFiles.length} 章 Rust`,
   `${glossaryIds.size} 个术语`, `${questions.size} 道测验`, `${PROJECTS.length} 个综合实践项目`,
 ];
-if (!readme.includes(stats.join('、'))) errors.push(`README counts should be: ${stats.join('、')}`);
+for (const label of stats) {
+  if (!readme.includes(label)) errors.push(`Update README count: ${label}`);
+}
 for (const label of [`${numeric} 道计算填空`, `${patches} 道 Rust 纠错题`]) {
   if (!readme.includes(label)) errors.push(`Update exercise counts: ${label}`);
 }
