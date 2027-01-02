@@ -14,8 +14,13 @@ test('completed slider interactions skip storage reads but reset and quota error
   const { getItem, setItem } = proto;
   let reads = 0;
   try {
-    proto.getItem = function (key) { reads++; return getItem.call(this, key); };
-    proto.setItem = () => { throw Error('quota'); };
+    proto.getItem = function (key) {
+      reads++;
+      return getItem.call(this, key);
+    };
+    proto.setItem = () => {
+      throw Error('quota');
+    };
     complete();
     proto.setItem = setItem;
     complete();
@@ -37,7 +42,7 @@ test('a playback length change cancels the old timer without completing the new 
     playback = usePlayback(length);
     return null;
   }
-  const render = length => act(() => root.render(createElement(Probe, { length })));
+  const render = (length) => act(() => root.render(createElement(Probe, { length })));
   render(12);
   act(() => playback.togglePlay());
   assert.equal(playback.isPlaying, true);

@@ -44,10 +44,24 @@ const click = (label, parent = document) => {
 };
 function setInput(index, value, type = 'input') {
   const input = document.querySelectorAll(type)[index];
+  changeValue(input, value);
+}
+function slider(label) {
+  const matches = [...document.querySelectorAll('input[type="range"]')].filter((input) => {
+    const name = input.getAttribute('aria-label') || [...input.labels].map((el) => el.textContent).join(' ');
+    return name.includes(label);
+  });
+  assert.equal(matches.length, 1, `Expected one slider named ${label}`);
+  return matches[0];
+}
+function setSlider(label, value) {
+  changeValue(slider(label), value);
+}
+function changeValue(input, value) {
   act(() => {
     const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set;
     setter.call(input, String(value));
-    input.dispatchEvent(new window.Event(type === 'select' ? 'change' : 'input', { bubbles: true }));
+    input.dispatchEvent(new window.Event(input.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
   });
 }
 beforeEach(() => {
@@ -71,6 +85,8 @@ export {
   progress,
   root,
   setInput,
+  setSlider,
+  slider,
   text,
   window,
 };
