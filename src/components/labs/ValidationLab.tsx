@@ -1,3 +1,4 @@
+import { linearScale, linePath } from '../../lib/chart';
 import { useState } from 'react';
 import { markLabComplete } from '../../lib/progress';
 import { useReveals } from '../../lib/useReveals';
@@ -14,11 +15,11 @@ export default function ValidationLab() {
   const allVals = [...fixed.log.map((r) => r.equity), ...devPoints.map((r) => r.equity), 1000];
   const lo = Math.min(...allVals) - 2;
   const hi = Math.max(...allVals) + 2;
-  const toX = (idx: number) => 28 + (idx / 23) * 324;
-  const toY = (v: number) => 80 - ((v - lo) / Math.max(2, hi - lo)) * 64;
-  const devPath = devPoints.map((r, i) => `${i === 0 ? 'M' : 'L'} ${toX(i).toFixed(1)} ${toY(r.equity).toFixed(1)}`).join(' ');
-  const fixedDevPath = fixed.log.slice(0, 12).map((r, i) => `${i === 0 ? 'M' : 'L'} ${toX(i).toFixed(1)} ${toY(r.equity).toFixed(1)}`).join(' ');
-  const oosPath = fixed.log.slice(11).map((r, i) => `${i === 0 ? 'M' : 'L'} ${toX(i + 11).toFixed(1)} ${toY(r.equity).toFixed(1)}`).join(' ');
+  const toX = linearScale(0, 23, 28, 352);
+  const toY = linearScale(lo, hi, 80, 16, 2);
+  const devPath = linePath(devPoints, (r, i) => [toX(i), toY(r.equity)]);
+  const fixedDevPath = linePath(fixed.log.slice(0, 12), (r, i) => [toX(i), toY(r.equity)]);
+  const oosPath = linePath(fixed.log.slice(11), (r, i) => [toX(i + 11), toY(r.equity)]);
   const splitX = toX(11);
 
   return <section className="my-7 grid gap-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1621] p-5 sm:p-6 shadow-sm text-sm">

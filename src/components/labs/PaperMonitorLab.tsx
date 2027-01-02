@@ -1,3 +1,4 @@
+import { linearScale, linePath } from '../../lib/chart';
 import { useState } from 'react';
 import { useLabCompletion } from '../../lib/useLabCompletion';
 import { study } from '../../lib/trend';
@@ -14,10 +15,10 @@ export default function PaperMonitorLab() {
   const alarm = paper.log.find(row => row.drawdown * 100 >= limit);
   const extraFees = paper.fees - base.fees;
   const maxDdPct = Math.max(limit + 0.5, paper.maxDrawdown * 100 + 0.5, 4);
-  const toX = (i: number) => 30 + (i / (paper.log.length - 1)) * 330;
-  const toY = (ddPct: number) => 12 + (ddPct / maxDdPct) * 68;
-  const basePath = base.log.map((r, i) => `${i === 0 ? 'M' : 'L'} ${toX(i).toFixed(1)} ${toY(r.drawdown * 100).toFixed(1)}`).join(' ');
-  const paperPath = paper.log.map((r, i) => `${i === 0 ? 'M' : 'L'} ${toX(i).toFixed(1)} ${toY(r.drawdown * 100).toFixed(1)}`).join(' ');
+  const toX = linearScale(0, paper.log.length - 1, 30, 360);
+  const toY = linearScale(0, maxDdPct, 12, 80);
+  const basePath = linePath(base.log, (r, i) => [toX(i), toY(r.drawdown * 100)]);
+  const paperPath = linePath(paper.log, (r, i) => [toX(i), toY(r.drawdown * 100)]);
   const done = (touchedCost && touchedLimit) || limit >= 4;
 
   return <section className="my-7 grid gap-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1621] p-5 sm:p-6 shadow-sm text-sm">

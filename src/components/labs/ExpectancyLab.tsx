@@ -1,3 +1,4 @@
+import { linearScale } from '../../lib/chart';
 import StudyLab from '../ui/StudyLab';
 import { useLabCompletion } from '../../lib/useLabCompletion';
 
@@ -16,9 +17,8 @@ export default function ExpectancyLab() {
         const singleLossNet = -(b + c);
         const minE = -b - c;
         const maxE = 1 - c;
-        const span = Math.max(1, maxE - minE);
-        const toX = (p: number) => 28 + (p / 100) * 320;
-        const toY = (ev: number) => 76 - ((ev - minE) / span) * 62;
+        const toX = linearScale(0, 100, 28, 348);
+        const toY = linearScale(minE, maxE, 76, 14, 1);
         const zeroY = Math.max(12, Math.min(78, toY(0)));
         const breakX = threshold <= 1 ? toX(threshold * 100) : null;
         return (

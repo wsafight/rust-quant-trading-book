@@ -1,3 +1,4 @@
+import { linearScale, linePath as svgPath } from '../../lib/chart';
 import { useState } from 'react';
 import { useLabCompletion } from '../../lib/useLabCompletion';
 
@@ -27,13 +28,11 @@ export default function CallSpreadLab() {
   const padB = 30;
   const yMin = -10;
   const yMax = 10;
-  const toX = (s: number) => padL + ((s - S_MIN) / (S_MAX - S_MIN)) * (width - padL - padR);
-  const toY = (v: number) => padT + ((yMax - v) / (yMax - yMin)) * (height - padT - padB);
+  const toX = linearScale(S_MIN, S_MAX, padL, width - padR);
+  const toY = linearScale(yMin, yMax, height - padB, padT);
 
   const keySpots = [S_MIN, K1, K2, S_MAX];
-  const linePath = keySpots
-    .map((s, idx) => `${idx === 0 ? 'M' : 'L'} ${toX(s).toFixed(1)} ${toY(payoffAt(s)).toFixed(1)}`)
-    .join(' ');
+  const linePath = svgPath(keySpots, (s) => [toX(s), toY(payoffAt(s))]);
   const zeroY = toY(0);
 
   return (

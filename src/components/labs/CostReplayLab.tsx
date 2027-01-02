@@ -1,3 +1,4 @@
+import { linearScale, linePath } from '../../lib/chart';
 import { useState } from 'react';
 import { useLabCompletion } from '../../lib/useLabCompletion';
 import { study } from '../../lib/trend';
@@ -12,9 +13,9 @@ export default function CostReplayLab() {
   const row = devLog[day - 1];
   const minEq = Math.min(...devLog.map(r => r.equity), 992);
   const maxEq = Math.max(...devLog.map(r => r.equity), 1004);
-  const toX = (i: number) => 28 + (i / 11) * 330;
-  const toY = (v: number) => 76 - ((v - minEq) / Math.max(1, maxEq - minEq)) * 60;
-  const path = devLog.map((r, i) => `${i === 0 ? 'M' : 'L'} ${toX(i).toFixed(1)} ${toY(r.equity).toFixed(1)}`).join(' ');
+  const toX = linearScale(0, devLog.length - 1, 28, 358);
+  const toY = linearScale(minEq, maxEq, 76, 16, 1);
+  const path = linePath(devLog, (r, i) => [toX(i), toY(r.equity)]);
   const done = touchedDay && touchedBps;
 
   return <section className="my-7 grid gap-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1621] p-5 sm:p-6 shadow-sm text-sm">

@@ -1,3 +1,4 @@
+import { linearScale } from '../../lib/chart';
 import StudyLab from '../ui/StudyLab';
 import { useLabCompletion } from '../../lib/useLabCompletion';
 
@@ -19,7 +20,7 @@ export default function MeanIntervalLab() {
         const annIr = b > 0 ? (a / b) * Math.sqrt(12) : 0;
         const spansZero = Math.abs(a) <= band;
         const scale = Math.max(2.5, Math.abs(lo) + 0.3, Math.abs(hi) + 0.3);
-        const toX = (v: number) => 185 + (v / scale) * 155;
+        const toX = linearScale(-scale, scale, 30, 340);
         return (
           <>
             均值区间 [{lo.toFixed(2)}, {hi.toFixed(2)}] 个百分点 · {spansZero ? '包含零' : '不包含零'}（独立样本正态近似）

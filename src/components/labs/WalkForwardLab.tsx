@@ -1,3 +1,4 @@
+import { linearScale } from '../../lib/chart';
 import StudyLab from '../ui/StudyLab';
 import { useLabCompletion } from '../../lib/useLabCompletion';
 
@@ -13,7 +14,7 @@ export default function WalkForwardLab() {
         const trainEnd = Math.max(0, a - b - 1);
         const total = a + 4;
         const purgeText = b === 1 ? `排除第 ${a - 1} 日` : `排除 ${a - b}–${a - 1}`;
-        const toX = (d: number) => 16 + ((d - 1) / Math.max(1, total)) * 340;
+        const toX = linearScale(1, 1 + total, 16, 356, 1);
         const w = (days: number) => Math.max(0, (days / Math.max(1, total)) * 340);
         return (
           <>

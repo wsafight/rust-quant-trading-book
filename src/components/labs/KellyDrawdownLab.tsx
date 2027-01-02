@@ -1,3 +1,4 @@
+import { linearScale, linePath } from '../../lib/chart';
 import { useMemo, useState } from 'react';
 import { useLabCompletion } from '../../lib/useLabCompletion';
 
@@ -58,12 +59,9 @@ export default function KellyDrawdownLab() {
   const padB = 26;
   const minVal = Math.min(...sim.curve, 50);
   const maxVal = Math.max(...sim.curve, 150);
-  const xScale = (i: number) => padL + (i / (sim.curve.length - 1)) * (width - padL - padR);
-  const yScale = (v: number) =>
-    padT + ((maxVal - v) / Math.max(1, maxVal - minVal)) * (height - padT - padB);
-  const path = sim.curve
-    .map((v, i) => `${i === 0 ? 'M' : 'L'} ${xScale(i).toFixed(1)} ${yScale(v).toFixed(1)}`)
-    .join(' ');
+  const xScale = linearScale(0, sim.curve.length - 1, padL, width - padR);
+  const yScale = linearScale(minVal, maxVal, height - padB, padT);
+  const path = linePath(sim.curve, (v, i) => [xScale(i), yScale(v)]);
 
   const isOverLeveraged = sim.gCurrent < 0;
 

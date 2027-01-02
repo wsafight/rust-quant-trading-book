@@ -1,3 +1,4 @@
+import { linearScale } from '../../lib/chart';
 import StudyLab from '../ui/StudyLab';
 import { useLabCompletion } from '../../lib/useLabCompletion';
 
@@ -16,8 +17,8 @@ export default function ClassifierThresholdLab() {
         const threshold = ((b + c) / (1 + b)) * 100;
         const minE = -b - c;
         const maxE = 1 - c;
-        const toX = (prob: number) => 28 + (prob / 100) * 320;
-        const toY = (ev: number) => 76 - ((ev - minE) / Math.max(0.5, maxE - minE)) * 62;
+        const toX = linearScale(0, 100, 28, 348);
+        const toY = linearScale(minE, maxE, 76, 14, 0.5);
         const zeroY = Math.max(12, Math.min(78, toY(0)));
         return (
           <>

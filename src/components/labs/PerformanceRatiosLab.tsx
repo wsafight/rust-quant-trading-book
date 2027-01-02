@@ -1,3 +1,4 @@
+import { linearScale, linePath } from '../../lib/chart';
 import StudyLab from '../ui/StudyLab';
 import { useLabCompletion } from '../../lib/useLabCompletion';
 
@@ -48,9 +49,9 @@ export default function PerformanceRatiosLab() {
                 : '其余月无正收益，无法回本';
         const minNav = Math.min(...navs, 0.95);
         const maxNav = Math.max(...navs, 1.05);
-        const toX = (idx: number) => 24 + (idx / 12) * 332;
-        const toY = (v: number) => 76 - ((v - minNav) / Math.max(0.05, maxNav - minNav)) * 62;
-        const path = navs.map((v, idx) => `${idx === 0 ? 'M' : 'L'} ${toX(idx).toFixed(1)} ${toY(v).toFixed(1)}`).join(' ');
+        const toX = linearScale(0, navs.length - 1, 24, 356);
+        const toY = linearScale(minNav, maxNav, 76, 14, 0.05);
+        const path = linePath(navs, (v, idx) => [toX(idx), toY(v)]);
         return (
           <>
             全年 {(100 * total).toFixed(2)}% · 最大回撤 {(maxDd * 100).toFixed(2)}% · 回本：{recoveryText}

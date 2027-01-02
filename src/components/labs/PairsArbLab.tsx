@@ -1,3 +1,4 @@
+import { linearScale, linePath } from '../../lib/chart';
 import { useMemo, useState } from 'react';
 import { useLabCompletion } from '../../lib/useLabCompletion';
 
@@ -75,18 +76,15 @@ export default function PairsArbLab() {
 
   const zMin = -3.5;
   const zMax = Math.max(3.5, ...sim.zSeries);
-  const toY = (v: number) => 110 - ((v - zMin) / (zMax - zMin)) * 96;
-  const pathD = sim.zSeries
-    .map((v, i) => `${i === 0 ? 'M' : 'L'} ${(i / (sim.zSeries.length - 1)) * 460 + 10} ${toY(v).toFixed(1)}`)
-    .join(' ');
+  const toX = linearScale(0, sim.zSeries.length - 1, 10, 470);
+  const toY = linearScale(zMin, zMax, 110, 14);
+  const pathD = linePath(sim.zSeries, (v, i) => [toX(i), toY(v)]);
 
   const eqSeries = [0, ...sim.equity];
   const eqMin = Math.min(-100, ...eqSeries);
   const eqMax = Math.max(100, ...eqSeries);
-  const toEqY = (v: number) => 96 - ((v - eqMin) / Math.max(1, eqMax - eqMin)) * 82;
-  const eqPathD = eqSeries
-    .map((v, i) => `${i === 0 ? 'M' : 'L'} ${(i / (eqSeries.length - 1)) * 460 + 10} ${toEqY(v).toFixed(1)}`)
-    .join(' ');
+  const toEqY = linearScale(eqMin, eqMax, 96, 14, 1);
+  const eqPathD = linePath(eqSeries, (v, i) => [toX(i), toEqY(v)]);
 
   return (
     <div className="my-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1621] p-5 sm:p-6 shadow-sm">

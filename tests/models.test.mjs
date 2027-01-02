@@ -36,3 +36,12 @@ test('only literal completion calls and actual annotation IDs enter the progress
   );
   assert.deepEqual(card.annotations, [{ id: 'r01-ok' }]);
 });
+
+test('chart scales invert, keep flat series finite, and leave empty paths empty', async () => {
+  const { linearScale, linePath } = await import('../src/lib/chart.ts');
+  const y = linearScale(2, 4, 80, 10);
+  assert.equal(linearScale(1, 1, 0, 100)(1), 50);
+  assert.equal(linearScale(1, 1, 80, 0, 2)(1), 80);
+  assert.equal(linePath([], () => [0, 0]), '');
+  assert.equal(linePath([2, 3, 4], (v, i) => [i, y(v)]), 'M 0.0 80.0 L 1.0 45.0 L 2.0 10.0');
+});

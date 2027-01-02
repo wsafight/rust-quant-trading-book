@@ -1,3 +1,4 @@
+import { linearScale } from '../../lib/chart';
 import StudyLab from '../ui/StudyLab';
 import { useLabCompletion } from '../../lib/useLabCompletion';
 
@@ -17,8 +18,8 @@ export default function MovingAverageLab() {
         const delta = target - b;
         const lo = Math.min(...closes, fast, slow) - 2;
         const hi = Math.max(...closes, fast, slow) + 2;
-        const toX = (i: number) => 36 + i * 76;
-        const toY = (v: number) => 76 - ((v - lo) / Math.max(2, hi - lo)) * 60;
+        const toX = linearScale(0, 4, 36, 340);
+        const toY = linearScale(lo, hi, 76, 16, 2);
         const pts = closes.map((v, i) => `${toX(i)},${toY(v).toFixed(1)}`).join(' ');
         return (
           <>

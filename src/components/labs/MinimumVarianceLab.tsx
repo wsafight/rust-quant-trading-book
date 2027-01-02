@@ -1,3 +1,4 @@
+import { linearScale, linePath } from '../../lib/chart';
 import StudyLab from '../ui/StudyLab';
 import { useLabCompletion } from '../../lib/useLabCompletion';
 
@@ -23,9 +24,9 @@ export default function MinimumVarianceLab() {
         });
         const minV = Math.min(...pts.map(p => p.vol));
         const maxV = Math.max(...pts.map(p => p.vol), minV + 1);
-        const toX = (wa: number) => 30 + wa * 310;
-        const toY = (vol: number) => 76 - ((vol - minV) / Math.max(0.5, maxV - minV)) * 60;
-        const path = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${toX(p.wa).toFixed(1)} ${toY(p.vol).toFixed(1)}`).join(' ');
+        const toX = linearScale(0, 1, 30, 340);
+        const toY = linearScale(minV, maxV, 76, 16, 0.5);
+        const path = linePath(pts, (p) => [toX(p.wa), toY(p.vol)]);
         return (
           <>
             A 无约束 {(w * 100).toFixed(2)}% · 只做多 {(wLong * 100).toFixed(2)}%（组合波动 {portVol(wLong).toFixed(2)}%） · 逆波动率 {(wInv * 100).toFixed(2)}%（组合波动 {portVol(wInv).toFixed(2)}%）
