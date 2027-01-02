@@ -9,19 +9,17 @@ export const GET: APIRoute = ({ site }) => {
   const paths = [
     '/',
     '/rust/',
-    '/review/',
-    '/progress/',
     '/projects/',
     ...PROJECTS.map(p => `/projects/${p.id}/`),
     ...CURRICULUM.map((lesson) => `/lessons/${lesson.slug}/`),
     ...RUST_CURRICULUM.map((chapter) => `/rust/${chapter.slug}/`),
   ];
 
-  const lastmod = new Date().toISOString().slice(0, 10);
+  // Build time is not the last significant change to each page. Omit this optional field.
   const urls = paths
     .map((path) => {
       const loc = new URL(withBase(path), origin).toString();
-      return `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n  </url>`;
+      return `  <url>\n    <loc>${loc}</loc>\n  </url>`;
     })
     .join('\n');
 

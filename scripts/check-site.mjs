@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import assert from 'node:assert/strict';
 
@@ -29,6 +29,10 @@ for (const file of readdirSync('dist', { recursive: true }).filter(file => file.
     assert.doesNotMatch(prose.textContent, /\*\*|\$(?:O\(|2\^)/, `Unrendered MDX markup in ${file}`);
     const mainId = file.startsWith('lessons/') ? 'lesson-main' : 'rust-main';
     assert.equal(skipTarget, mainId, `Skip link should target ${mainId} in ${file}`);
+  }
+  assert.equal(document.querySelector('link[rel="sitemap"]')?.getAttribute('href'), `${base}/sitemap.xml`);
+  if (['progress/index.html', 'review/index.html'].includes(file)) {
+    assert.match(document.querySelector('meta[name="robots"]')?.content || '', /noindex/);
   }
   const canonical = document.querySelector('link[rel="canonical"]');
   if (canonical) {
@@ -81,13 +85,16 @@ for (const file of readdirSync('dist', { recursive: true }).filter(file => file.
   window.close();
 }
 assert.ok(projects.size >= 5, 'Missing project entries');
+assert.equal(existsSync('dist/robots.txt'), !base);
+if (!base) assert.match(readFileSync('dist/robots.txt', 'utf8'), /Sitemap: https:\/\/[^/]+\/sitemap\.xml/);
 const sitemap = readFileSync('dist/sitemap.xml', 'utf8');
 for (const loc of [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])) {
   assert.ok(new URL(loc).pathname.endsWith('/'), `Sitemap entry missing trailing slash: ${loc}`);
 }
 for (const path of ['review', 'progress', 'projects', ...Array.from(projects, id => `projects/${id}`)]) {
   assert.ok(pages.has(`${base}/${path}`), `Missing route: ${path}`);
-  assert.ok(sitemap.includes(`${base}/${path}/</loc>`), `Missing trailing-slash sitemap entry: ${path}`);
+  const publicPage = !['progress', 'review'].includes(path);
+  assert.equal(sitemap.includes(`${base}/${path}/</loc>`), publicPage, `Unexpected sitemap coverage: ${path}`);
 }
 for (const [file, link] of links) {
   const ids = pages.get(link.pathname.replace(/\/$/, ''));

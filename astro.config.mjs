@@ -13,7 +13,19 @@ export default defineConfig({
   site: 'https://wsafight.github.io',
   base: process.env.SITE_BASE || '/',
   trailingSlash: 'always',
-  integrations: [contentIndex(), mdx(), react()],
+  integrations: [
+    contentIndex(), mdx(), react(),
+    {
+      name: 'root-robots',
+      hooks: {
+        'astro:config:setup'({ config, injectRoute }) {
+          if (config.base === '/') {
+            injectRoute({ pattern: '/robots.txt', entrypoint: './src/endpoints/robots.txt.ts' });
+          }
+        },
+      },
+    },
+  ],
   markdown: {
     shikiConfig: {
       themes: {

@@ -6,6 +6,7 @@ interface Props {
   title: string;
   description?: string;
   skipTo?: string;
+  noindex?: boolean;
 }
 
 const { title, description = '在线阅读《零基础量化交易交互指南》和《Rust 量化系统代码实战》', skipTo } = Astro.props;
@@ -20,6 +21,8 @@ const fullTitle = `${title} · QuantLab`;
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
+    {Astro.props.noindex && <meta name="robots" content="noindex,follow" />}
+    <link rel="sitemap" type="application/xml" href={withBase('/sitemap.xml')} />
     <meta name="theme-color" content="#0b1017" />
     {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
     <meta property="og:type" content="website" />

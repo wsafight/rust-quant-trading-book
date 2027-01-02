@@ -8,7 +8,7 @@ import { withBase } from '../lib/url';
 const items = Object.values(EXERCISES);
 const numeric = items.filter(item => 'answer' in item).length;
 ---
-<BaseLayout title="双书阶段测验与错题回顾" skipTo="main-content">
+<BaseLayout noindex title="双书阶段测验与错题回顾" skipTo="main-content">
   <SiteHeader section="阶段测验与错题回顾" />
   <main id="main-content" tabindex="-1" class="mx-auto max-w-3xl px-5 py-10 text-slate-900 dark:text-slate-100">
     <StudyNav books />
