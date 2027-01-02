@@ -1,12 +1,12 @@
-import { useMemo, useState, useEffect } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useMemo, useState } from 'react';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 export default function InventorySkewLab() {
   const [inventory, setInventory] = useState(2); // -20 .. +20 (starts non-crossing at q=+2; enters inside ask at q=+4; crosses market bid 99.95 at q >= +5)
   const [sigma, setSigma] = useState(0.6); // volatility
   const [gamma, setGamma] = useState(0.15); // risk aversion
   const [baseHalfSpread, setBaseHalfSpread] = useState(0.15);
-  const [touched, setTouched] = useState(false);
+  const touch = useLabCompletion('lab-inventory-skew');
 
   const mid = 100.0;
   const marketBid = 99.95;
@@ -28,10 +28,6 @@ export default function InventorySkewLab() {
 
     return { skew, reservationPrice, dynamicHalfSpread, bid, ask, askCrossesBid, bidCrossesAsk };
   }, [inventory, sigma, gamma, baseHalfSpread]);
-
-  useEffect(() => {
-    if (touched) markLabComplete('lab-inventory-skew');
-  }, [touched]);
 
   // Dynamically scale axis around Mid and active Bid/Ask so extreme inventory never piles labels at 2% edge
   const span = Math.max(2.0, Math.abs(quote.bid - mid) + 0.6, Math.abs(quote.ask - mid) + 0.6);
@@ -60,28 +56,28 @@ export default function InventorySkewLab() {
               <span className="text-slate-500">当前库存 (q)</span>
               <span className="font-mono font-bold text-slate-900 dark:text-white">{inventory > 0 ? `+${inventory}` : inventory} 手</span>
             </div>
-            <input type="range" min={-20} max={20} step={1} value={inventory} onChange={(e) => { setInventory(Number(e.target.value)); setTouched(true); }} className="w-full accent-emerald-500" />
+            <input type="range" min={-20} max={20} step={1} value={inventory} onChange={(e) => { setInventory(Number(e.target.value)); touch(); }} className="w-full accent-emerald-500" />
           </label>
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
               <span className="text-slate-500">价格波动率 σ (元/√时间)</span>
               <span className="font-mono font-bold text-amber-500">{sigma.toFixed(2)}</span>
             </div>
-            <input type="range" min={0.2} max={1.5} step={0.05} value={sigma} onChange={(e) => { setSigma(Number(e.target.value)); setTouched(true); }} className="w-full accent-amber-500" />
+            <input type="range" min={0.2} max={1.5} step={0.05} value={sigma} onChange={(e) => { setSigma(Number(e.target.value)); touch(); }} className="w-full accent-amber-500" />
           </label>
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
               <span className="text-slate-500">风险厌恶系数 (γ)</span>
               <span className="font-mono font-bold text-violet-500">{gamma.toFixed(2)}</span>
             </div>
-            <input type="range" min={0.05} max={1.0} step={0.05} value={gamma} onChange={(e) => { setGamma(Number(e.target.value)); setTouched(true); }} className="w-full accent-violet-500" />
+            <input type="range" min={0.05} max={1.0} step={0.05} value={gamma} onChange={(e) => { setGamma(Number(e.target.value)); touch(); }} className="w-full accent-violet-500" />
           </label>
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
               <span className="text-slate-500">基础半价差</span>
               <span className="font-mono font-bold text-sky-500">{baseHalfSpread.toFixed(2)} 元</span>
             </div>
-            <input type="range" min={0.05} max={0.5} step={0.05} value={baseHalfSpread} onChange={(e) => { setBaseHalfSpread(Number(e.target.value)); setTouched(true); }} className="w-full accent-sky-500" />
+            <input type="range" min={0.05} max={0.5} step={0.05} value={baseHalfSpread} onChange={(e) => { setBaseHalfSpread(Number(e.target.value)); touch(); }} className="w-full accent-sky-500" />
           </label>
         </div>
 

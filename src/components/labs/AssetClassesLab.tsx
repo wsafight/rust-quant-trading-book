@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 interface Scenario {
   id: string;
@@ -103,7 +103,7 @@ export default function AssetClassesLab() {
   const [indexW, setIndexW] = useState(30);
   const [levW, setLevW] = useState(0);
 
-  const touch = () => markLabComplete('00c-asset-classes');
+  const touch = useLabCompletion('00c-asset-classes');
   const scenario = SCENARIOS.find((s) => s.id === scenarioId) ?? SCENARIOS[0];
 
   const applyPreset = (p: Preset) => {

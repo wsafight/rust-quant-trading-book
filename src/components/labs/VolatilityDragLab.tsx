@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 export default function VolatilityDragLab() {
   const [tab, setTab] = useState<'lev-etf' | 'futures-roll'>('lev-etf');
@@ -7,7 +7,7 @@ export default function VolatilityDragLab() {
   const [days, setDays] = useState<number>(120);
   const [monthlyRollPct, setMonthlyRollPct] = useState<number>(1.5); // + = contango cost, - = backwardation yield
 
-  const touch = () => markLabComplete('05b-volatility-drag');
+  const touch = useLabCompletion('05b-volatility-drag');
 
   const levSim = useMemo(() => {
     const up = dailySwing / 100;

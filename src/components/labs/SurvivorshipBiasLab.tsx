@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 const YEARS = ['2016', '2017', '2018', '2019', '2020', '2021', '2022', '2023', '2024', '2025'];
 // Synthetic annual returns; scenario boosts illustrate bias, not empirical estimates.
@@ -10,7 +10,7 @@ export default function SurvivorshipBiasLab() {
   const [lookaheadConstituents, setLookaheadConstituents] = useState<boolean>(false);
   const [badAdjMethod, setBadAdjMethod] = useState<boolean>(false);
 
-  const touch = () => markLabComplete('08b-survivorship-bias');
+  const touch = useLabCompletion('08b-survivorship-bias');
 
   const sim = useMemo(() => {
     const cleanNav: number[] = [100];

@@ -1,5 +1,5 @@
-import { useMemo, useState, useEffect } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useMemo, useState } from 'react';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 export default function PerpetualFundingLab() {
   const [direction, setDirection] = useState<'long' | 'short'>('long');
@@ -7,7 +7,7 @@ export default function PerpetualFundingLab() {
   const [markPrice, setMarkPrice] = useState(60000);
   const [fundingBps8h, setFundingBps8h] = useState(3.0); // 0.030% per 8h (matches lesson arithmetic); negative means shorts pay longs
   const [holdDays, setHoldDays] = useState(14);
-  const [touched, setTouched] = useState(false);
+  const touch = useLabCompletion('lab-perpetual-funding');
 
   const entryPrice = 60000;
   const initialMargin = 10000; // $10,000 collateral
@@ -46,10 +46,6 @@ export default function PerpetualFundingLab() {
     };
   }, [direction, leverage, markPrice, fundingBps8h, holdDays]);
 
-  useEffect(() => {
-    if (touched) markLabComplete('lab-perpetual-funding');
-  }, [touched]);
-
   return (
     <div className="my-8 rounded-2xl border border-sky-500/30 bg-white dark:bg-[#0e1520] shadow-lg overflow-hidden">
       <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-900/90 flex flex-wrap items-center justify-between gap-2">
@@ -63,14 +59,14 @@ export default function PerpetualFundingLab() {
           <div className="flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden text-[11px] font-semibold">
             <button
               type="button"
-              onClick={() => { setDirection('long'); setTouched(true); }}
+              onClick={() => { setDirection('long'); touch(); }}
               className={`px-2.5 py-1 cursor-pointer ${direction === 'long' ? 'bg-emerald-600 text-white' : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300'}`}
             >
               做多 Long
             </button>
             <button
               type="button"
-              onClick={() => { setDirection('short'); setTouched(true); }}
+              onClick={() => { setDirection('short'); touch(); }}
               className={`px-2.5 py-1 cursor-pointer ${direction === 'short' ? 'bg-rose-600 text-white' : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300'}`}
             >
               做空 Short
@@ -89,14 +85,14 @@ export default function PerpetualFundingLab() {
               <span className="text-slate-500">杠杆倍数</span>
               <span className="font-mono font-bold text-amber-500">{leverage}x</span>
             </div>
-            <input type="range" min={1} max={50} step={1} value={leverage} onChange={(e) => { setLeverage(Number(e.target.value)); setTouched(true); }} className="w-full accent-amber-500" />
+            <input type="range" min={1} max={50} step={1} value={leverage} onChange={(e) => { setLeverage(Number(e.target.value)); touch(); }} className="w-full accent-amber-500" />
           </label>
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
               <span className="text-slate-500">当前标记价格</span>
               <span className="font-mono font-bold text-slate-900 dark:text-white">${markPrice}</span>
             </div>
-            <input type="range" min={52000} max={68000} step={200} value={markPrice} onChange={(e) => { setMarkPrice(Number(e.target.value)); setTouched(true); }} className="w-full accent-sky-500" />
+            <input type="range" min={52000} max={68000} step={200} value={markPrice} onChange={(e) => { setMarkPrice(Number(e.target.value)); touch(); }} className="w-full accent-sky-500" />
           </label>
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
@@ -105,14 +101,14 @@ export default function PerpetualFundingLab() {
                 {fundingBps8h > 0 ? '+' : ''}{fundingBps8h.toFixed(1)} bps
               </span>
             </div>
-            <input type="range" min={-10} max={10} step={0.5} value={fundingBps8h} onChange={(e) => { setFundingBps8h(Number(e.target.value)); setTouched(true); }} className="w-full accent-rose-500" />
+            <input type="range" min={-10} max={10} step={0.5} value={fundingBps8h} onChange={(e) => { setFundingBps8h(Number(e.target.value)); touch(); }} className="w-full accent-rose-500" />
           </label>
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
               <span className="text-slate-500">持仓天数</span>
               <span className="font-mono font-bold text-slate-900 dark:text-white">{holdDays} 天</span>
             </div>
-            <input type="range" min={1} max={90} step={1} value={holdDays} onChange={(e) => { setHoldDays(Number(e.target.value)); setTouched(true); }} className="w-full accent-emerald-500" />
+            <input type="range" min={1} max={90} step={1} value={holdDays} onChange={(e) => { setHoldDays(Number(e.target.value)); touch(); }} className="w-full accent-emerald-500" />
           </label>
         </div>
 

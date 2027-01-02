@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 const PRINCIPAL = 100_000;
 
@@ -21,7 +21,7 @@ export default function MarketRulesLab() {
   const [stopLossPct, setStopLossPct] = useState<number>(5);
   const [dailyRoundTrips, setDailyRoundTrips] = useState<number>(4);
 
-  const touch = () => markLabComplete('00e-market-rules');
+  const touch = useLabCompletion('00e-market-rules');
 
   const outcomes = useMemo<MarketOutcome[]>(() => {
     if (scenario === 'crash') {

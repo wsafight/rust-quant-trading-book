@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 export default function TradingBasicsLab() {
   const [principal, setPrincipal] = useState(10000);
@@ -33,7 +33,7 @@ export default function TradingBasicsLab() {
     };
   }, [principal, leverage, direction, priceMovePct, feeBps]);
 
-  const touch = () => markLabComplete('00b-trading-basics');
+  const touch = useLabCompletion('00b-trading-basics');
 
   return (
     <div className="my-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1621] p-5 sm:p-6 shadow-sm space-y-5">

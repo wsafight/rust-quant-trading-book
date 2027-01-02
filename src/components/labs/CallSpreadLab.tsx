@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 const K1 = 100;
 const K2 = 110;
@@ -10,7 +10,7 @@ export default function CallSpreadLab() {
   const [spot, setSpot] = useState(106);
   const [netDebit, setNetDebit] = useState(3);
 
-  const touch = () => markLabComplete('20c-vertical-call-spread');
+  const touch = useLabCompletion('20c-vertical-call-spread');
   const payoffAt = (s: number) => Math.max(0, s - K1) - Math.max(0, s - K2) - netDebit;
 
   const pnl = payoffAt(spot);

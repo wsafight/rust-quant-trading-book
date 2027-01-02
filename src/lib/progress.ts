@@ -121,15 +121,14 @@ export function toggleRustChapterComplete(slug: string): LearningProgress {
   return next;
 }
 
-export function markLabComplete(labId: string): LearningProgress {
+export function markLabComplete(labId: string): boolean {
   const current = loadProgress();
-  if (current.completedLabs.includes(labId)) return current;
+  if (current.completedLabs.includes(labId)) return true;
   const next = {
     ...current,
     completedLabs: [...current.completedLabs, labId],
   };
-  saveProgress(next);
-  return next;
+  return saveProgress(next);
 }
 
 export function markTermExplored(termId: string): LearningProgress {

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 import { study } from '../../lib/trend';
 
 export default function PaperMonitorLab() {
+  const complete = useLabCompletion('project-26');
   const [cost, setCost] = useState(35);
   const [limit, setLimit] = useState(2.1);
   const [touchedCost, setTouchedCost] = useState(false);
@@ -28,9 +29,9 @@ export default function PaperMonitorLab() {
     </div>
     <div className="grid gap-4 sm:grid-cols-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 p-4">
       <label className="text-xs">执行成本 {cost} bps {touchedCost && '✓'}<input type="range" className="mt-2 w-full accent-teal-600 cursor-pointer" min="10" max="60" value={cost}
-        onChange={e => { setCost(+e.target.value); setTouchedCost(true); if (touchedLimit) markLabComplete('project-26'); }} /></label>
+        onChange={e => { setCost(+e.target.value); setTouchedCost(true); if (touchedLimit) complete(); }} /></label>
       <label className="text-xs">回撤阈值 {limit.toFixed(1)}% {touchedLimit && '✓'}<input type="range" className="mt-2 w-full accent-rose-500 cursor-pointer" min="0.5" max="5" step="0.1" value={limit}
-        onChange={e => { const v = +e.target.value; setLimit(v); setTouchedLimit(true); if (touchedCost || v >= 4) markLabComplete('project-26'); }} /></label>
+        onChange={e => { const v = +e.target.value; setLimit(v); setTouchedLimit(true); if (touchedCost || v >= 4) complete(); }} /></label>
     </div>
     <output className="rounded-xl border border-teal-500/25 bg-teal-500/8 p-4 tabular-nums leading-7">
       基准账本（10 bps）期末 {base.end.toFixed(3)}（{baseAlarm ? `第 ${baseAlarm.day} 日触线` : '未触线'}）｜ 当前账本（{cost} bps）期末 {paper.end.toFixed(3)}（权益差 = 617 × {cost - 10} bps = {extraFees.toFixed(4)}）

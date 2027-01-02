@@ -1,9 +1,10 @@
 import StudyLab from '../ui/StudyLab';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 export default function MovingAverageLab() {
+  const complete = useLabCompletion('08c-moving-average-signal');
   return (
-    <StudyLab title="快慢线决策台（前 4 日收盘固定：100、99、98、101）" onComplete={() => markLabComplete('08c-moving-average-signal')}
+    <StudyLab title="快慢线决策台（前 4 日收盘固定：100、99、98、101）" onComplete={complete}
       controls={[
         ['第五日收盘', 90, 115, 104],
         ['现有持仓 (手)', 0, 1, 0],

@@ -7,7 +7,7 @@ export function labIds(text) {
     if (
       ts.isCallExpression(node) &&
       ts.isIdentifier(node.expression) &&
-      node.expression.text === 'markLabComplete'
+      ['markLabComplete', 'useLabCompletion'].includes(node.expression.text)
     ) {
       const [id] = node.arguments;
       if (!id || !ts.isStringLiteral(id) || !id.text.trim())

@@ -1,5 +1,5 @@
-import { useMemo, useState, useEffect } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useMemo, useState } from 'react';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 // Acklam's rational approximation for the inverse standard normal CDF.
 function invNorm(p: number): number {
@@ -38,7 +38,7 @@ export default function OverfittingLab() {
   const [trials, setTrials] = useState(100);
   const [trueEdge, setTrueEdge] = useState(0.2); // true underlying Sharpe
   const [regime, setRegime] = useState<'island' | 'plateau'>('island');
-  const [touched, setTouched] = useState(false);
+  const touch = useLabCompletion('lab-overfitting');
 
   const metrics = useMemo(() => {
     const expectedMaxZ = expectedMaxNormal(trials);
@@ -75,10 +75,6 @@ export default function OverfittingLab() {
     return { isBestSharpe, oosSharpe, falseDiscoveryRisk, grid };
   }, [trials, trueEdge, regime]);
 
-  useEffect(() => {
-    if (touched) markLabComplete('lab-overfitting');
-  }, [touched]);
-
   return (
     <div className="my-8 rounded-2xl border border-violet-500/30 bg-white dark:bg-[#0e1520] shadow-lg overflow-hidden">
       <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-900/90 flex flex-wrap items-center justify-between gap-2">
@@ -91,14 +87,14 @@ export default function OverfittingLab() {
         <div className="flex gap-1.5 text-xs">
           <button
             type="button"
-            onClick={() => { setRegime('island'); setTouched(true); }}
+            onClick={() => { setRegime('island'); touch(); }}
             className={`rounded-lg px-2.5 py-1 font-medium cursor-pointer ${regime === 'island' ? 'bg-rose-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}
           >
             参数孤岛（过拟合）
           </button>
           <button
             type="button"
-            onClick={() => { setRegime('plateau'); setTouched(true); }}
+            onClick={() => { setRegime('plateau'); touch(); }}
             className={`rounded-lg px-2.5 py-1 font-medium cursor-pointer ${regime === 'plateau' ? 'bg-emerald-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}
           >
             参数高原（稳健）
@@ -113,7 +109,7 @@ export default function OverfittingLab() {
               <span className="text-slate-500">网格调参尝试次数 (N Trials)</span>
               <span className="font-mono font-bold text-violet-500">{trials} 组参数</span>
             </div>
-            <input type="range" min={1} max={500} step={1} value={trials} onChange={(e) => { setTrials(Number(e.target.value)); setTouched(true); }} className="w-full accent-violet-500" />
+            <input type="range" min={1} max={500} step={1} value={trials} onChange={(e) => { setTrials(Number(e.target.value)); touch(); }} className="w-full accent-violet-500" />
           </label>
 
           <label className="block">
@@ -121,7 +117,7 @@ export default function OverfittingLab() {
               <span className="text-slate-500">策略真实 Alpha（底噪之上）</span>
               <span className="font-mono font-bold text-emerald-500">Sharpe {trueEdge.toFixed(2)}</span>
             </div>
-            <input type="range" min={0} max={1.5} step={0.1} value={trueEdge} onChange={(e) => { setTrueEdge(Number(e.target.value)); setTouched(true); }} className="w-full accent-emerald-500" />
+            <input type="range" min={0} max={1.5} step={0.1} value={trueEdge} onChange={(e) => { setTrueEdge(Number(e.target.value)); touch(); }} className="w-full accent-emerald-500" />
           </label>
 
           <div className="grid grid-cols-3 gap-2.5 font-mono">

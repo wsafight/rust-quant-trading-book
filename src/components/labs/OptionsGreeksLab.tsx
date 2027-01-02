@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 function normPdf(x: number): number {
   return Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
@@ -21,7 +21,7 @@ export default function OptionsGreeksLab() {
   const [daysToExpiry, setDaysToExpiry] = useState(14);
   const [shortPosition, setShortPosition] = useState(true);
 
-  const touch = () => markLabComplete('lab-20-options-greeks');
+  const touch = useLabCompletion('lab-20-options-greeks');
 
   const bs = useMemo(() => {
     const t = Math.max(0.5, daysToExpiry) / 365;

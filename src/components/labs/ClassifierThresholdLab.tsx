@@ -1,9 +1,10 @@
 import StudyLab from '../ui/StudyLab';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 export default function ClassifierThresholdLab() {
+  const complete = useLabCompletion('18f-classifier-threshold');
   return (
-    <StudyLab title="分类决策阈值（固定判对盈利 1 元）" onComplete={() => markLabComplete('18f-classifier-threshold')}
+    <StudyLab title="分类决策阈值（固定判对盈利 1 元）" onComplete={complete}
       controls={[
         ['校准后胜率 (%)', 0, 100, 65],
         ['错判损失 (元)', 0.5, 5, 2, 0.5],

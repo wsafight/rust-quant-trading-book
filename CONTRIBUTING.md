@@ -4,7 +4,7 @@
 
 1. 在 `src/content/lessons` 或 `src/content/rust-chapters` 添加 MDX；在 `scripts/content-order.mjs` 登记阅读顺序、slug 和必要的发布/关联属性。标题、摘要、时长及关联目标等仅在 MDX frontmatter 维护。`pnpm generate` 可单独重建被忽略的 `src/data/generated/`，不要手改生成文件。`slug` 对应文件名，既有课程不要无故更改链接或进度 ID。
 2. 用已有场景提出问题，标清输入、单位、费用、时点和适用范围。至少提供一个读者可手算的例子和一个反例。合成值不要标作实盘；规则写明适用品种、资料日期和官方入口。参考文献在 `ReadingNotes.astro` 维护。
-3. 主书每课挂载一个同名导入的 `*Lab.tsx`，仅在完成指定任务后调用唯一的 `markLabComplete('固定ID')`。初次加载、重置和默认参数不应自动完成。复用滑块练习可使用 `StudyLab`。
+3. 主书每课挂载一个同名导入的 `*Lab.tsx`，通过 `useLabCompletion('固定ID')` 获得回调，仅在完成指定任务后调用。多步骤状态机也可在终点调用 `markLabComplete('固定ID')`。初次加载、重置和默认参数不应自动完成。复用滑块练习可使用 `StudyLab`。
 4. Rust 章节每个 `AnnotatedCode` 使用静态模板字符串。按章拼接所有卡片后必须能编译。说明与完整工程的区别，列出本地命令、源码和验证目标。关键不变量可在 `tests/snippets/rXX.rs` 增加同模块测试。
 5. 章内 `PredictQuiz` 的 `quizId` 使用章节编号；`correctIndex` 指向原始选项。展示顺序会重新排列，解析不要写死选项字母。另给 `src/data/review.ts` 增加一道不同的阶段题。
 6. 同步术语、相关章节标题和 README 统计。修改实验参数时，在 `tests/labs.test.mjs`、`tests/study.test.mjs` 或 `tests/projects.test.mjs` 断言正文示例结果，检查未成交、无效输入和边界情况。

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 import { study } from '../../lib/trend';
 
 export default function CostReplayLab() {
+  const complete = useLabCompletion('project-24');
   const [day, setDay] = useState(6);
   const [bps, setBps] = useState(10);
   const [touchedDay, setTouchedDay] = useState(false);
@@ -25,9 +26,9 @@ export default function CostReplayLab() {
     </div>
     <div className="grid gap-4 sm:grid-cols-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 p-4">
       <label className="text-xs">交易日 {day} {touchedDay && '✓'}<input type="range" className="mt-2 w-full accent-teal-600 cursor-pointer" min="1" max="12" value={day}
-        onChange={e => { const v = +e.target.value; setDay(v); setTouchedDay(true); if (touchedBps || (v >= 10 && !bps)) markLabComplete('project-24'); }} /></label>
+        onChange={e => { const v = +e.target.value; setDay(v); setTouchedDay(true); if (touchedBps || (v >= 10 && !bps)) complete(); }} /></label>
       <label className="text-xs">单边费用 {bps} bps {touchedBps && '✓'}<input type="range" min="0" max="30" className="mt-2 w-full accent-teal-600 cursor-pointer" value={bps}
-        onChange={e => { const v = +e.target.value; setBps(v); setTouchedBps(true); if (touchedDay || (day >= 10 && !v)) markLabComplete('project-24'); }} /></label>
+        onChange={e => { const v = +e.target.value; setBps(v); setTouchedBps(true); if (touchedDay || (day >= 10 && !v)) complete(); }} /></label>
     </div>
     <output className="rounded-xl border border-teal-500/25 bg-teal-500/8 p-4 tabular-nums leading-7">
       收盘 {row.close} · {row.change > 0 ? '买入' : row.change < 0 ? '卖出' : '无交易'} · 持仓 {row.held} 手（市值 {row.held * row.close}）

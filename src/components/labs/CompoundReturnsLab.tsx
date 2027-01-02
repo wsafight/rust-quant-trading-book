@@ -1,7 +1,8 @@
 import { useId, useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 export default function CompoundReturnsLab() {
+  const complete = useLabCompletion('06b-compound-returns');
   const id = useId();
   const [a, setA] = useState(10);
   const [b, setB] = useState(-10);
@@ -9,7 +10,7 @@ export default function CompoundReturnsLab() {
   const [changedB, setChangedB] = useState(false);
 
   const checkDone = (na: boolean, nb: boolean) => {
-    if (na && nb) markLabComplete('06b-compound-returns');
+    if (na && nb) complete();
   };
 
   const applyPreset = (pa: number, pb: number) => {
@@ -17,7 +18,7 @@ export default function CompoundReturnsLab() {
     setB(pb);
     setChangedA(true);
     setChangedB(true);
-    markLabComplete('06b-compound-returns');
+    complete();
   };
 
   const arith = a + b;

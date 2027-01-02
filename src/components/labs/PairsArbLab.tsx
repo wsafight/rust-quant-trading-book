@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 export default function PairsArbLab() {
   const [entryZ, setEntryZ] = useState(2.0);
@@ -7,7 +7,7 @@ export default function PairsArbLab() {
   const [regimeBreak, setRegimeBreak] = useState(false);
   const [leggingFail, setLeggingFail] = useState(false);
 
-  const touch = () => markLabComplete('lab-18-pairs-arb');
+  const touch = useLabCompletion('lab-18-pairs-arb');
 
   const sim = useMemo(() => {
     // Deterministic 40-step spread path (mean-reverting normally, structural drift if regimeBreak)

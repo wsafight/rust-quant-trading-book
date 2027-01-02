@@ -1,9 +1,10 @@
 import StudyLab from '../ui/StudyLab';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 export default function TurnoverLab() {
+  const complete = useLabCompletion('08d-execution-costs');
   return (
-    <StudyLab title="换手与成本预算（注：绝对换手 > 200% 对应单调仓周期内多次来回交易或带杠杆账户）" onComplete={() => markLabComplete('08d-execution-costs')}
+    <StudyLab title="换手与成本预算（注：绝对换手 > 200% 对应单调仓周期内多次来回交易或带杠杆账户）" onComplete={complete}
       controls={[
         ['单期毛优势 (bps)', -5, 30, 8],
         ['绝对换手 (%)', 0, 300, 40, 5],

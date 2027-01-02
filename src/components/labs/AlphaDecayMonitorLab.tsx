@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 type LiveCase = 'normal-dip' | 'slippage-drift' | 'regime-shift' | 'alpha-dead';
 
@@ -81,7 +81,7 @@ export default function AlphaDecayMonitorLab() {
   const [extraSlippageBps, setExtraSlippageBps] = useState<number>(0);
   const [realisticNoise, setRealisticNoise] = useState<boolean>(false);
 
-  const touch = () => markLabComplete('20b-alpha-decay');
+  const touch = useLabCompletion('20b-alpha-decay');
   const active = CASES.find((c) => c.id === liveCase) ?? CASES[0];
   const dynamicSignalIc =
     liveCase === 'slippage-drift'

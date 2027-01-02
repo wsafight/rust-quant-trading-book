@@ -1,9 +1,10 @@
 import StudyLab from '../ui/StudyLab';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 export default function ExpectancyLab() {
+  const complete = useLabCompletion('06c-expectancy');
   return (
-    <StudyLab title="盈亏平衡胜率（固定单次盈利 G = 1 元）" onComplete={() => markLabComplete('06c-expectancy')}
+    <StudyLab title="盈亏平衡胜率（固定单次盈利 G = 1 元）" onComplete={complete}
       controls={[
         ['胜率 (%)', 0, 100, 90],
         ['单次平均亏损 L (元)', 1, 30, 12],

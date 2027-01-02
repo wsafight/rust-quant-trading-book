@@ -1,5 +1,5 @@
-import { useId, useMemo, useState, useEffect } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useId, useMemo, useState } from 'react';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 const UNCERTAIN_SELL = 0;
 const MAX_ABS_POS = 10;
@@ -14,7 +14,7 @@ export default function WorstCaseRiskLab() {
   const [newQty, setNewQty] = useState(3);
   const [enabled, setEnabled] = useState(true);
   const [bookFresh, setBookFresh] = useState(true);
-  const [touched, setTouched] = useState(false);
+  const touch = useLabCompletion('lab-worst-case-risk');
 
   const resetDefaults = () => {
     setPosition(4);
@@ -126,10 +126,6 @@ export default function WorstCaseRiskLab() {
     };
   }, [position, activeBuy, activeSell, uncertainBuy, newSide, newQty, enabled, bookFresh]);
 
-  useEffect(() => {
-    if (touched) markLabComplete('lab-worst-case-risk');
-  }, [touched]);
-
   return (
     <div className="my-8 rounded-2xl border border-amber-500/35 bg-white dark:bg-[#0e1520] shadow-lg overflow-hidden">
       <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-900/90 flex flex-wrap items-center justify-between gap-2">
@@ -142,14 +138,14 @@ export default function WorstCaseRiskLab() {
         <div className="flex items-center gap-2 text-xs">
           <button
             type="button"
-            onClick={() => { setEnabled((v) => !v); setTouched(true); }}
+            onClick={() => { setEnabled((v) => !v); touch(); }}
             className={`rounded-lg px-2.5 py-1 font-bold cursor-pointer ${enabled ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}`}
           >
             {enabled ? 'Kill Switch: 正常' : '🚨 Kill Switch: 急停中'}
           </button>
           <button
             type="button"
-            onClick={() => { setBookFresh((v) => !v); setTouched(true); }}
+            onClick={() => { setBookFresh((v) => !v); touch(); }}
             className={`rounded-lg px-2.5 py-1 font-medium cursor-pointer ${bookFresh ? 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'bg-amber-500 text-slate-950 font-bold'}`}
           >
             {bookFresh ? '行情: 新鲜' : '行情: 陈旧'}
@@ -171,28 +167,28 @@ export default function WorstCaseRiskLab() {
               <span className="text-slate-500">当前持仓 (position)</span>
               <span className="font-mono font-bold text-slate-900 dark:text-white">{position}</span>
             </div>
-            <input type="range" min={-10} max={10} value={position} onChange={(e) => { setPosition(Number(e.target.value)); setTouched(true); }} className="w-full accent-sky-500" />
+            <input type="range" min={-10} max={10} value={position} onChange={(e) => { setPosition(Number(e.target.value)); touch(); }} className="w-full accent-sky-500" />
           </label>
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
               <span className="text-slate-500">在途买单 (active_buy)</span>
               <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">{activeBuy}</span>
             </div>
-            <input type="range" min={0} max={8} value={activeBuy} onChange={(e) => { setActiveBuy(Number(e.target.value)); setTouched(true); }} className="w-full accent-emerald-500" />
+            <input type="range" min={0} max={8} value={activeBuy} onChange={(e) => { setActiveBuy(Number(e.target.value)); touch(); }} className="w-full accent-emerald-500" />
           </label>
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
               <span className="text-slate-500">在途卖单 (active_sell)</span>
               <span className="font-mono font-bold text-rose-500">{activeSell}</span>
             </div>
-            <input type="range" min={0} max={8} value={activeSell} onChange={(e) => { setActiveSell(Number(e.target.value)); setTouched(true); }} className="w-full accent-rose-500" />
+            <input type="range" min={0} max={8} value={activeSell} onChange={(e) => { setActiveSell(Number(e.target.value)); touch(); }} className="w-full accent-rose-500" />
           </label>
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
               <span className="text-slate-500">未知买单 (uncertain_buy)</span>
               <span className="font-mono font-bold text-amber-500">{uncertainBuy}</span>
             </div>
-            <input type="range" min={0} max={8} value={uncertainBuy} onChange={(e) => { setUncertainBuy(Number(e.target.value)); setTouched(true); }} className="w-full accent-amber-500" />
+            <input type="range" min={0} max={8} value={uncertainBuy} onChange={(e) => { setUncertainBuy(Number(e.target.value)); touch(); }} className="w-full accent-amber-500" />
           </label>
           <div className="block sm:col-span-2">
             <div className="flex justify-between text-xs mb-1">
@@ -200,10 +196,10 @@ export default function WorstCaseRiskLab() {
               <span className="font-mono font-bold text-emerald-500">{newSide.toUpperCase()} {newQty}</span>
             </div>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => { setNewSide(newSide === 'buy' ? 'sell' : 'buy'); setTouched(true); }} className="rounded bg-slate-200 dark:bg-slate-800 px-2 py-0.5 font-mono text-xs cursor-pointer">
+              <button type="button" onClick={() => { setNewSide(newSide === 'buy' ? 'sell' : 'buy'); touch(); }} className="rounded bg-slate-200 dark:bg-slate-800 px-2 py-0.5 font-mono text-xs cursor-pointer">
                 切换买卖
               </button>
-              <input type="range" min={1} max={8} id={id} value={newQty} onChange={(e) => { setNewQty(Number(e.target.value)); setTouched(true); }} className="flex-1 accent-emerald-500" />
+              <input type="range" min={1} max={8} id={id} value={newQty} onChange={(e) => { setNewQty(Number(e.target.value)); touch(); }} className="flex-1 accent-emerald-500" />
             </div>
           </div>
         </div>

@@ -1,11 +1,11 @@
-import { useMemo, useState, useEffect } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useMemo, useState } from 'react';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 export default function KellyDrawdownLab() {
   const [winRate, setWinRate] = useState(55); // %
   const [payoff, setPayoff] = useState(1.2); // win/loss ratio
   const [kellyMult, setKellyMult] = useState(1.0); // 0.25x .. 2.5x
-  const [touched, setTouched] = useState(false);
+  const touch = useLabCompletion('lab-kelly-drawdown');
 
   const sim = useMemo(() => {
     const p = winRate / 100;
@@ -50,10 +50,6 @@ export default function KellyDrawdownLab() {
     return { fullKelly, f, gCurrent, gOptimal, curve, maxDd: maxDd * 100, finalEq: eq, sampleWins: wins };
   }, [winRate, payoff, kellyMult]);
 
-  useEffect(() => {
-    if (touched) markLabComplete('lab-kelly-drawdown');
-  }, [touched]);
-
   const width = 560;
   const height = 190;
   const padL = 44;
@@ -81,9 +77,9 @@ export default function KellyDrawdownLab() {
           </span>
         </div>
         <div className="flex gap-1.5 text-[11px] font-mono">
-          <button type="button" onClick={() => { setKellyMult(0.5); setTouched(true); }} className="rounded-lg bg-emerald-500/15 px-2 py-1 text-emerald-700 dark:text-emerald-300 cursor-pointer">半凯利 0.5x</button>
-          <button type="button" onClick={() => { setKellyMult(1.0); setTouched(true); }} className="rounded-lg bg-sky-500/15 px-2 py-1 text-sky-700 dark:text-sky-300 cursor-pointer">满凯利 1.0x</button>
-          <button type="button" onClick={() => { setKellyMult(2.3); setTouched(true); }} className="rounded-lg bg-rose-500/15 px-2 py-1 text-rose-700 dark:text-rose-300 cursor-pointer">过度杠杆 2.3x</button>
+          <button type="button" onClick={() => { setKellyMult(0.5); touch(); }} className="rounded-lg bg-emerald-500/15 px-2 py-1 text-emerald-700 dark:text-emerald-300 cursor-pointer">半凯利 0.5x</button>
+          <button type="button" onClick={() => { setKellyMult(1.0); touch(); }} className="rounded-lg bg-sky-500/15 px-2 py-1 text-sky-700 dark:text-sky-300 cursor-pointer">满凯利 1.0x</button>
+          <button type="button" onClick={() => { setKellyMult(2.3); touch(); }} className="rounded-lg bg-rose-500/15 px-2 py-1 text-rose-700 dark:text-rose-300 cursor-pointer">过度杠杆 2.3x</button>
         </div>
       </div>
 
@@ -94,21 +90,21 @@ export default function KellyDrawdownLab() {
               <span className="text-slate-500">胜率 (p)</span>
               <span className="font-mono font-bold text-slate-900 dark:text-white">{winRate}%</span>
             </div>
-            <input type="range" min={45} max={70} step={1} value={winRate} onChange={(e) => { setWinRate(Number(e.target.value)); setTouched(true); }} className="w-full accent-emerald-500" />
+            <input type="range" min={45} max={70} step={1} value={winRate} onChange={(e) => { setWinRate(Number(e.target.value)); touch(); }} className="w-full accent-emerald-500" />
           </label>
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
               <span className="text-slate-500">盈亏比 (b)</span>
               <span className="font-mono font-bold text-slate-900 dark:text-white">{payoff.toFixed(1)} : 1</span>
             </div>
-            <input type="range" min={0.8} max={2.5} step={0.1} value={payoff} onChange={(e) => { setPayoff(Number(e.target.value)); setTouched(true); }} className="w-full accent-sky-500" />
+            <input type="range" min={0.8} max={2.5} step={0.1} value={payoff} onChange={(e) => { setPayoff(Number(e.target.value)); touch(); }} className="w-full accent-sky-500" />
           </label>
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
               <span className="text-slate-500">下注倍率 (× Kelly)</span>
               <span className={`font-mono font-bold ${kellyMult > 1.8 ? 'text-rose-500' : 'text-amber-500'}`}>{kellyMult.toFixed(2)}x</span>
             </div>
-            <input type="range" min={0.25} max={2.5} step={0.05} value={kellyMult} onChange={(e) => { setKellyMult(Number(e.target.value)); setTouched(true); }} className="w-full accent-rose-500" />
+            <input type="range" min={0.25} max={2.5} step={0.05} value={kellyMult} onChange={(e) => { setKellyMult(Number(e.target.value)); touch(); }} className="w-full accent-rose-500" />
           </label>
         </div>
 

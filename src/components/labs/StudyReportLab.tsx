@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { markLabComplete } from '../../lib/progress';
 import { auditStudy, literalNote, verdict } from '../../lib/studyAudit';
 import { revision } from '../../lib/revision';
@@ -8,6 +8,11 @@ export default function StudyReportLab() {
   const [note, setNote] = useState('');
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1600);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
   const result = study();
   const audit = auditStudy(result);
   if ('error' in audit) return <p role="alert">逐日核账失败：{audit.error}，暂停导出。</p>;
@@ -44,7 +49,6 @@ export default function StudyReportLab() {
       await navigator.clipboard.writeText(report);
       setCopyFailed(false);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
     } catch {
       setCopied(false);
       setCopyFailed(true);

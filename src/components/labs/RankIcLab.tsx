@@ -1,9 +1,10 @@
 import StudyLab from '../ui/StudyLab';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 export default function RankIcLab() {
+  const complete = useLabCompletion('17b-signal-validation');
   return (
-    <StudyLab title="排名相关实验" onComplete={() => markLabComplete('17b-signal-validation')}
+    <StudyLab title="排名相关实验" onComplete={complete}
       controls={[
         ['对调的第一名次', 1, 5, 1],
         ['对调的第二名次', 1, 5, 5],

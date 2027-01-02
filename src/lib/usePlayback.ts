@@ -2,8 +2,15 @@ import { useEffect, useState } from 'react';
 
 // Starting on the final frame or seeking there manually does not complete playback.
 export function usePlayback(length: number) {
+  const [previousLength, setLength] = useState(length);
   const [progressStep, setStep] = useState(length);
   const [isPlaying, setPlaying] = useState(false);
+  // A new series starts paused on its final frame, never as a completed playback.
+  if (previousLength !== length) {
+    setLength(length);
+    setStep(length);
+    setPlaying(false);
+  }
   const finished = isPlaying && progressStep === length;
   useEffect(() => {
     if (!isPlaying) return;

@@ -1,9 +1,10 @@
 import StudyLab from '../ui/StudyLab';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 export default function WalkForwardLab() {
+  const complete = useLabCompletion('09b-walk-forward');
   return (
-    <StudyLab title="滚动时间窗切分" onComplete={() => markLabComplete('09b-walk-forward')}
+    <StudyLab title="滚动时间窗切分" onComplete={complete}
       controls={[
         ['验证起点 V', 10, 40, 15],
         ['标签跨度 h', 1, 7, 3],

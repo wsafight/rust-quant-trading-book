@@ -112,7 +112,7 @@ for (const f of srcFiles.filter((p) => /\.(mdx|ts|tsx|astro)$/.test(p))) {
   }
 }
 
-// 6. Verify every interactive lab registers a unique non-empty markLabComplete ID
+// 6. Verify every interactive lab registers a unique non-empty completion ID
 const labFiles = fs
   .readdirSync('src/components/labs')
   .filter((f) => f.endsWith('.tsx'))
@@ -123,7 +123,7 @@ for (const file of labFiles) {
   const txt = fs.readFileSync(full, 'utf8');
   const ids = labIds(txt);
   if (ids.size !== 1) {
-    errors.push(`Lab must have exactly one unique markLabComplete("<id>") call: ${full}`);
+    errors.push(`Lab must have exactly one unique literal completion ID: ${full}`);
   }
   for (const id of ids) {
     if (labIdToFile.has(id)) {

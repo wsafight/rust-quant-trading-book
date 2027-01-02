@@ -1,9 +1,10 @@
 import StudyLab from '../ui/StudyLab';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 export default function RebalanceLab() {
+  const complete = useLabCompletion('19b-portfolio-rebalance');
   return (
-    <StudyLab title="股债再平衡台（初始 6 万股 + 4 万债，目标 60/40）" onComplete={() => markLabComplete('19b-portfolio-rebalance')}
+    <StudyLab title="股债再平衡台（初始 6 万股 + 4 万债，目标 60/40）" onComplete={complete}
       controls={[
         ['股票涨跌 (%)', -50, 50, 20],
         ['容忍带 (百分点)', 0, 10, 3, 0.5],

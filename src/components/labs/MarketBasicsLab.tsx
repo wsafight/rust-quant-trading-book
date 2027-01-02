@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 interface Stall {
   label: string;
@@ -87,7 +87,7 @@ export default function MarketBasicsLab() {
     };
   }, [orderMode, buyQty, limitPrice]);
 
-  const touch = () => markLabComplete('00a-market-basics');
+  const touch = useLabCompletion('00a-market-basics');
 
   return (
     <div className="my-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1621] p-5 sm:p-6 shadow-sm space-y-5">

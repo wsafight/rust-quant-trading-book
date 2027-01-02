@@ -1,5 +1,5 @@
-import { useMemo, useState, useEffect } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useMemo, useState } from 'react';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 type QueuePolicy = 'unbounded' | 'bounded-block' | 'drop-oldest';
 
@@ -10,7 +10,7 @@ export default function BackpressureLatencyLab() {
   const [burstRate, setBurstRate] = useState(4000); // msg/s
   const [consumerRate, setConsumerRate] = useState(2500); // msg/s
   const [policy, setPolicy] = useState<QueuePolicy>('unbounded');
-  const [touched, setTouched] = useState(false);
+  const touch = useLabCompletion('lab-backpressure-p99');
 
   const stats = useMemo(() => {
     const util = burstRate / consumerRate;
@@ -103,10 +103,6 @@ export default function BackpressureLatencyLab() {
     };
   }, [burstRate, consumerRate, policy]);
 
-  useEffect(() => {
-    if (touched) markLabComplete('lab-backpressure-p99');
-  }, [touched]);
-
   return (
     <div className="my-8 rounded-2xl border border-amber-500/35 bg-white dark:bg-[#0e1520] shadow-lg overflow-hidden">
       <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-900/90 flex flex-wrap items-center justify-between gap-2">
@@ -119,21 +115,21 @@ export default function BackpressureLatencyLab() {
         <div className="flex flex-wrap gap-1.5 text-xs">
           <button
             type="button"
-            onClick={() => { setPolicy('unbounded'); setTouched(true); }}
+            onClick={() => { setPolicy('unbounded'); touch(); }}
             className={`rounded-lg px-2.5 py-1 font-medium cursor-pointer ${policy === 'unbounded' ? 'bg-rose-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}
           >
             无界队列（FIFO）
           </button>
           <button
             type="button"
-            onClick={() => { setPolicy('bounded-block'); setTouched(true); }}
+            onClick={() => { setPolicy('bounded-block'); touch(); }}
             className={`rounded-lg px-2.5 py-1 font-medium cursor-pointer ${policy === 'bounded-block' ? 'bg-amber-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}
           >
             有界阻塞（反压）
           </button>
           <button
             type="button"
-            onClick={() => { setPolicy('drop-oldest'); setTouched(true); }}
+            onClick={() => { setPolicy('drop-oldest'); touch(); }}
             className={`rounded-lg px-2.5 py-1 font-medium cursor-pointer ${policy === 'drop-oldest' ? 'bg-emerald-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}
           >
             丢旧保新（L1 Latest-Only）
@@ -148,14 +144,14 @@ export default function BackpressureLatencyLab() {
               <span className="text-slate-500">行情洪峰速率 (3s 突发 · 负载 {(stats.util * 100).toFixed(0)}%)</span>
               <span className="font-mono font-bold text-rose-500">{burstRate} msg/s</span>
             </div>
-            <input type="range" min={1000} max={8000} step={50} value={burstRate} onChange={(e) => { setBurstRate(Number(e.target.value)); setTouched(true); }} className="w-full accent-rose-500" />
+            <input type="range" min={1000} max={8000} step={50} value={burstRate} onChange={(e) => { setBurstRate(Number(e.target.value)); touch(); }} className="w-full accent-rose-500" />
           </label>
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
               <span className="text-slate-500">策略线程吞吐上限</span>
               <span className="font-mono font-bold text-emerald-500">{consumerRate} msg/s</span>
             </div>
-            <input type="range" min={1000} max={6000} step={250} value={consumerRate} onChange={(e) => { setConsumerRate(Number(e.target.value)); setTouched(true); }} className="w-full accent-emerald-500" />
+            <input type="range" min={1000} max={6000} step={250} value={consumerRate} onChange={(e) => { setConsumerRate(Number(e.target.value)); touch(); }} className="w-full accent-emerald-500" />
           </label>
         </div>
 

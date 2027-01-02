@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 const PRESET_SCENARIOS: Record<string, { name: string; desc: string; bidAdd: number; bidCancel: number; askAdd: number; askCancel: number; horizonMs: number; feeBps: number }> = {
   buyingPressure: {
@@ -42,7 +42,7 @@ export default function OfiAlphaLab() {
   const [horizonMs, setHorizonMs] = useState(250);
   const [feeBps, setFeeBps] = useState(1.5);
 
-  const touch = () => markLabComplete('lab-17-ofi-alpha');
+  const touch = useLabCompletion('lab-17-ofi-alpha');
 
   const applyPreset = (key: keyof typeof PRESET_SCENARIOS) => {
     const p = PRESET_SCENARIOS[key];

@@ -1,5 +1,5 @@
-import { useId, useMemo, useState, useEffect } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useId, useMemo, useState } from 'react';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 const HORIZONS = [
   { label: '0ms', ms: 0 },
@@ -19,7 +19,7 @@ export default function AdverseSelectionLab() {
   const [toxicity, setToxicity] = useState<number>(60);
   // Cancel latency in ms: 5ms to 250ms
   const [cancelLatency, setCancelLatency] = useState<number>(120);
-  const [interacted, setInteracted] = useState(false);
+  const touch = useLabCompletion('lab-adverse-selection');
 
   const halfSpreadBps = 2.5; // Bid 100.00, Ask 100.05 => Mid 100.025 => half-spread = 2.5 bps
 
@@ -69,17 +69,11 @@ export default function AdverseSelectionLab() {
     };
   }, [queuePos, toxicity, cancelLatency]);
 
-  useEffect(() => {
-    if (interacted) {
-      markLabComplete('lab-adverse-selection');
-    }
-  }, [interacted]);
-
   const applyPreset = (q: number, t: number, l: number) => {
     setQueuePos(q);
     setToxicity(t);
     setCancelLatency(l);
-    setInteracted(true);
+    touch();
   };
 
   // SVG chart coordinates
@@ -162,7 +156,7 @@ export default function AdverseSelectionLab() {
             value={queuePos}
             onChange={(e) => {
               setQueuePos(Number(e.target.value));
-              setInteracted(true);
+              touch();
             }}
             className="w-full accent-emerald-500 cursor-pointer"
           />
@@ -187,7 +181,7 @@ export default function AdverseSelectionLab() {
             value={toxicity}
             onChange={(e) => {
               setToxicity(Number(e.target.value));
-              setInteracted(true);
+              touch();
             }}
             className="w-full accent-amber-500 cursor-pointer"
           />
@@ -213,7 +207,7 @@ export default function AdverseSelectionLab() {
             value={cancelLatency}
             onChange={(e) => {
               setCancelLatency(Number(e.target.value));
-              setInteracted(true);
+              touch();
             }}
             className="w-full accent-rose-500 cursor-pointer"
           />

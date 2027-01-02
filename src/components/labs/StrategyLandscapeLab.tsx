@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 type RegimeId = 'trend' | 'range' | 'crisis' | 'slow-bull';
 type ProfileId = 'retail' | 'small-team' | 'institution';
@@ -112,7 +112,7 @@ export default function StrategyLandscapeLab() {
   const [profile, setProfile] = useState<ProfileId>('retail');
   const [selectedId, setSelectedId] = useState<string>('cta');
 
-  const touch = () => markLabComplete('21-strategy-landscape');
+  const touch = useLabCompletion('21-strategy-landscape');
 
   const activeRegime = REGIMES.find((r) => r.id === regime) ?? REGIMES[0];
   const activeStrategy = STRATEGIES.find((s) => s.id === selectedId) ?? STRATEGIES[0];

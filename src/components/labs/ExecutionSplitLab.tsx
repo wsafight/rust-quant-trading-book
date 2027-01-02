@@ -1,5 +1,5 @@
-import { useMemo, useState, useEffect } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useMemo, useState } from 'react';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 export default function ExecutionSplitLab() {
   const [parentQty, setParentQty] = useState(120);
@@ -7,7 +7,7 @@ export default function ExecutionSplitLab() {
   const [driftBps, setDriftBps] = useState(18);
   const [makerRatio, setMakerRatio] = useState(40);
   const [volumeMismatch, setVolumeMismatch] = useState(false);
-  const [touched, setTouched] = useState(false);
+  const touch = useLabCompletion('lab-execution-split');
 
   const result = useMemo(() => {
     // 1) Single Market Sweep: immediate market impact, zero timing drift
@@ -101,10 +101,6 @@ export default function ExecutionSplitLab() {
     };
   }, [parentQty, slices, driftBps, makerRatio, volumeMismatch]);
 
-  useEffect(() => {
-    if (touched) markLabComplete('lab-execution-split');
-  }, [touched]);
-
   const maxBar = Math.max(result.singleTotalBps, result.twapTotalBps, result.vwapTotalBps, 1);
 
   return (
@@ -121,7 +117,7 @@ export default function ExecutionSplitLab() {
             type="button"
             onClick={() => {
               setVolumeMismatch((v) => !v);
-              setTouched(true);
+              touch();
             }}
             className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold border cursor-pointer transition-colors ${
               volumeMismatch
@@ -150,7 +146,7 @@ export default function ExecutionSplitLab() {
               max={240}
               step={10}
               value={parentQty}
-              onChange={(e) => { setParentQty(Number(e.target.value)); setTouched(true); }}
+              onChange={(e) => { setParentQty(Number(e.target.value)); touch(); }}
               className="w-full accent-emerald-500"
             />
           </label>
@@ -166,7 +162,7 @@ export default function ExecutionSplitLab() {
               max={12}
               step={1}
               value={slices}
-              onChange={(e) => { setSlices(Number(e.target.value)); setTouched(true); }}
+              onChange={(e) => { setSlices(Number(e.target.value)); touch(); }}
               className="w-full accent-sky-500"
             />
           </label>
@@ -182,7 +178,7 @@ export default function ExecutionSplitLab() {
               max={120}
               step={2}
               value={driftBps}
-              onChange={(e) => { setDriftBps(Number(e.target.value)); setTouched(true); }}
+              onChange={(e) => { setDriftBps(Number(e.target.value)); touch(); }}
               className="w-full accent-rose-500"
             />
           </label>
@@ -198,7 +194,7 @@ export default function ExecutionSplitLab() {
               max={80}
               step={5}
               value={makerRatio}
-              onChange={(e) => { setMakerRatio(Number(e.target.value)); setTouched(true); }}
+              onChange={(e) => { setMakerRatio(Number(e.target.value)); touch(); }}
               className="w-full accent-amber-500"
             />
           </label>

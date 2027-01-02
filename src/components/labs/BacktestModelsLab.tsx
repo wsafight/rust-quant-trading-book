@@ -1,11 +1,11 @@
-import { useMemo, useState, useEffect } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useMemo, useState } from 'react';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 export default function BacktestModelsLab() {
   const [latencyMs, setLatencyMs] = useState(20);
   const [feeBps, setFeeBps] = useState(2.0);
   const [queueAhead, setQueueAhead] = useState(6);
-  const [touched, setTouched] = useState(false);
+  const touch = useLabCompletion('lab-backtest-models');
 
   const sim = useMemo(() => {
     const steps = 25;
@@ -40,10 +40,6 @@ export default function BacktestModelsLab() {
     };
   }, [latencyMs, feeBps, queueAhead]);
 
-  useEffect(() => {
-    if (touched) markLabComplete('lab-backtest-models');
-  }, [touched]);
-
   const width = 560;
   const height = 200;
   const padL = 44;
@@ -77,21 +73,21 @@ export default function BacktestModelsLab() {
               <span className="text-slate-500">往返网络延迟</span>
               <span className="font-mono font-bold text-rose-500">{latencyMs} ms</span>
             </div>
-            <input type="range" min={0} max={150} step={5} value={latencyMs} onChange={(e) => { setLatencyMs(Number(e.target.value)); setTouched(true); }} className="w-full accent-rose-500" />
+            <input type="range" min={0} max={150} step={5} value={latencyMs} onChange={(e) => { setLatencyMs(Number(e.target.value)); touch(); }} className="w-full accent-rose-500" />
           </label>
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
               <span className="text-slate-500">单边手续费</span>
               <span className="font-mono font-bold text-amber-500">{feeBps.toFixed(1)} bps</span>
             </div>
-            <input type="range" min={0} max={6} step={0.5} value={feeBps} onChange={(e) => { setFeeBps(Number(e.target.value)); setTouched(true); }} className="w-full accent-amber-500" />
+            <input type="range" min={0} max={6} step={0.5} value={feeBps} onChange={(e) => { setFeeBps(Number(e.target.value)); touch(); }} className="w-full accent-amber-500" />
           </label>
           <label className="block">
             <div className="flex justify-between text-xs mb-1">
               <span className="text-slate-500">前方排队量 (queue_ahead)</span>
               <span className="font-mono font-bold text-violet-500">{queueAhead} 手</span>
             </div>
-            <input type="range" min={0} max={40} step={2} value={queueAhead} onChange={(e) => { setQueueAhead(Number(e.target.value)); setTouched(true); }} className="w-full accent-violet-500" />
+            <input type="range" min={0} max={40} step={2} value={queueAhead} onChange={(e) => { setQueueAhead(Number(e.target.value)); touch(); }} className="w-full accent-violet-500" />
           </label>
         </div>
 

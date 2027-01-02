@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 interface FactorPreset {
   id: 'dividend' | 'value' | 'small-cap';
@@ -38,7 +38,7 @@ export default function FactorCrowdingLab() {
   const [crowding, setCrowding] = useState<number>(30); // 0..100%
   const [quakeActive, setQuakeActive] = useState<boolean>(false);
 
-  const touch = () => markLabComplete('18c-factor-crowding');
+  const touch = useLabCompletion('18c-factor-crowding');
   const preset = FACTORS.find((f) => f.id === factorId) ?? FACTORS[0];
 
   const buckets = useMemo(() => {

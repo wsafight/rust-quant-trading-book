@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 const BASE_RATE = 3.0;
 
@@ -11,7 +11,7 @@ const PRESETS = [
 
 export default function RateGravityLab() {
   const [rate, setRate] = useState<number>(3.0);
-  const touch = () => markLabComplete('05d-rate-gravity');
+  const touch = useLabCompletion('05d-rate-gravity');
 
   const assets = useMemo(() => {
     const dr = rate - BASE_RATE; // percentage points change

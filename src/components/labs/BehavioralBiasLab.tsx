@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 // Deterministic pseudo-random sequence of 60 trade setups with slight positive edge
 const TRADE_SEEDS = Array.from({ length: 60 }, (_, i) => {
@@ -12,7 +12,7 @@ export default function BehavioralBiasLab() {
   const [holdLoserBias, setHoldLoserBias] = useState<number>(65); // 0% = disciplined -4%, 100% = refuse stop loss up to -17%
   const [martingaleOn, setMartingaleOn] = useState<boolean>(false);
 
-  const touch = () => markLabComplete('07b-behavioral-bias');
+  const touch = useLabCompletion('07b-behavioral-bias');
 
   const sim = useMemo(() => {
     const quantCurve: number[] = [100];

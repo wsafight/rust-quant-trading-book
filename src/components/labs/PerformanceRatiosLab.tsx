@@ -1,9 +1,10 @@
 import StudyLab from '../ui/StudyLab';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 export default function PerformanceRatiosLab() {
+  const complete = useLabCompletion('06d-performance-ratios');
   return (
-    <StudyLab title="十二个月的绩效对照（第 6 月固定为 −跌幅，0% 即平盘）" onComplete={() => markLabComplete('06d-performance-ratios')}
+    <StudyLab title="十二个月的绩效对照（第 6 月固定为 −跌幅，0% 即平盘）" onComplete={complete}
       controls={[
         ['其余 11 个月收益 (%)', 0, 6, 2, 0.5],
         ['第六月跌幅 (%)', 0, 50, 12],

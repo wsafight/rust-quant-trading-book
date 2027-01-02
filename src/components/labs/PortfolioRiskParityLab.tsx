@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 export default function PortfolioRiskParityLab() {
   const [corr, setCorr] = useState(0.15);
@@ -8,7 +8,7 @@ export default function PortfolioRiskParityLab() {
   const [tailShock, setTailShock] = useState(false);
   const [asymmetricCorr, setAsymmetricCorr] = useState(false);
 
-  const touch = () => markLabComplete('lab-19-portfolio-risk-parity');
+  const touch = useLabCompletion('lab-19-portfolio-risk-parity');
 
   const result = useMemo(() => {
     const effectiveCorr = crisisMode ? 0.92 : corr;

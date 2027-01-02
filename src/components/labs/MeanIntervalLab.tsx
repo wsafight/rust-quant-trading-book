@@ -1,9 +1,10 @@
 import StudyLab from '../ui/StudyLab';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 export default function MeanIntervalLab() {
+  const complete = useLabCompletion('09c-benchmark-uncertainty');
   return (
-    <StudyLab title="超额收益区间估算" onComplete={() => markLabComplete('09c-benchmark-uncertainty')}
+    <StudyLab title="超额收益区间估算" onComplete={complete}
       controls={[
         ['月均超额 (百分点)', -2, 2, 0.3, 0.05],
         ['月跟踪误差 (百分点)', 0.5, 5, 1.5, 0.1],

@@ -29,6 +29,8 @@ test('OMS reducer keeps its input intact on conflicts, duplicates and invalid fi
 test('only literal completion calls and actual annotation IDs enter the progress index', () => {
   assert.deepEqual([...labIds(`// markLabComplete('ignored')\nmarkLabComplete('real')`)], ['real']);
   assert.throws(() => labIds('markLabComplete(variable)'));
+  assert.deepEqual([...labIds(`useLabCompletion('hook')`)], ['hook']);
+  assert.throws(() => labIds('useLabCompletion(dynamic)'));
   const [card] = codeCards(
     '<AnnotatedCode code={`id: "not-an-annotation"`} annotations={[{id:"r01-ok"}]}\n/>',
   );

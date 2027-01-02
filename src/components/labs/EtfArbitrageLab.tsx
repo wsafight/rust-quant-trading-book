@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 const IOPV = 1.0;
 const INVEST = 100_000;
@@ -9,7 +9,7 @@ export default function EtfArbitrageLab() {
   const [quotaOpen, setQuotaOpen] = useState<boolean>(false);
   const [announcedReopen, setAnnouncedReopen] = useState<boolean>(false);
 
-  const touch = () => markLabComplete('05c-etf-arbitrage');
+  const touch = useLabCompletion('05c-etf-arbitrage');
 
   const result = useMemo(() => {
     // When primary market creation quota is open, arbitrageurs cap premium around ~0.4%

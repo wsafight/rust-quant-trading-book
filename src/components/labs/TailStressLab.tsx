@@ -1,9 +1,10 @@
 import StudyLab from '../ui/StudyLab';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 export default function TailStressLab() {
+  const complete = useLabCompletion('19c-tail-stress');
   return (
-    <StudyLab title="股债共跌压力测试（60% 股 + 40% 债基准篮子）" onComplete={() => markLabComplete('19c-tail-stress')}
+    <StudyLab title="股债共跌压力测试（60% 股 + 40% 债基准篮子）" onComplete={complete}
       controls={[
         ['股票跌幅 (%)', 0, 60, 25],
         ['债券跌幅 (%)', 0, 30, 8],

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { markLabComplete } from '../../lib/progress';
+import { useLabCompletion } from '../../lib/useLabCompletion';
 
 type MarketScript = 'chop' | 'breakout-crash' | 'multi-wave';
 
@@ -51,7 +51,7 @@ function generatePrices(script: MarketScript): number[] {
 
 export default function TrendVsReversionLab() {
   const [script, setScript] = useState<MarketScript>('breakout-crash');
-  const touch = () => markLabComplete('18b-trend-vs-reversion');
+  const touch = useLabCompletion('18b-trend-vs-reversion');
 
   const sim = useMemo(() => {
     const prices = generatePrices(script);
