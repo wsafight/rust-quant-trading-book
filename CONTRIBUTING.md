@@ -17,11 +17,27 @@
 
 ## 提交前
 
-在根目录运行 README 的检查命令。改动 Rust 工程还要运行：
+使用 `.nvmrc` 指定的 Node 24，在根目录执行：
+
+```bash
+pnpm install --frozen-lockfile
+pnpm check
+pnpm check:snippets
+pnpm check:study
+pnpm exec playwright install --only-shell chromium  # 首次
+pnpm build && pnpm check:site && pnpm check:browser
+(export SITE_BASE=/rust-quant-trading-book; pnpm build && pnpm check:site && pnpm check:browser)
+```
+
+改动 Rust 工程或教学片段还要运行：
 
 ```bash
 cargo fmt --manifest-path code/Cargo.toml --all -- --check
 cargo clippy --locked --manifest-path code/Cargo.toml --all-targets --all-features -- -D warnings
+cargo test --locked --manifest-path code/Cargo.toml --all-features
+cargo bench --locked --manifest-path code/Cargo.toml --no-run
+RUSTUP_TOOLCHAIN=1.85.0 pnpm check:snippets
+cargo +1.85.0 check --locked --manifest-path code/Cargo.toml --all-targets --all-features
 cargo +1.85.0 test --locked --manifest-path code/Cargo.toml --all-features
 ```
 
@@ -43,4 +59,4 @@ const completedLabs = [...new Set(old.completedLabs.map(id =>
 
 按 [PR 清单](.github/pull_request_template.md) 自查。键盘走通搜索、方向键调滑块、作答与重试、Esc 关闭和返回焦点；在 320 / 375 / 390 px 展开折叠区，表格与代码块可以内部滚动，不能撑宽正文。浏览器回归检查每个 JS 文件 gzip 小于 80 KiB、全站 JS 合计小于 400 KiB；这是产物预算，不代表单页首屏下载量。
 
-在 [Actions](https://github.com/wsafight/rust-quant-trading-book/actions/workflows/book.yml) 按提交 SHA 查看 `check` 和 `msrv`。PR 不应部署；合并到 `main` 后再查看同一 SHA 的 `deploy`、Pages 环境链接、静态资源和报告版本。若 `Setup pnpm` 失败，先检查 `packageManager` 与 action 配置是否重复；本地构建不能证明线上部署成功。每周外链检查独立运行，受限站点、跳转和超时需人工核实，不因单次失败删除引用。
+在 [Actions](https://github.com/wsafight/rust-quant-trading-book/actions/workflows/book.yml) 按提交 SHA 查看 `web`、`rust`、`cross-check` 和 `msrv`。PR 不应部署；合并到 `main` 后再查看同一 SHA 的 `deploy`、Pages 环境链接、静态资源和报告版本。若 `Setup pnpm` 失败，先检查 `packageManager` 与 action 配置是否重复；本地构建不能证明线上部署成功。每周外链检查独立运行，受限站点、跳转和超时需人工核实，不因单次失败删除引用。
