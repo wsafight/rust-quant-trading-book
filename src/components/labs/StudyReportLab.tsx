@@ -28,7 +28,7 @@ export default function StudyReportLab() {
     '初始 1000 元，快 2 慢 5，严格大于时持有一手，否则空仓。次日收盘成交，单边 10 bps，期末按市值。',
     '样本切分：开发段第 1–12 日 / 保留验证段第 13–24 日（连贯延续持仓与现金，不重新注资）。',
     `资金与仓位口径：最多持 1 手约占初始本金 10%（约 90% 闲置现金），账户级回撤 ${(100 * result.maxDrawdown).toFixed(2)}%（绝对额 ${absDrawdown.toFixed(2)} 元，峰值 D${drawdownPeakDay} → 谷底 D${troughDay}）。账户损失相对峰值日持仓市值 ${peakDeployed} 元的比例为 ${reference}，并非仓位收益率。`,
-    `开发末值（第 12 日）${result.split.toFixed(3)}，验证段 ${oosReturnPct.toFixed(2)}%（净变动 ${oosChange.toFixed(3)} 元），现金基准 0%，${verdict(oosChange)}。`,
+    `开发末值（第 12 日）${result.split.toFixed(3)}，保留验证段 ${oosReturnPct.toFixed(2)}%（净变动 ${oosChange.toFixed(3)} 元），现金基准 0%，${verdict(oosChange)}。`,
     `成交 ${result.fills.length} 次，毛损益 ${grossPnl.toFixed(3)}，费用 ${result.fees.toFixed(3)}，期末 ${result.end.toFixed(3)}，最大回撤 ${(100 * result.maxDrawdown).toFixed(4)}%。`,
     '局限与下次实验：',
     '',
@@ -74,7 +74,7 @@ export default function StudyReportLab() {
             </div>
           </div>
           <div className="rounded-xl border border-rose-500/30 bg-rose-500/8 p-3">
-            <div className="font-sans text-[11px] text-slate-500">验证段净变动 (D13–24)</div>
+            <div className="font-sans text-[11px] text-slate-500">保留验证段净变动 (D13–24)</div>
             <div className="mt-1 font-bold text-rose-600 dark:text-rose-400">
               {oosChange.toFixed(3)} ({oosReturnPct.toFixed(2)}%)
             </div>

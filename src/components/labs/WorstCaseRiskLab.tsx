@@ -44,7 +44,7 @@ export default function WorstCaseRiskLab() {
       if (!strictlyReducing) {
         return {
           status: 'REJECT',
-          plain: '拒绝下单：一键熔断开启中，禁止任何新增仓位或可能反手的委托，仅允许严格减仓或撤单。',
+          plain: '拒绝下单：一键急停开启中，禁止任何新增仓位或可能反手的委托，仅允许严格减仓或撤单。',
           engCode: 'RiskRejectReason::TradingDisabled',
           worstLong,
           worstShort,
@@ -54,7 +54,7 @@ export default function WorstCaseRiskLab() {
       if (!bookFresh) {
         return {
           status: 'REJECT',
-          plain: '拒绝下单：行情已过期，即使在熔断减仓通道下也不允许凭陈旧行情发新单，仅允许撤单。',
+          plain: '拒绝下单：行情已过期，即使在急停减仓通道下也不允许凭陈旧行情发新单，仅允许撤单。',
           engCode: 'RiskRejectReason::StaleMarketData',
           worstLong,
           worstShort,
@@ -63,7 +63,7 @@ export default function WorstCaseRiskLab() {
       }
       return {
         status: 'ALLOW',
-        plain: `放行（仅减仓通道）：熔断开启但行情新鲜，且最坏敞口 ${projected} 严格向零轴收敛不反手（注：配套最小 Rust 引擎熔断时默认全量拒单）。`,
+        plain: `放行（仅减仓通道）：急停开启但行情新鲜，且最坏敞口 ${projected} 严格向零轴收敛不反手（注：配套最小 Rust 引擎急停时默认全量拒单）。`,
         engCode: 'TeachingReduceOnly / AllowReduceOnly',
         worstLong,
         worstShort,
@@ -145,7 +145,7 @@ export default function WorstCaseRiskLab() {
             onClick={() => { setEnabled((v) => !v); setTouched(true); }}
             className={`rounded-lg px-2.5 py-1 font-bold cursor-pointer ${enabled ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}`}
           >
-            {enabled ? 'Kill Switch: 正常' : '🚨 Kill Switch: 熔断中'}
+            {enabled ? 'Kill Switch: 正常' : '🚨 Kill Switch: 急停中'}
           </button>
           <button
             type="button"

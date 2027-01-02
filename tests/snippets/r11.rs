@@ -1,6 +1,8 @@
 #[test]
 fn bh_rejects_nan_and_accepts_step_up_prefix() {
-    assert_eq!(benjamini_hochberg(&[], 0.05), Err(FdrError::EmptyInput));
+    assert_eq!(benjamini_hochberg(&[], 0.05), Ok(vec![]));
+    assert_eq!(benjamini_hochberg(&[1.0], 1.0), Ok(vec![true]));
+    assert_eq!(benjamini_hochberg(&[], 1.1), Err(FdrError::InvalidAlpha));
     assert_eq!(
         benjamini_hochberg(&[0.01], f64::NAN),
         Err(FdrError::InvalidAlpha)

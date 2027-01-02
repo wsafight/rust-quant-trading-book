@@ -147,7 +147,7 @@ export default function CandlestickLab() {
 
   const preset = PATH_PRESETS.find((p) => p.id === pathId) ?? PATH_PRESETS[0];
   const { isPlaying, progressStep, togglePlay, pause, seek, finished } = usePlayback(preset.ticks.length);
-  const visibleTicks = preset.ticks.slice(0, progressStep);
+  const visibleTicks = useMemo(() => preset.ticks.slice(0, progressStep), [preset, progressStep]);
   useEffect(() => {
     if (finished) setDone(prev => prev.pathPlayed ? prev : { ...prev, pathPlayed: true });
   }, [finished]);
@@ -186,14 +186,14 @@ export default function CandlestickLab() {
         return {
           status: 'stopped' as const,
           hitStep: t.step,
-          text: `在第 ${t.step} 笔（${t.time}）先触及止损线 ${stopLoss.toFixed(1)} 元，被迫亏 ${Math.abs(((stopLoss - entry) / entry) * 100).toFixed(1)}% 出局，后面再涨回 103 元也与你无关！`,
+          text: `在第 ${t.step} 笔（${t.time}）先触及止损线 ${stopLoss.toFixed(1)} 元，按该笔 ${t.price.toFixed(1)} 元模拟成交，亏损 ${(((entry - t.price) / entry) * 100).toFixed(1)}%。止损触发价不保证成交价。`,
         };
       }
       if (t.price >= takeProfit) {
         return {
           status: 'profit' as const,
           hitStep: t.step,
-          text: `在第 ${t.step} 笔（${t.time}）先触及止盈线 ${takeProfit.toFixed(1)} 元，稳稳赚 +${(((takeProfit - entry) / entry) * 100).toFixed(1)}% 落袋，避开了后面的下跌！`,
+          text: `在第 ${t.step} 笔（${t.time}）先触及止盈线 ${takeProfit.toFixed(1)} 元，按该笔 ${t.price.toFixed(1)} 元模拟成交，收益 +${(((t.price - entry) / entry) * 100).toFixed(1)}%。`,
         };
       }
     }
@@ -348,7 +348,7 @@ export default function CandlestickLab() {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs gap-2">
                 <span className="text-slate-600 dark:text-slate-300 font-medium">
-                  时间进度（{progressStep}/12）
+                  时间进度（{progressStep}/{preset.ticks.length}）
                 </span>
                 <button
                   type="button"
@@ -387,6 +387,7 @@ export default function CandlestickLab() {
               </div>
               <input
                 type="range"
+                aria-label="止损价"
                 min={94.5}
                 max={99.0}
                 step={0.5}
@@ -411,6 +412,7 @@ export default function CandlestickLab() {
               </div>
               <input
                 type="range"
+                aria-label="止盈价"
                 min={101.0}
                 max={105.5}
                 step={0.5}

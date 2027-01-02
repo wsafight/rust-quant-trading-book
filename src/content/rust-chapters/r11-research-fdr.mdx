@@ -41,16 +41,12 @@ import Term from '../../components/ui/Term';
   filePath="多重检验 FDR 算法"
   code={`#[derive(Debug, PartialEq, Eq)]
 pub enum FdrError {
-    EmptyInput,
     InvalidAlpha,
     InvalidPValue { index: usize },
 }
 
 pub fn benjamini_hochberg(p_values: &[f64], alpha: f64) -> Result<Vec<bool>, FdrError> {
-    if p_values.is_empty() {
-        return Err(FdrError::EmptyInput);
-    }
-    if !alpha.is_finite() || alpha <= 0.0 || alpha >= 1.0 {
+    if !alpha.is_finite() || alpha <= 0.0 || alpha > 1.0 {
         return Err(FdrError::InvalidAlpha);
     }
 
@@ -120,7 +116,9 @@ pub fn benjamini_hochberg(p_values: &[f64], alpha: f64) -> Result<Vec<bool>, Fdr
 
 留意排序后扫描全部排名并记录 `max_passing_rank` 的 BH 判定逻辑：我们必须找到**满足 `p_(k) <= (k / m) * alpha` 的最大排名 `k`**，然后把排名 `1..=k` 的所有假设全部标记为通过，而不能在第一次遇到 `p > threshold` 时就提前 `break`。
 
-同时需要注意两点边界：第一，经典 Benjamini-Hochberg 过程要求各检验统计量独立或满足正相关条件（PRDS）；如果你扫描的是高度相关的相邻参数网格（如 19/20/21 日均线），BH 的名义 FDR 控制会偏乐观，此时应改用更保守的 Benjamini-Yekutieli 校正或自助法（Reality Check / SPA）。第二，本教学片段把空切片和 `alpha >= 1.0` 视为错误；配套源码 `code/src/research.rs` 中对空输入返回 `Ok(BhResult { rejected_indices: Vec::new(), cutoff: None })` 且允许 `alpha == 1.0`，调用前应按具体 API 契约核对边界。
+BH 在检验独立或满足特定正依赖条件（PRDS）时控制 FDR。相邻均线窗口高度相关，单凭相关强度不能断言 BH 偏乐观，也不能证明满足 PRDS。若无法确认依赖条件，可用适用于任意依赖结构、通常更保守的 Benjamini–Yekutieli（BY）校正。
+
+如果问题是“从许多策略中挑出的赢家是否真的优于基准”，White’s Reality Check 和 Hansen 的 SPA 用重抽样检验“没有候选策略优于基准”这个整体原假设，处理挑选赢家的数据窥探偏差。它们不控制入选名单的 FDR。
 
 ## 3. 找 Bug / 架构设计小测验
 
@@ -142,7 +140,7 @@ pub fn benjamini_hochberg(p_values: &[f64], alpha: f64) -> Result<Vec<bool>, Fdr
 
 - **永远用“否定合法集合”校验浮点**：写 `!x.is_finite() || !(0.0..=1.0).contains(&x)`，绝不依赖 `x < 0.0 || x > 1.0` 拦截 `NaN`。
 - **用 `f64::total_cmp` 取代 `.partial_cmp().unwrap()`**：再叠加原始索引 `then_with` 决胜，让浮点排序既零 panic 又 100% 确定。
-- **区分“全不显著”与“输入污染”**：非有限数、越界 `alpha` 必须返回明确的 `Err`；空输入须按公开 API 契约显式返回 `Err(EmptyInput)`（如本教学函数）或返回 `cutoff: None`（如 `code/src/research.rs`），并由单测固化，绝不静默掩盖脏数据。
+- **区分“全不显著”与“输入污染”**：非有限数、越界 `alpha` 必须返回明确的 `Err`；合法 `alpha` 下空输入返回空结果。
 
 ## 5. 本地实践：统计门槛
 
@@ -152,7 +150,7 @@ pub fn benjamini_hochberg(p_values: &[f64], alpha: f64) -> Result<Vec<bool>, Fdr
 <summary>对照说明：教学片段 vs 配套源码 code/src/research.rs</summary>
 
 - **返回结构与 `cutoff` 口径**：源码返回 `BhResult { rejected_indices, cutoff }`，其中 `cutoff` 存的是**通过检验的最大观测 p 值**（如 `Some(0.030)`），而非理论阈值线 `k·α/m = 0.0375`；
-- **空输入与 `alpha == 1.0`**：教学片段对空切片与 `alpha >= 1.0` 返回 `Err`，而源码对空切片返回 `Ok(BhResult { rejected_indices: Vec::new(), cutoff: None })` 并允许 `alpha == 1.0`。
+- **空输入与 `alpha == 1.0`**：两者均要求 `0 < alpha <= 1`，合法水平下空切片返回空结果（源码的 `cutoff` 为 `None`）。
 
 </details>
 

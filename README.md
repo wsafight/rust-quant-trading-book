@@ -2,7 +2,7 @@
 
 [在线阅读](https://wsafight.github.io/rust-quant-trading-book/) · [Rust 实战书](https://wsafight.github.io/rust-quant-trading-book/rust/) · [阶段测验和错题回顾](https://wsafight.github.io/rust-quant-trading-book/review/) · [实践项目中心](https://wsafight.github.io/rust-quant-trading-book/projects/) · [学习仪表盘](https://wsafight.github.io/rust-quant-trading-book/progress/) · [配套工程](code/README.md)
 
-用浏览器观察订单如何成交、算清交易成本，最后把一份策略研究完整复算出来。交易主书不要求写代码；Rust 实战书可以独立阅读和本地运行。全站 **55 篇交易课、55 个交互实验、23 章 Rust、150 个术语、200 道测验、5 个综合实践项目**。测验包括 78 道章内题、78 道阶段题、32 道计算填空和 12 道 Rust 纠错题。项目验收不重复计入测验或实验。
+用浏览器观察订单如何成交、算清交易成本，最后把一份策略研究完整复算出来。交易主书不要求写代码；Rust 实战书可以独立阅读和本地运行。全站 **55 篇交易课、55 个交互实验、23 章 Rust、152 个术语、200 道测验、5 个综合实践项目**。测验包括 78 道章内题、78 道阶段题、32 道计算填空和 12 道 Rust 纠错题。项目验收不重复计入测验或实验。
 
 实验采用合成数据和简化假设，不代表历史业绩或投资建议。配套程序默认离线运行，不需要交易账户或密钥。市场规则和税费请按产品、账户和生效日期重新核对，章节末尾附参考资料。
 
@@ -24,13 +24,13 @@
 从[项目中心](https://wsafight.github.io/rust-quant-trading-book/projects/)任选项目。每个工作页附配套章节，完成操作后依次回答三个验收问题，下载带输入、明细、结论和模型限制的 Markdown 报告。改动输入需要重新验收本次结果，不会抹去曾经通过的记录。
 
 <details>
-<summary>展开五个项目的验收参考值（含验证段答案，建议先独立完成）</summary>
+<summary>展开五个项目的验收参考值（含保留验证段答案，建议先独立完成）</summary>
 
 | 项目 | 操作 | 可核对的结果 |
 | --- | --- | --- |
 | [交易账本审计](https://wsafight.github.io/rust-quant-trading-book/projects/ledger/) | 回放六条回报，区分重传和同键异价，再做多空反手 | 标记 100 时持仓 −3、权益 100047；改到 106 后权益 100029 |
 | [交易系统故障恢复](https://wsafight.github.io/rust-quant-trading-book/projects/recovery/) | 注入断档与撤单超时，留存拒单证据，查单、补记、核账、续接、解锁 | 交易所累计成交 6 份，现金 400；恢复前后各探测一次 |
-| [双均线策略研究](https://wsafight.github.io/rust-quant-trading-book/projects/trend/) | 冻结窗口、延迟和费率，比较前后段 | [24 日基准](code/fixtures/trend.csv)后半段净变动 −18.408 元；两条 60 日合成路径仅供探索 |
+| [双均线策略研究](https://wsafight.github.io/rust-quant-trading-book/projects/trend/) | 冻结窗口、延迟和费率，比较前后段 | [24 日基准](code/fixtures/trend.csv)保留验证段净变动 −18.408 元；两条 60 日合成路径仅供探索 |
 | [多因子选股与指数增强](https://wsafight.github.io/rust-quant-trading-book/projects/factors/) | 十只合成股票、两种特征、五组排序，逐期核对漂移、换手和超额 | 默认首期高组贡献 21 bps、低组 9 bps、费用 1.2 bps |
 | [ETF 多资产组合管理](https://wsafight.github.io/rust-quant-trading-book/projects/etf/) | 比较固定配置和带上限的网格最小方差，扣费再平衡后施加冲击 | 默认网格解股债金 15/60/25；选固定配比、其余默认，冲击后 97155.12 元 |
 

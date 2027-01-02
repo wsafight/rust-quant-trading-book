@@ -143,7 +143,7 @@ test('previously untested labs match lesson reference values and completion ids'
 
   mount('labs/ValidationLab');
   assert.match(text(), /候选 \(2\/5\) 开发段末值 994\.791 · 事前登记 2\/5 基准开发末值 994\.791/);
-  assert.match(text(), /第 13–24 日验证段（已锁定）/);
+  assert.match(text(), /第 13–24 日保留验证段（已锁定）/);
   click('按登记的 2/5 规则揭晓验证结果');
   assert.match(text(), /基准末值 976\.383 · 验证收益 -1\.85% · 现金基准 0%/);
   assert.ok(progress.loadProgress().completedLabs.includes('project-25'));
@@ -879,6 +879,18 @@ test('seventh-pass audit fixes: OMS parity, report metrics, completion guards, a
   assert.throws(() => factors.enhance(60, 3, -1));
 });
 
+test('CandlestickLab prices a gap at the first observed crossing, not the trigger', () => {
+  mount('labs/CandlestickLab');
+  setInput(0, 96.5, '[aria-label="止损价"]');
+  setInput(0, 2, '[aria-label="时间进度"]');
+  assert.doesNotMatch(text(), /模拟成交/);
+  setInput(0, 3, '[aria-label="时间进度"]');
+  assert.match(text(), /96\.5 元.*95\.0 元模拟成交，亏损 5\.0%/);
+  click('路径 B');
+  setInput(0, 12, '[aria-label="时间进度"]');
+  assert.match(text(), /105\.0 元模拟成交，收益 \+5\.0%/);
+});
+
 test('CandlestickLab requires all three lesson experiments including completed playback', () => {
   mount('labs/CandlestickLab');
   click('实验二'); click('5 分钟周期');
@@ -964,10 +976,11 @@ test('CommandPalette replays queued opens, lazy-loads indexes, and keeps listbox
   await act(async () => {
     root.render(createElement(CommandPalette, { baseUrl: '/book/' }));
   });
-  for (let i = 0; i < 10 && !/（0\/150）/.test(text()); i++) {
+  const caption = `小白术语词典（0/${load('src/data/glossary').GLOSSARY.length}）`;
+  for (let i = 0; i < 10 && !text().includes(caption); i++) {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
   }
-  assert.match(text(), /小白术语词典（0\/150）/);
+  assert.ok(text().includes(caption));
   assert.match(text(), /最小价格变动单位 Tick/);
   assert.ok(
     [...document.querySelectorAll('button')].some((b) => b.textContent.includes('最小价格变动单位 Tick')),

@@ -123,7 +123,9 @@ pub async fn submit_with_boundary(
   ]}
 />
 
-再看网关工作协程如何用 `tokio::spawn` 启动，并确保所有跨任务数据都是拥有所有权的 `Send + 'static` 类型。这里还隐藏着一条关键的异步工程纪律——**取消安全性（Cancel Safety）**：`tokio::time::timeout` 或 `tokio::select!` 在超时/另一分支就绪时会直接 `drop` 未完成的 Future。如果我们把“写 TCP 套接字报文”直接放进 `timeout(...)` 里，中途取消可能只写了半帧字节导致协议流错位；而把实际 I/O 放在下面的独立工作协程里、让调用方只对 `oneshot::Receiver` 做 `timeout`，就能保证取消动作 100% 安全。同时需要注意，如果在 `while let Some(req) = rx.recv().await` 循环里串行 `.await` 慢速网络请求，会发生**队头阻塞（Head-of-Line Blocking）**——一笔卡住的 HTTP/TCP 请求会挡住后面的撤单与发单；生产网关要么复用单条异步 WebSocket/FIX 长连接按序号异步多路复用，要么配合有界信号量（`Semaphore`）控制并发在途请求数：
+再看网关工作协程如何用 `tokio::spawn` 启动，并确保所有跨任务数据都是拥有所有权的 `Send + 'static` 类型。这里还隐藏着一条关键的异步工程纪律——**取消安全性（Cancel Safety）**：`tokio::time::timeout` 或 `tokio::select!` 在超时/另一分支就绪时会直接 `drop` 未完成的 Future。如果我们把“写 TCP 套接字报文”直接放进 `timeout(...)` 里，中途取消可能只写了半帧字节导致协议流错位；而把实际 I/O 放在下面的独立工作协程里、让调用方只对 `oneshot::Receiver` 做 `timeout`，调用方放弃等待就不会中断工作协程正在写的协议帧。**这不是撤单。** 超时时请求可能还在排队，也可能已经发出甚至成交。此时按 `Uncertain` 保留最坏敞口，用原客户订单号查单、核对成交，确认前禁止盲目重发。
+
+同时需要注意，如果在 `while let Some(req) = rx.recv().await` 循环里串行 `.await` 慢速网络请求，会发生**队头阻塞（Head-of-Line Blocking）**——一笔卡住的 HTTP/TCP 请求会挡住后面的撤单与发单；生产网关要么复用单条异步 WebSocket/FIX 长连接按序号异步多路复用，要么配合有界信号量（`Semaphore`）控制并发在途请求数：
 
 <AnnotatedCode
   client:visible

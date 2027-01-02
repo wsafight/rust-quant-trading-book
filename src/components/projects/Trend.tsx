@@ -29,7 +29,7 @@ export default function Trend() {
       <h2>一、在前半段选定研究条件</h2>
       <p>
         先用默认基准对照
-        Rust，再把执行推迟一天。额外两条合成路径仅用于浏览器压力测试。只要看过后半段，重选参数就属于探索，不再是独立验证。
+        Rust，再把执行推迟一天。额外两条合成路径仅用于浏览器压力测试。只要看过保留验证段，重选参数就属于探索，不再是独立验证。
       </p>
       <fieldset disabled={frozen} className="controls disabled:opacity-70">
         <label>
@@ -66,11 +66,11 @@ export default function Trend() {
           setFrozen(!frozen);
         }}
       >
-        {frozen ? '返回探索（清除本次验收）' : '冻结并揭晓后半段'}
+        {frozen ? '返回探索（清除本次验收）' : '冻结并揭晓保留验证段'}
       </button>
       {revealCount > (frozen ? 1 : 0) && (
         <p className="text-amber-700 dark:text-amber-300 text-xs">
-          ⚠ 科研纪律提示：当前路径后半段已累计揭晓 {revealCount} 次。看过后半段后再改参属于样本内探索，导出报告将如实记录揭晓次数。
+          ⚠ 科研纪律提示：当前路径保留验证段已累计揭晓 {revealCount} 次。看过保留验证段后再改参属于样本内探索，导出报告将如实记录揭晓次数。
         </p>
       )}
       {frozen && (
@@ -90,9 +90,9 @@ export default function Trend() {
                 study(fast, slow, 0, lag, path).end,
                 '目标数量不受费用影响，加回所有费用。',
               ],
-              ['后半段净变动（元，保留正负号）', delta, '用末值减开发段末权益，不是减初始现金。'],
+              ['保留验证段净变动（元，保留正负号）', delta, '用末值减开发段末权益，不是减初始现金。'],
             ]}
-            conclusion={`全程成交费 ${result.fees} 元。后半段收益 ${((100 * delta) / result.split).toFixed(4)}%，${delta > 0 ? '跑赢' : delta === 0 ? '持平于' : '跑输'}现金。全程最大回撤 ${(result.maxDrawdown * 100).toFixed(4)}%。合成样本不能证明未来有效，也没有模拟冲击或无法成交。`}
+            conclusion={`全程成交费 ${result.fees} 元。保留验证段收益 ${((100 * delta) / result.split).toFixed(4)}%，${delta > 0 ? '跑赢' : delta === 0 ? '持平于' : '跑输'}现金。全程最大回撤 ${(result.maxDrawdown * 100).toFixed(4)}%。合成样本不能证明未来有效，也没有模拟冲击或无法成交。`}
           />
         </>
       )}

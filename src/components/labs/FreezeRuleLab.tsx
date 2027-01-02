@@ -25,7 +25,7 @@ const RULES: RuleItem[] = [
     id: 'split-once',
     label: '第 13–24 日只做一次保留验证，绝不回选参数',
     detail: '第 1–12 日为开发探索段；第 13–24 日直接延续第 12 日末的真实持仓与现金（不重注资），若净收益不为正则记录“未支持假设”。',
-    loophole: '若看完保留段表现再回去调窗口（如改成 3/6），保留段即被污染失效，沦为隐性过拟合。',
+    loophole: '若看完保留验证段表现再回去调窗口（如改成 3/6），保留验证段即被污染失效，沦为隐性过拟合。',
   },
 ];
 
@@ -119,7 +119,7 @@ export default function FreezeRuleLab() {
 
         {allFrozen ? (
           <output className="block rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-900 dark:text-emerald-200 leading-relaxed">
-            <strong>协议 v1 已核对并冻结</strong>：输入 `trend.csv v1` · 规则 `MA(2) &gt; MA(5), Lag=1` · 成本 `10 bps` · 验证段 `D13–D24` 相对现金净收益须严格大于 0。下一步：进入数据审计核验 24 行输入契约。
+            <strong>协议 v1 已核对并冻结</strong>：输入 `trend.csv v1` · 规则 `MA(2) &gt; MA(5), Lag=1` · 成本 `10 bps` · 保留验证段 `D13–D24` 相对现金净收益须严格大于 0。下一步：进入数据审计核验 24 行输入契约。
           </output>
         ) : (
           <div className="text-xs text-slate-500 dark:text-slate-400">

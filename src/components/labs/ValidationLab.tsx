@@ -44,7 +44,7 @@ export default function ValidationLab() {
       {revealed ? (
         <path d={oosPath} fill="none" stroke="#f43f5e" strokeWidth="2.4" />
       ) : (
-        <text x={(splitX + 352) / 2} y="48" textAnchor="middle" className="fill-slate-500 text-[9px] font-mono">第 13–24 日验证段（已锁定）</text>
+        <text x={(splitX + 352) / 2} y="48" textAnchor="middle" className="fill-slate-500 text-[9px] font-mono">第 13–24 日保留验证段（已锁定）</text>
       )}
       <text x="24" y={toY(1000) + 3} textAnchor="end" className="fill-slate-400 text-[8px] font-mono">1000</text>
       <text x={splitX} y="93" textAnchor="middle" className="fill-amber-600 text-[8px] font-mono">切分 D12</text>

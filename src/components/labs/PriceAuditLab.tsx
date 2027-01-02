@@ -139,7 +139,7 @@ export default function PriceAuditLab() {
         {/* Inspectable CSV Rows */}
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0b1017] p-3.5 font-mono text-xs">
           <div className="text-[11px] font-sans text-slate-500 mb-2">
-            {mode === '尾部截断' ? '末尾记录抽检（最后 4 行）：' : '前段记录抽检（表头 + 前 5 行，保留段 D13–24 价格已遮蔽）：'}
+            {mode === '尾部截断' ? '末尾记录抽检（最后 4 行）：' : '前段记录抽检（表头 + 前 5 行，保留验证段 D13–24 价格已遮蔽）：'}
           </div>
           <div className="space-y-1">
             {mode !== '尾部截断' && <div className="text-slate-400">0 | day,close</div>}
