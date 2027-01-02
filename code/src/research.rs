@@ -41,7 +41,7 @@ pub struct BhResult {
 /// Applies the Benjamini-Hochberg step-up procedure to one declared family.
 ///
 /// # Errors
-/// 或输入非有限。
+/// 目标水平不在 `(0, 1]`、p 值不在 `[0, 1]` 或输入非有限。
 pub fn benjamini_hochberg(
     p_values: &[f64],
     false_discovery_rate: f64,
@@ -99,6 +99,18 @@ mod tests {
         let result = benjamini_hochberg(&[0.001, 0.010, 0.030, 0.200], 0.05).unwrap();
         assert_eq!(result.rejected_indices, [0, 1, 2]);
         assert_eq!(result.cutoff, Some(0.030));
+    }
+
+    #[test]
+    fn bh_accepts_empty_families_and_the_inclusive_upper_bound() {
+        let result = benjamini_hochberg(&[], 1.0).unwrap();
+        assert_eq!(result.cutoff, None);
+        assert!(result.rejected_indices.is_empty());
+        assert_eq!(
+            benjamini_hochberg(&[1.0], 1.0).unwrap().rejected_indices,
+            [0]
+        );
+        assert!(benjamini_hochberg(&[], 1.1).is_err());
     }
 
     #[test]

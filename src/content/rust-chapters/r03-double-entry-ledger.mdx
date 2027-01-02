@@ -32,12 +32,12 @@ import Term from '../../components/ui/Term.astro';
 
 ## 2. 核心 Rust 设计与在线语法点读
 
-下面这段双式账本核心把**幂等去重**、**多空反手拆解**、**有理数成本与受检运算**以及**追加式不可变分录流**整合在一起：
+下面这段仓位子账示例把**幂等去重**、**多空反手拆解**、**有理数成本与受检运算**以及**追加式不可变分录流**整合在一起：
 
 <AnnotatedCode
   client:visible
   title="带幂等防重与多空反手的整数账本"
-  filePath="双式账本核心"
+  filePath="仓位子账核心"
   code={`use std::collections::HashMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
