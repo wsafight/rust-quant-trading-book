@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { GLOSSARY } from '../src/data/glossary.ts';
 import { pathToFileURL } from 'node:url';
 import { parse } from 'yaml';
 import { lessons, chapters } from './content-order.mjs';
@@ -36,6 +37,7 @@ export function generate() {
     const mdx = fs.readFileSync(`src/content/rust-chapters/${slug}.mdx`, 'utf8');
     return [...codeCards(mdx)].flatMap((card) => card.annotations.map((a) => a.id));
   });
-  write('practiceIds', 'ids', { labs, concepts });
+  const terms = GLOSSARY.map(({ id }) => id);
+  write('practiceIds', 'ids', { labs, concepts, terms });
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) generate();

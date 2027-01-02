@@ -15,7 +15,7 @@ import { ids } from '../data/generated/practiceIds';
     <StudyNav books />
     <h1>学习仪表盘</h1>
     <p>按章节查看阅读和答题进度。只有已答题计入正确率，未答题不会记为错误。</p>
-    <Dashboard base={withBase('/')} validLabIds={ids.labs} client:load />
+    <Dashboard base={withBase('/')} validLabIds={ids.labs} termIds={ids.terms} client:load />
     <ProgressBackup ids={ids} client:load />
   </main>
 </BaseLayout>

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { GLOSSARY } from '../../data/glossary';
 import { PROJECTS } from '../../data/projects';
 import { CURRICULUM, STAGES } from '../../data/curriculum';
 import { RUST_CURRICULUM, RUST_PARTS } from '../../data/rustCurriculum';
@@ -7,7 +6,7 @@ import { summarize, topics } from '../../lib/learning';
 import { loadProgress, PROGRESS_EVENT, type LearningProgress } from '../../lib/progress';
 
 const rate = (correct: number, count: number) => (count ? `${Math.round((correct / count) * 100)}%` : '—');
-export default function Dashboard({ base, validLabIds }: { base: string; validLabIds?: string[] }) {
+export default function Dashboard({ base, validLabIds, termIds }: { base: string; validLabIds: string[]; termIds: string[] }) {
   const [progress, setProgress] = useState<LearningProgress | null>(null);
   const [bookFilter, setBookFilter] = useState<'all' | 'quant' | 'rust'>('all');
   useEffect(() => {
@@ -30,12 +29,10 @@ export default function Dashboard({ base, validLabIds }: { base: string; validLa
     bookFilter === 'all'
       ? unanswered
       : visibleTopics.find((t) => t.ids.some((id) => !progress.attempts[id]));
-  const answered = byGroup.reduce((s, g) => s + g.answered, 0);
-  const total = byGroup.reduce((s, g) => s + g.total, 0);
+  const answered = visibleGroups.reduce((s, g) => s + g.answered, 0);
+  const total = visibleGroups.reduce((s, g) => s + g.total, 0);
   const corrected = visibleGroups.reduce((s, g) => s + g.corrected, 0);
-  const completedLabsCount = validLabIds?.length
-    ? progress.completedLabs.filter((id) => validLabIds.includes(id)).length
-    : progress.completedLabs.length;
+  const completedLabsCount = validLabIds.filter((id) => progress.completedLabs.includes(id)).length;
   const counts: [string, number, number][] = [
     [
       '交易课',
@@ -47,8 +44,8 @@ export default function Dashboard({ base, validLabIds }: { base: string; validLa
       RUST_CURRICULUM.filter((c) => progress.completedRustChapters.includes(c.slug)).length,
       RUST_CURRICULUM.length,
     ],
-    ['交互实验', completedLabsCount, CURRICULUM.length],
-    ['术语', GLOSSARY.filter((t) => progress.exploredTerms.includes(t.id)).length, GLOSSARY.length],
+    ['交互实验', completedLabsCount, validLabIds.length],
+    ['术语', termIds.filter((id) => progress.exploredTerms.includes(id)).length, termIds.length],
     ['测验', answered, total],
     ['项目验收', PROJECTS.filter((p) => progress.completedProjects.includes(p.id)).length, PROJECTS.length],
   ];

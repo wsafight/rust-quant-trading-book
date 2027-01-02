@@ -1,4 +1,3 @@
-import { GLOSSARY } from '../data/glossary';
 import { PROJECTS } from '../data/projects';
 import { topics } from './learning';
 import { readStoredProgress, sanitizeProgress, type LearningProgress, type LastVisited } from './progress';
@@ -6,12 +5,13 @@ import { readStoredProgress, sanitizeProgress, type LearningProgress, type LastV
 export interface PracticeIds {
   labs: string[];
   concepts: string[];
+  terms: string[];
 }
 export const MAX_BYTES = 256 * 1024;
 
 // Export a canonical backup: keep only known fields and ids that the current
 // curriculum still recognizes, so stale local data cannot block a valid export.
-export function snapshot(ids?: PracticeIds) {
+export function snapshot(ids: PracticeIds) {
   const stored = readStoredProgress();
   const clean = sanitizeProgress(stored.progress);
   const validLessons = new Set(topics.filter((t) => t.group.startsWith('s')).map((t) => t.slug));
@@ -22,11 +22,9 @@ export function snapshot(ids?: PracticeIds) {
     completedLessons: clean.completedLessons.filter((slug) => validLessons.has(slug)),
     completedRustChapters: clean.completedRustChapters.filter((slug) => validRust.has(slug)),
     completedProjects: clean.completedProjects.filter((id) => PROJECTS.some((p) => p.id === id)),
-    exploredTerms: clean.exploredTerms.filter((id) => GLOSSARY.some((g) => g.id === id)),
-    completedLabs: ids ? clean.completedLabs.filter((id) => ids.labs.includes(id)) : clean.completedLabs,
-    exploredRustConcepts: ids
-      ? clean.exploredRustConcepts.filter((id) => ids.concepts.includes(id))
-      : clean.exploredRustConcepts,
+    exploredTerms: clean.exploredTerms.filter((id) => ids.terms.includes(id)),
+    completedLabs: clean.completedLabs.filter((id) => ids.labs.includes(id)),
+    exploredRustConcepts: clean.exploredRustConcepts.filter((id) => ids.concepts.includes(id)),
     attempts: Object.fromEntries(Object.entries(clean.attempts).filter(([id]) => questions.has(id))),
   };
   const lastVisited: LastVisited = {
@@ -52,7 +50,7 @@ function record(value: unknown): value is Record<string, unknown> {
 function only(value: Record<string, unknown>, keys: string[]) {
   return Object.keys(value).every((key) => keys.includes(key));
 }
-export function parseBackup(raw: string, { labs, concepts }: PracticeIds): Backup {
+export function parseBackup(raw: string, { labs, concepts, terms }: PracticeIds): Backup {
   if (new TextEncoder().encode(raw).length > MAX_BYTES) throw Error('备份过大');
   const input: unknown = JSON.parse(raw);
   if (
@@ -69,7 +67,7 @@ export function parseBackup(raw: string, { labs, concepts }: PracticeIds): Backu
     completedRustChapters: topics.filter((t) => t.group.startsWith('r')).map((t) => t.slug),
     completedProjects: PROJECTS.map((p) => p.id),
     completedLabs: labs,
-    exploredTerms: GLOSSARY.map((g) => g.id),
+    exploredTerms: terms,
     exploredRustConcepts: concepts,
   };
   if (!record(p) || !only(p, [...Object.keys(lists), 'attempts']) || !record(p.attempts))

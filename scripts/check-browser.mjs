@@ -149,6 +149,8 @@ try {
   assert.match(markdown, /代码版本：[a-f0-9]{40}|代码版本：unknown/);
   await visit(`${base}/progress/`);
   await click('仅 Rust');
+  const resources = await page.evaluate(() => performance.getEntriesByType('resource').map(e => e.name));
+  assert.ok(!resources.some(url => /\/glossary[.-]/i.test(url)), 'Progress page eagerly fetched the glossary');
   assert.equal(await page.locator('tbody tr').count(), 6);
   await click('搜索');
   await page.getByLabel('搜索课程、术语或 Rust 概念').fill('BTreeMap');
